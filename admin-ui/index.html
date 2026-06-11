@@ -48,8 +48,9 @@
     .tab{background:#f2f5f8;border:1px solid transparent;border-radius:7px;color:var(--text);font-weight:800;min-height:40px;padding:9px 10px}
     .tab.active,.tab:hover{background:var(--accent);border-color:var(--accent);color:#fff}
     .tickets{display:grid;gap:8px;max-height:650px;overflow:auto;padding:14px 16px}
-    .ticket{background:#fff;border:1px solid var(--line);border-radius:8px;color:var(--text);display:grid;gap:6px;padding:11px 12px;text-align:left;transition:background .12s ease,border-color .12s ease}
+    .ticket{background:#fff;border:1px solid var(--line);border-radius:8px;color:var(--text);cursor:pointer;display:grid;gap:6px;padding:11px 12px;text-align:left;transition:background .12s ease,border-color .12s ease}
     .ticket:hover,.ticket.active{background:#eef6f3;border-color:#9ed5c8}
+    .ticket:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(13,107,93,.12);outline:none}
     .row{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap}
     .badge{align-items:center;border-radius:999px;display:inline-flex;font-size:12px;font-weight:800;line-height:1;min-height:25px;padding:3px 9px;text-transform:uppercase;white-space:nowrap}
     .badge.open{background:#ecfdf3;color:var(--good)}.badge.closed{background:#eef2f7;color:#5b6472}
@@ -246,32 +247,45 @@ function renderTickets(){
   $('queueCount').textContent=visible.length;
   if(!visible.length){box.innerHTML='<div class="empty"><strong>Chưa có ticket phù hợp.</strong>Khi user nhắn riêng cho bot, ticket mới sẽ hiển thị ở đây. Thử đổi bộ lọc hoặc xóa từ khóa tìm kiếm nếu cần.</div>';return}
   visible.forEach(t=>{
-    const item=document.createElement('button');
+    const item=document.createElement('div');
     item.className='ticket '+(selected?.id===t.id?'active':'');
+    item.tabIndex=0;
+    item.setAttribute('role','button');
+    item.setAttribute('aria-label','Mở ticket '+(t.ticket_no||t.id));
     item.innerHTML='<div class="row"><strong>'+esc(t.ticket_no||'Ticket')+'</strong><span class="badge '+esc(String(t.status||'').toLowerCase())+'">'+esc(t.status||'-')+'</span></div>'+
       '<div class="muted">'+esc(t.full_name||t.username||t.telegram_user_id||'Không rõ user')+'</div>'+
       '<div>'+esc(t.subject||'Không có tiêu đề')+'</div>'+
-      '<div class="muted">'+esc(new Date(t.updated_at||t.created_at).toLocaleString())+'</div>';
+      '<div class="row"><span class="muted">'+esc(new Date(t.updated_at||t.created_at).toLocaleString())+'</span><span class="muted">Mở chi tiết</span></div>';
     item.onclick=()=>loadDetail(t.id);
+    item.onkeydown=(event)=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();loadDetail(t.id)}};
     box.appendChild(item);
   });
 }
 async function loadDetail(id){
-  const data=await api('/admin-api/tickets/'+encodeURIComponent(id));
-  selected=data.data.ticket;
-  renderTickets();
-  const d=data.data,t=d.ticket,userId=String(t.telegram_user_id||''),ticketId=String(t.id||'');
-  $('detailStatus').textContent=t.status||'Selected';
-  $('detail').innerHTML='<div class="conversation">'+
-    '<div class="ticket-summary"><div class="ticket-title"><div><h2>'+esc(t.ticket_no||'Ticket')+'</h2><p class="muted">'+esc(t.subject||'Không có tiêu đề')+'</p></div><span class="badge '+esc(String(t.status||'').toLowerCase())+'">'+esc(t.status||'-')+'</span></div>'+
-    '<div class="facts"><div class="fact"><span>User</span><strong>'+esc(t.full_name||t.username||'Không rõ')+'</strong></div><div class="fact"><span>Telegram ID</span><strong>'+esc(userId||'-')+'</strong></div><div class="fact"><span>Tạo lúc</span><strong>'+esc(fmtDate(t.created_at))+'</strong></div><div class="fact"><span>Cập nhật</span><strong>'+esc(fmtDate(t.updated_at||t.created_at))+'</strong></div></div></div>'+
-    '<div class="actions"><button class="btn" onclick="act(&quot;'+ticketId+'&quot;,&quot;close&quot;)">Đóng ticket</button><button class="btn secondary" onclick="act(&quot;'+ticketId+'&quot;,&quot;reopen&quot;)">Mở lại</button><button class="btn secondary" onclick="copyText(&quot;'+userId+'&quot;)">Copy user ID</button><a class="btn secondary" href="tg://user?id='+esc(userId)+'">Mở user</a></div>'+
-    '<div class="composer-card"><strong>Trả lời nhanh cho user</strong><textarea id="replyText" placeholder="Gõ câu trả lời ngắn gọn, rõ ý..."></textarea><div class="actions"><button class="btn" onclick="reply(&quot;'+ticketId+'&quot;)">Gửi trả lời</button><button class="btn secondary" onclick="templateReply()">Mẫu nhanh</button></div></div>'+
-    '<div class="section-title">Hội thoại</div>'+
-    (d.messages||[]).map(m=>'<div class="msg '+(m.direction==='admin_to_user'?'admin':'user')+'"><div class="msg-head"><strong>'+esc(m.direction==='admin_to_user'?'Admin':'User')+'</strong><span>'+esc(new Date(m.created_at).toLocaleString())+'</span></div><div class="msg-body">'+esc(m.text||'Media/message')+'</div></div>').join('')+
-    '<div class="section-title">Nhật ký xử lý gần đây</div>'+
-    (d.events||[]).map(e=>'<div class="msg"><div class="msg-head"><strong>'+esc(e.event_type)+'</strong><span>'+esc(new Date(e.created_at).toLocaleString())+'</span></div><div class="msg-body">'+esc(e.message||summarize(e.payload))+'</div></div>').join('')+
-  '</div>';
+  try{
+    $('detailStatus').textContent='Đang tải...';
+    $('detail').innerHTML='<div class="empty"><strong>Đang mở ticket...</strong>Đang tải hội thoại và nhật ký xử lý.</div>';
+    const data=await api('/admin-api/tickets/'+encodeURIComponent(id));
+    selected=data.data.ticket;
+    renderTickets();
+    const d=data.data,t=d.ticket,userId=String(t.telegram_user_id||''),ticketId=String(t.id||'');
+    $('detailStatus').textContent=t.status||'Selected';
+    $('detail').innerHTML='<div class="conversation">'+
+      '<div class="ticket-summary"><div class="ticket-title"><div><h2>'+esc(t.ticket_no||'Ticket')+'</h2><p class="muted">'+esc(t.subject||'Không có tiêu đề')+'</p></div><span class="badge '+esc(String(t.status||'').toLowerCase())+'">'+esc(t.status||'-')+'</span></div>'+
+      '<div class="facts"><div class="fact"><span>User</span><strong>'+esc(t.full_name||t.username||'Không rõ')+'</strong></div><div class="fact"><span>Telegram ID</span><strong>'+esc(userId||'-')+'</strong></div><div class="fact"><span>Tạo lúc</span><strong>'+esc(fmtDate(t.created_at))+'</strong></div><div class="fact"><span>Cập nhật</span><strong>'+esc(fmtDate(t.updated_at||t.created_at))+'</strong></div></div></div>'+
+      '<div class="actions"><button class="btn" onclick="act(&quot;'+ticketId+'&quot;,&quot;close&quot;)">Đóng ticket</button><button class="btn secondary" onclick="act(&quot;'+ticketId+'&quot;,&quot;reopen&quot;)">Mở lại</button><button class="btn secondary" onclick="copyText(&quot;'+userId+'&quot;)">Copy user ID</button><a class="btn secondary" href="tg://user?id='+esc(userId)+'">Mở user</a></div>'+
+      '<div class="composer-card"><strong>Trả lời nhanh cho user</strong><textarea id="replyText" placeholder="Gõ câu trả lời ngắn gọn, rõ ý..."></textarea><div class="actions"><button class="btn" onclick="reply(&quot;'+ticketId+'&quot;)">Gửi trả lời</button><button class="btn secondary" onclick="templateReply()">Mẫu nhanh</button></div></div>'+
+      '<div class="section-title">Hội thoại</div>'+
+      (d.messages||[]).map(m=>'<div class="msg '+(m.direction==='admin_to_user'?'admin':'user')+'"><div class="msg-head"><strong>'+esc(m.direction==='admin_to_user'?'Admin':'User')+'</strong><span>'+esc(new Date(m.created_at).toLocaleString())+'</span></div><div class="msg-body">'+esc(m.text||'Media/message')+'</div></div>').join('')+
+      '<div class="section-title">Nhật ký xử lý gần đây</div>'+
+      (d.events||[]).map(e=>'<div class="msg"><div class="msg-head"><strong>'+esc(e.event_type)+'</strong><span>'+esc(new Date(e.created_at).toLocaleString())+'</span></div><div class="msg-body">'+esc(e.message||summarize(e.payload))+'</div></div>').join('')+
+    '</div>';
+  }catch(error){
+    console.error(error);
+    $('detailStatus').textContent='Lỗi tải ticket';
+    $('detail').innerHTML='<div class="empty"><strong>Không mở được ticket.</strong>'+esc(error.message||String(error))+'</div>';
+    toast('Không mở được ticket');
+  }
 }
 function summarize(payload){if(!payload)return'';if(payload.sent_message_id)return'Tin đã gửi #'+payload.sent_message_id;if(payload.manager_message_id)return'Tin trong group #'+payload.manager_message_id;if(payload.source)return'Nguồn: '+payload.source;return'Đã ghi nhận'}
 function templateReply(){const t=selected;$('replyText').value='Xin chào '+(t?.full_name||'bạn')+', mình đang kiểm tra ticket '+(t?.ticket_no||'này')+'. Bạn cho mình thêm một chút thông tin nhé.'}
