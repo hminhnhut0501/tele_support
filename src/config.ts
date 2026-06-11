@@ -9,6 +9,7 @@ const envSchema = z.object({
   PUBLIC_BASE_URL: z.string().url(),
   SETUP_SECRET: z.string().min(1).optional(),
   ADMIN_SECRET: z.string().min(12),
+  ADMIN_CORS_ORIGIN: z.string().optional(),
   PORT: z.coerce.number().int().positive().default(10000)
 });
 

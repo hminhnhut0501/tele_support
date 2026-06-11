@@ -76,6 +76,7 @@ Web service:
 - `PUBLIC_BASE_URL`: Render web service URL, for example `https://tele-support-bot.onrender.com`.
 - `SETUP_SECRET`: optional secret for `/telegram/set-webhook`.
 - `ADMIN_SECRET`: password/secret for admin panel and admin APIs.
+- `ADMIN_CORS_ORIGIN`: Vercel admin URL, for example `https://tele-support-admin.vercel.app`. Use comma-separated URLs if needed.
 - `PORT`: `10000`.
 
 Cron service:
@@ -98,6 +99,28 @@ Bot setup in admin:
 - Click `Test bot token`.
 - Click `Test group message`.
 - Call `/telegram/set-webhook` once after the public URL and token are ready.
+
+## Vercel admin UI
+
+The prettier admin dashboard lives in [`admin-ui`](./admin-ui).
+
+Deploy on Vercel:
+
+- Project root directory: `admin-ui`
+- Framework preset: `Other`
+- Build command: leave empty
+- Output directory: `.`
+
+After Vercel gives you a URL, add it to the Render web service env:
+
+```env
+ADMIN_CORS_ORIGIN=https://your-admin-dashboard.vercel.app
+```
+
+Then redeploy Render. Open the Vercel dashboard and fill:
+
+- Render backend URL: `https://your-render-service.onrender.com`
+- Admin secret: same value as `ADMIN_SECRET`
 
 ## MVP behavior
 

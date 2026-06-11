@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Tele Support Control</title>
+  <style>
+    :root{
+      --ink:#16211d;--muted:#6a756f;--line:#dfe8e1;--card:#fbf8ef;--paper:#fffdf7;
+      --green:#0f6f52;--green-2:#083d31;--sand:#efe0b8;--orange:#c75f2a;--red:#b42318;--blue:#275bd6;
+      --shadow:0 24px 80px rgba(28,38,33,.14);--radius:22px;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;color:var(--ink);font-family:Georgia,"Times New Roman",serif;background:
+      radial-gradient(circle at 12% 10%,rgba(199,95,42,.18),transparent 26%),
+      radial-gradient(circle at 88% 12%,rgba(15,111,82,.18),transparent 30%),
+      linear-gradient(135deg,#f7efd8 0%,#f4f0e6 45%,#e9f0e4 100%);min-height:100vh}
+    button,input,textarea{font:inherit}
+    button{border:0;cursor:pointer}
+    .app{display:grid;grid-template-columns:310px minmax(0,1fr);min-height:100vh}
+    .side{background:rgba(8,61,49,.96);color:#fff;padding:28px 22px;display:flex;flex-direction:column;gap:18px;position:sticky;top:0;height:100vh}
+    .brand{font-size:29px;line-height:.95;font-weight:900;letter-spacing:-1px}
+    .brand span{display:block;color:#f6d48d;font-style:italic;font-weight:500}
+    .hint{color:#cfe0d4;font-size:14px;line-height:1.5}
+    .box{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);border-radius:18px;padding:14px;display:grid;gap:10px}
+    label{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#dbe9df}
+    input,textarea{width:100%;border:1px solid var(--line);background:#fff;border-radius:14px;padding:12px 13px;color:var(--ink);outline:none}
+    .side input{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.18);color:#fff}
+    .side input::placeholder{color:#aec5b7}
+    textarea{min-height:122px;resize:vertical}
+    .btn{border-radius:999px;padding:11px 15px;background:var(--green);color:#fff;display:inline-flex;align-items:center;justify-content:center;gap:8px;box-shadow:0 10px 30px rgba(15,111,82,.18)}
+    .btn.secondary{background:#e8ede8;color:var(--green-2);box-shadow:none}
+    .btn.ghost{background:transparent;border:1px solid rgba(255,255,255,.22);color:#fff;box-shadow:none}
+    .btn.warn{background:#fff4e6;color:#9a3412;box-shadow:none}
+    .btn.danger{background:#fee4e2;color:var(--red);box-shadow:none}
+    .main{padding:30px;display:grid;gap:22px}
+    .hero{background:rgba(255,253,247,.72);backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.72);box-shadow:var(--shadow);border-radius:var(--radius);padding:24px;display:flex;justify-content:space-between;gap:18px;align-items:flex-end}
+    h1,h2,h3,p{margin:0}
+    h1{font-size:40px;letter-spacing:-1.4px;line-height:.98}
+    h2{font-size:18px}
+    .muted{color:var(--muted);font-size:14px;line-height:1.45}
+    .metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+    .metric{background:var(--paper);border:1px solid rgba(255,255,255,.9);border-radius:20px;padding:18px;box-shadow:0 14px 40px rgba(28,38,33,.08)}
+    .metric small{display:block;color:var(--muted);font-size:13px}
+    .metric strong{display:block;font-size:34px;margin-top:6px}
+    .grid{display:grid;grid-template-columns:420px minmax(0,1fr);gap:18px;align-items:start}
+    .panel{background:rgba(255,253,247,.86);border:1px solid rgba(255,255,255,.86);border-radius:var(--radius);box-shadow:0 18px 60px rgba(28,38,33,.1);overflow:hidden}
+    .panel-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:18px 18px;border-bottom:1px solid var(--line)}
+    .panel-body{padding:18px}
+    .filters{display:grid;gap:12px;padding:14px 18px;border-bottom:1px solid var(--line)}
+    .tabs{display:flex;gap:8px;flex-wrap:wrap}
+    .tab{border-radius:999px;background:#edf3ec;color:#355045;padding:8px 12px}
+    .tab.active{background:var(--green-2);color:#fff}
+    .tickets{display:grid;gap:10px;max-height:650px;overflow:auto;padding:14px}
+    .ticket{border:1px solid var(--line);background:#fffdf8;border-radius:18px;padding:14px;text-align:left;display:grid;gap:8px;transition:.15s ease}
+    .ticket:hover,.ticket.active{transform:translateY(-1px);border-color:#87b7a0;box-shadow:0 12px 30px rgba(15,111,82,.12)}
+    .row{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap}
+    .badge{border-radius:999px;padding:4px 9px;font-size:12px;font-weight:800;text-transform:uppercase}
+    .badge.open{background:#dcfae6;color:#067647}.badge.closed{background:#eaecf0;color:#475467}
+    .conversation{display:grid;gap:12px}
+    .msg{background:#fff;border:1px solid var(--line);border-radius:18px;padding:13px 14px}
+    .msg.user{border-left:5px solid var(--blue)}.msg.admin{border-left:5px solid var(--green)}
+    .msg-head{display:flex;justify-content:space-between;color:var(--muted);font-size:12px;margin-bottom:7px}
+    .msg-body{white-space:pre-wrap;line-height:1.55}
+    .actions{display:flex;gap:9px;flex-wrap:wrap}
+    .empty{padding:32px;text-align:center;color:var(--muted)}
+    .toast{position:fixed;right:20px;bottom:20px;background:#12231d;color:#fff;border-radius:16px;padding:13px 15px;box-shadow:var(--shadow);opacity:0;transform:translateY(12px);transition:.2s ease;max-width:420px}
+    .toast.show{opacity:1;transform:translateY(0)}
+    @media (max-width:980px){.app{grid-template-columns:1fr}.side{position:static;height:auto}.metrics{grid-template-columns:repeat(2,1fr)}.grid{grid-template-columns:1fr}.hero{align-items:flex-start;flex-direction:column}.main{padding:18px}h1{font-size:32px}}
+  </style>
+</head>
+<body>
+<div class="app">
+  <aside class="side">
+    <div class="brand">Tele Support <span>Control</span></div>
+    <p class="hint">Dashboard Vercel cho bot support chạy trên Render. Token bot không bao giờ được render lại.</p>
+    <div class="box">
+      <label>Render backend URL</label>
+      <input id="backendUrl" placeholder="https://tele-support-bot.onrender.com" />
+      <label>Admin secret</label>
+      <input id="adminSecret" type="password" placeholder="ADMIN_SECRET" />
+      <button class="btn ghost" onclick="saveConnection()">Save connection</button>
+    </div>
+    <div class="box">
+      <label>Bot session</label>
+      <input id="botToken" type="password" placeholder="BOT_TOKEN moi neu muon doi" autocomplete="off" />
+      <input id="managerGroupId" placeholder="-1001234567890" />
+      <button class="btn ghost" onclick="saveSettings()">Save bot settings</button>
+      <div class="actions">
+        <button class="btn ghost" onclick="testBot()">Test bot</button>
+        <button class="btn ghost" onclick="testGroup()">Test group</button>
+      </div>
+      <p class="hint" id="botStatus">Chua tai cau hinh.</p>
+    </div>
+    <button class="btn" onclick="loadAll()">Refresh now</button>
+    <p class="hint" id="status">Ready.</p>
+  </aside>
+  <main class="main">
+    <section class="hero">
+      <div>
+        <p class="muted">Telegram support operations</p>
+        <h1>Ticket inbox gọn, rõ, dễ trả lời.</h1>
+      </div>
+      <div class="actions">
+        <button class="btn secondary" onclick="setFilter('open')">Open</button>
+        <button class="btn secondary" onclick="setFilter('closed')">Closed</button>
+        <button class="btn secondary" onclick="setFilter('all')">All</button>
+      </div>
+    </section>
+    <section class="metrics">
+      <div class="metric"><small>Total tickets</small><strong id="mTotal">-</strong></div>
+      <div class="metric"><small>Open queue</small><strong id="mOpen">-</strong></div>
+      <div class="metric"><small>Closed</small><strong id="mClosed">-</strong></div>
+      <div class="metric"><small>Recent errors</small><strong id="mErrors">-</strong></div>
+    </section>
+    <section class="grid">
+      <div class="panel">
+        <div class="panel-head"><h2>Ticket Queue</h2><span class="muted" id="queueCount">0</span></div>
+        <div class="filters">
+          <div class="tabs">
+            <button id="tab-open" class="tab active" onclick="setFilter('open')">Open</button>
+            <button id="tab-closed" class="tab" onclick="setFilter('closed')">Closed</button>
+            <button id="tab-all" class="tab" onclick="setFilter('all')">All</button>
+          </div>
+          <input id="search" placeholder="Search ticket, user, subject..." oninput="renderTickets()" />
+        </div>
+        <div id="tickets" class="tickets"></div>
+      </div>
+      <div class="panel">
+        <div class="panel-head"><h2>Ticket Detail</h2><span class="muted" id="detailStatus">No ticket selected</span></div>
+        <div id="detail" class="panel-body"><div class="empty">Chon mot ticket de xem lich su va tra loi.</div></div>
+      </div>
+    </section>
+  </main>
+</div>
+<div id="toast" class="toast"></div>
+<script>
+let tickets = [];
+let selected = null;
+let filter = 'open';
+const $ = (id) => document.getElementById(id);
+const esc = (v) => String(v ?? '').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'","&#039;");
+const backend = () => $('backendUrl').value.trim().replace(/\/$/, '');
+const secret = () => $('adminSecret').value.trim();
+function toast(text){$('toast').textContent=text;$('toast').classList.add('show');setTimeout(()=>$('toast').classList.remove('show'),2600)}
+function status(text){$('status').textContent=text}
+function saveConnection(){
+  localStorage.setItem('teleSupportBackendUrl', backend());
+  localStorage.setItem('teleSupportAdminSecret', secret());
+  toast('Connection saved');
+  loadAll();
+}
+async function api(path, options={}){
+  if(!backend()) throw new Error('Nhap Render backend URL truoc');
+  const res = await fetch(backend()+path,{...options,headers:{'content-type':'application/json','x-admin-secret':secret(),...(options.headers||{})}});
+  const data = await res.json().catch(()=>({}));
+  if(!res.ok || data.ok===false) throw new Error(data.error || data.message || 'Request failed');
+  return data;
+}
+function setFilter(next){
+  filter = next;
+  ['open','closed','all'].forEach(x=>$('tab-'+x).classList.toggle('active',x===next));
+  loadTickets();
+}
+async function loadSummary(){
+  const data = await api('/admin-api/summary');
+  $('mTotal').textContent=data.data.total;
+  $('mOpen').textContent=data.data.open;
+  $('mClosed').textContent=data.data.closed;
+  $('mErrors').textContent=data.data.errors;
+}
+async function loadSettings(){
+  const data = await api('/admin-api/settings');
+  $('managerGroupId').value=data.data.managerGroupId || '';
+  $('botToken').placeholder=data.data.hasBotToken?'Token da luu, nhap moi neu muon doi':'BOT_TOKEN';
+  $('botStatus').textContent=data.data.hasBotToken?'Bot token da co server-side.':'Chua co bot token.';
+}
+async function loadTickets(){
+  status('Loading tickets...');
+  const data = await api('/admin-api/tickets?status='+encodeURIComponent(filter));
+  tickets = data.data || [];
+  renderTickets();
+  status('Loaded '+tickets.length+' tickets');
+}
+function renderTickets(){
+  const q=$('search').value.trim().toLowerCase();
+  const box=$('tickets');
+  box.innerHTML='';
+  const visible=tickets.filter(t=>!q || [t.ticket_no,t.full_name,t.username,t.telegram_user_id,t.subject,t.status].join(' ').toLowerCase().includes(q));
+  $('queueCount').textContent=visible.length;
+  if(!visible.length){box.innerHTML='<div class="empty">Khong co ticket phu hop.</div>';return}
+  visible.forEach(t=>{
+    const item=document.createElement('button');
+    item.className='ticket '+(selected?.id===t.id?'active':'');
+    item.innerHTML='<div class="row"><strong>'+esc(t.ticket_no||'Ticket')+'</strong><span class="badge '+esc(String(t.status||'').toLowerCase())+'">'+esc(t.status||'-')+'</span></div>'+
+      '<div class="muted">'+esc(t.full_name||t.username||t.telegram_user_id||'Unknown user')+'</div>'+
+      '<div>'+esc(t.subject||'No subject')+'</div>'+
+      '<div class="muted">'+esc(new Date(t.updated_at||t.created_at).toLocaleString())+'</div>';
+    item.onclick=()=>loadDetail(t.id);
+    box.appendChild(item);
+  });
+}
+async function loadDetail(id){
+  const data=await api('/admin-api/tickets/'+encodeURIComponent(id));
+  selected=data.data.ticket;
+  renderTickets();
+  const d=data.data,t=d.ticket,userId=String(t.telegram_user_id||''),ticketId=String(t.id||'');
+  $('detailStatus').textContent=t.status||'Selected';
+  $('detail').innerHTML='<div class="conversation">'+
+    '<div><div class="row"><h2>'+esc(t.ticket_no||'Ticket')+'</h2><span class="badge '+esc(String(t.status||'').toLowerCase())+'">'+esc(t.status||'-')+'</span></div>'+
+    '<p class="muted">'+esc(t.full_name||t.username||userId||'Unknown user')+' · '+esc(userId)+'</p><p>'+esc(t.subject||'No subject')+'</p></div>'+
+    '<div class="actions"><button class="btn" onclick="act(&quot;'+ticketId+'&quot;,&quot;close&quot;)">Close</button><button class="btn secondary" onclick="act(&quot;'+ticketId+'&quot;,&quot;reopen&quot;)">Reopen</button><button class="btn secondary" onclick="copyText(&quot;'+userId+'&quot;)">Copy user ID</button><a class="btn secondary" href="tg://user?id='+esc(userId)+'">Jump to user</a></div>'+
+    '<textarea id="replyText" placeholder="Go cau tra loi nhanh cho user..."></textarea><div class="actions"><button class="btn" onclick="reply(&quot;'+ticketId+'&quot;)">Send reply</button><button class="btn secondary" onclick="templateReply()">Template</button></div>'+
+    '<h3>Conversation</h3>'+
+    (d.messages||[]).map(m=>'<div class="msg '+(m.direction==='admin_to_user'?'admin':'user')+'"><div class="msg-head"><strong>'+esc(m.direction==='admin_to_user'?'Admin':'User')+'</strong><span>'+esc(new Date(m.created_at).toLocaleString())+'</span></div><div class="msg-body">'+esc(m.text||'Media/message')+'</div></div>').join('')+
+    '<h3>Recent activity</h3>'+
+    (d.events||[]).map(e=>'<div class="msg"><div class="msg-head"><strong>'+esc(e.event_type)+'</strong><span>'+esc(new Date(e.created_at).toLocaleString())+'</span></div><div class="msg-body">'+esc(e.message||summarize(e.payload))+'</div></div>').join('')+
+  '</div>';
+}
+function summarize(payload){if(!payload)return'';if(payload.sent_message_id)return'Sent message #'+payload.sent_message_id;if(payload.manager_message_id)return'Manager message #'+payload.manager_message_id;if(payload.source)return'Source: '+payload.source;return'Recorded'}
+function templateReply(){const t=selected;$('replyText').value='Xin chao '+(t?.full_name||'ban')+', minh dang kiem tra ticket '+(t?.ticket_no||'nay')+'. Ban cho minh them mot chut thong tin nhe.'}
+async function act(id,action){await api('/admin-api/tickets/'+encodeURIComponent(id)+'/action',{method:'POST',body:JSON.stringify({action})});toast('Updated');await loadDetail(id);await loadTickets()}
+async function reply(id){const text=$('replyText').value.trim();if(!text)return;await api('/admin-api/tickets/'+encodeURIComponent(id)+'/reply',{method:'POST',body:JSON.stringify({text})});toast('Reply sent');await loadDetail(id)}
+async function copyText(text){await navigator.clipboard.writeText(String(text));toast('Copied')}
+async function saveSettings(){await api('/admin-api/settings',{method:'POST',body:JSON.stringify({botToken:$('botToken').value.trim(),managerGroupId:$('managerGroupId').value.trim()})});$('botToken').value='';toast('Bot settings saved');await loadSettings()}
+async function testBot(){const data=await api('/admin-api/settings/test-bot',{method:'POST',body:'{}'});toast('Bot OK: @'+(data.data.username||data.data.first_name||'bot'))}
+async function testGroup(){await api('/admin-api/settings/test-group',{method:'POST',body:'{}'});toast('Da gui test vao group')}
+async function loadAll(){try{await loadSettings();await loadSummary();await loadTickets()}catch(e){status(e.message);toast(e.message)}}
+$('backendUrl').value=localStorage.getItem('teleSupportBackendUrl')||'';
+$('adminSecret').value=localStorage.getItem('teleSupportAdminSecret')||'';
+if(backend()&&secret()) loadAll();
+setInterval(()=>{if(backend()&&secret()) loadAll()},30000);
+</script>
+</body>
+</html>

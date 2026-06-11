@@ -12,6 +12,7 @@
     "db:types": "echo \"Add Supabase type generation later if needed\""
   },
   "dependencies": {
+    "@fastify/cors": "^11.2.0",
     "@fastify/helmet": "^13.0.2",
     "@fastify/rate-limit": "^10.3.0",
     "@supabase/supabase-js": "^2.57.4",

@@ -1,4 +1,5 @@
 import Fastify from "fastify";
+import cors from "@fastify/cors";
 import helmet from "@fastify/helmet";
 import rateLimit from "@fastify/rate-limit";
 import { env } from "./config.js";
@@ -23,6 +24,18 @@ await app.register(helmet, {
   }
 });
 await app.register(rateLimit, { max: 100, timeWindow: "1 minute" });
+await app.register(cors, {
+  origin: (origin, callback) => {
+    if (!origin) return callback(null, true);
+    const allowedOrigins = (env.ADMIN_CORS_ORIGIN || "")
+      .split(",")
+      .map((item) => item.trim())
+      .filter(Boolean);
+    callback(null, allowedOrigins.includes(origin));
+  },
+  allowedHeaders: ["content-type", "x-admin-secret"],
+  methods: ["GET", "POST", "OPTIONS"]
+});
 
 function requireAdmin(request: any, reply: any) {
   if (!env.ADMIN_SECRET) return true;
