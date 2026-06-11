@@ -48,6 +48,16 @@ Run [`supabase/schema.sql`](./supabase/schema.sql) in your Supabase SQL editor.
 
 Deploy with [`render.yaml`](./render.yaml). After deploy, call:
 
+Manual Render build/start commands:
+
+```bash
+npm ci --include=dev && npm run build
+```
+
+```bash
+npm start
+```
+
 `POST /telegram/set-webhook`
 
 to register the webhook on Telegram.
