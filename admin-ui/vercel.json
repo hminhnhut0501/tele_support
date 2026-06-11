@@ -1,4 +1,6 @@
 {
+  "buildCommand": "node build.cjs",
+  "outputDirectory": ".",
   "cleanUrls": true,
   "trailingSlash": false
 }

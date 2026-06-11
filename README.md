@@ -108,8 +108,10 @@ Deploy on Vercel:
 
 - Project root directory: `admin-ui`
 - Framework preset: `Other`
-- Build command: leave empty
+- Build command: `node build.cjs`
 - Output directory: `.`
+- Environment variable:
+  - `RENDER_BACKEND_URL`: `https://your-render-service.onrender.com`
 
 After Vercel gives you a URL, add it to the Render web service env:
 
@@ -119,8 +121,9 @@ ADMIN_CORS_ORIGIN=https://your-admin-dashboard.vercel.app
 
 Then redeploy Render. Open the Vercel dashboard and fill:
 
-- Render backend URL: `https://your-render-service.onrender.com`
 - Admin secret: same value as `ADMIN_SECRET`
+
+If `RENDER_BACKEND_URL` is set on Vercel, the login screen only asks for the admin secret.
 
 If Vercel shows `Failed to fetch`:
 

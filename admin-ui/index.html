@@ -23,6 +23,7 @@
     .brand span{display:block;color:#f6d48d;font-style:italic;font-weight:500}
     .hint{color:#cfe0d4;font-size:14px;line-height:1.5}
     .box{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);border-radius:18px;padding:14px;display:grid;gap:10px}
+    .box.hidden{display:none}
     label{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#dbe9df}
     input,textarea{width:100%;border:1px solid var(--line);background:#fff;border-radius:14px;padding:12px 13px;color:var(--ink);outline:none}
     .side input{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.18);color:#fff}
@@ -74,12 +75,12 @@
   <aside class="side">
     <div class="brand">Tele Support <span>Control</span></div>
     <p class="hint">Dashboard Vercel cho bot support chạy trên Render. Token bot không bao giờ được render lại.</p>
-    <div class="box">
+    <div class="box" id="connectionBox">
       <label>Render backend URL</label>
       <input id="backendUrl" placeholder="https://tele-support-bot.onrender.com" />
       <label>Admin secret</label>
       <input id="adminSecret" type="password" placeholder="ADMIN_SECRET" />
-      <button class="btn ghost" onclick="saveConnection()">Save connection</button>
+      <button class="btn ghost" onclick="saveConnection()">Login admin CP</button>
     </div>
     <div class="box">
       <label>Bot session</label>
@@ -134,6 +135,7 @@
   </main>
 </div>
 <div id="toast" class="toast"></div>
+<script src="./config.js"></script>
 <script>
 let tickets = [];
 let selected = null;
@@ -142,12 +144,13 @@ const $ = (id) => document.getElementById(id);
 const esc = (v) => String(v ?? '').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'","&#039;");
 const backend = () => $('backendUrl').value.trim().replace(/\/$/, '');
 const secret = () => $('adminSecret').value.trim();
+const configuredBackendUrl = String(window.__TELE_SUPPORT_CONFIG__?.backendUrl || '').trim().replace(/\/$/, '');
 function toast(text){$('toast').textContent=text;$('toast').classList.add('show');setTimeout(()=>$('toast').classList.remove('show'),2600)}
 function status(text){$('status').textContent=text}
 function saveConnection(){
-  localStorage.setItem('teleSupportBackendUrl', backend());
+  if(!configuredBackendUrl) localStorage.setItem('teleSupportBackendUrl', backend());
   localStorage.setItem('teleSupportAdminSecret', secret());
-  toast('Connection saved');
+  toast('Admin session saved');
   loadAll();
 }
 async function api(path, options={}){
@@ -231,8 +234,17 @@ async function saveSettings(){await api('/admin-api/settings',{method:'POST',bod
 async function testBot(){const data=await api('/admin-api/settings/test-bot',{method:'POST',body:'{}'});toast('Bot OK: @'+(data.data.username||data.data.first_name||'bot'))}
 async function testGroup(){await api('/admin-api/settings/test-group',{method:'POST',body:'{}'});toast('Da gui test vao group')}
 async function loadAll(){try{await loadSettings();await loadSummary();await loadTickets()}catch(e){status(e.message);toast(e.message)}}
-$('backendUrl').value=localStorage.getItem('teleSupportBackendUrl')||'';
+$('backendUrl').value=configuredBackendUrl || localStorage.getItem('teleSupportBackendUrl') || '';
 $('adminSecret').value=localStorage.getItem('teleSupportAdminSecret')||'';
+if(configuredBackendUrl){
+  $('connectionBox').innerHTML='<label>Admin secret</label><input id="adminSecret" type="password" placeholder="ADMIN_SECRET" /><button class="btn ghost" onclick="saveConnection()">Login admin CP</button><p class="hint">Backend Render da duoc cau hinh san tren Vercel.</p>';
+  $('adminSecret').value=localStorage.getItem('teleSupportAdminSecret')||'';
+  const hiddenBackend=document.createElement('input');
+  hiddenBackend.id='backendUrl';
+  hiddenBackend.type='hidden';
+  hiddenBackend.value=configuredBackendUrl;
+  $('connectionBox').appendChild(hiddenBackend);
+}
 if(backend()&&secret()) loadAll();
 setInterval(()=>{if(backend()&&secret()) loadAll()},30000);
 </script>
