@@ -6,7 +6,7 @@
   <title>Tele Support Control</title>
   <style>
     :root{
-      color-scheme:light;--bg:#f3f5f7;--panel:#fff;--panel-soft:#f8fafb;--line:#d9e0e8;
+      color-scheme:light;--bg:#f3f5f7;--panel:#fff;--panel-soft:#f8fafb;--line:#e5eaf0;
       --text:#172033;--muted:#667085;--accent:#0d6b5d;--accent-dark:#084f45;--good:#067647;
       --warn:#b54708;--danger:#b42318;--ink:#101828;--blue:#2563eb;
     }
@@ -16,53 +16,53 @@
     .app{display:grid;grid-template-columns:260px minmax(0,1fr);min-height:100vh}
     .side{background:#111827;color:#f9fafb;padding:22px 16px;display:flex;flex-direction:column;gap:16px;position:sticky;top:0;height:100vh;overflow:auto}
     .brand{font-size:21px;font-weight:800;line-height:1.15}.brand span{display:block;color:#d0d5dd;font-size:13px;font-weight:700;margin-top:5px}
-    .side-status{align-items:center;background:#1f2937;border:1px solid #344054;border-radius:8px;color:#d0d5dd;display:flex;font-size:13px;gap:8px;min-height:38px;padding:8px 10px}
+    .side-status{align-items:center;background:#1f2937;border:1px solid rgba(255,255,255,.1);border-radius:8px;color:#d0d5dd;display:flex;font-size:13px;gap:8px;min-height:38px;padding:8px 10px}
     .dot{border-radius:999px;display:inline-block;height:9px;width:9px}.dot.ok{background:#12b76a}.dot.bad{background:#f04438}.dot.warn{background:#f79009}
     .hint{color:#d0d5dd;font-size:13px;line-height:1.45}
-    .box{background:#1f2937;border:1px solid #344054;border-radius:8px;padding:12px;display:grid;gap:9px}
+    .box{background:#1f2937;border:1px solid rgba(255,255,255,.1);border-radius:8px;padding:12px;display:grid;gap:9px}
     .box.hidden{display:none}
     label{font-size:12px;font-weight:800;color:#d0d5dd}
     input,textarea{width:100%;border:1px solid var(--line);background:#fff;border-radius:7px;color:var(--text);min-height:40px;outline:none;padding:9px 11px}
     input:focus,textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(13,107,93,.12)}
-    .side input{background:#111827;border-color:#344054;color:#fff}.side input::placeholder{color:#98a2b3}
+    .side input{background:#111827;border-color:rgba(255,255,255,.16);color:#fff}.side input::placeholder{color:#98a2b3}
     textarea{min-height:112px;resize:vertical}
     .btn{align-items:center;background:var(--accent);border-radius:7px;color:#fff;display:inline-flex;font-weight:800;gap:8px;justify-content:center;min-height:39px;padding:8px 13px}
     .btn:hover{background:var(--accent-dark)}.btn.secondary{background:#eef2f6;color:var(--text)}.btn.secondary:hover,.btn.ghost:hover{background:#dfe6ee}
-    .btn.ghost{background:transparent;border:1px solid #344054;color:#f9fafb}.btn.warn{background:#fffaeb;color:var(--warn)}.btn.danger{background:#fef3f2;border:1px solid #fecdca;color:var(--danger)}
+    .btn.ghost{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.14);color:#f9fafb}.btn.warn{background:#fffaeb;color:var(--warn)}.btn.danger{background:#fef3f2;border:1px solid #fecdca;color:var(--danger)}
     .btn.small{font-size:12px;min-height:32px;padding:6px 9px}
-    .main{background:var(--bg);padding:24px;display:grid;gap:18px;align-content:start}
+    .main{background:var(--bg);padding:24px 28px;display:grid;gap:18px;align-content:start}
     .hero{align-items:center;display:flex;gap:16px;justify-content:space-between}
     h1,h2,h3,p{margin:0}h1{font-size:26px;line-height:1.2}h2{font-size:16px}
     .muted{color:var(--muted);font-size:14px;line-height:1.45}
     .top-meta{align-items:center;display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end}
     .status-pill{align-items:center;background:#fff;border:1px solid var(--line);border-radius:999px;color:var(--muted);display:inline-flex;font-size:13px;font-weight:800;gap:7px;min-height:34px;padding:6px 11px}
     .metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
-    .metric{background:var(--panel);border:1px solid var(--line);border-radius:8px;min-height:104px;overflow:hidden;padding:15px 16px 12px;position:relative}
-    .metric::before{content:"";height:4px;inset:0 0 auto 0;position:absolute;background:linear-gradient(90deg,var(--accent),#14b8a6)}
+    .metric{background:var(--panel);border:1px solid var(--line);border-radius:8px;min-height:96px;overflow:hidden;padding:14px 16px 12px;position:relative;box-shadow:0 1px 2px rgba(16,24,40,.04)}
+    .metric::before{content:"";height:3px;inset:0 0 auto 0;position:absolute;background:linear-gradient(90deg,var(--accent),#14b8a6)}
     .metric small{display:block;color:var(--muted);font-size:13px}.metric strong{display:block;color:var(--ink);font-size:28px;font-weight:800;margin-top:7px}.metric span{color:var(--muted);display:block;font-size:12px;margin-top:5px}
     .grid{display:grid;grid-template-columns:390px minmax(0,1fr);gap:16px;align-items:start}
-    .panel{background:var(--panel);border:1px solid var(--line);border-radius:8px;overflow:hidden}
+    .panel{background:var(--panel);border:1px solid var(--line);border-radius:8px;box-shadow:0 1px 2px rgba(16,24,40,.04);overflow:hidden}
     .panel-head{align-items:center;background:#fbfcfd;border-bottom:1px solid var(--line);display:flex;gap:16px;justify-content:space-between;padding:15px 16px}
     .panel-body{padding:16px}.filters{display:grid;gap:12px;padding:14px 16px;border-bottom:1px solid var(--line)}
     .tabs{display:grid;gap:8px;grid-template-columns:repeat(3,minmax(0,1fr))}
-    .tab{background:#eef2f6;border:1px solid var(--line);border-radius:7px;color:var(--text);font-weight:800;min-height:40px;padding:9px 10px}
+    .tab{background:#f2f5f8;border:1px solid transparent;border-radius:7px;color:var(--text);font-weight:800;min-height:40px;padding:9px 10px}
     .tab.active,.tab:hover{background:var(--accent);border-color:var(--accent);color:#fff}
     .tickets{display:grid;gap:8px;max-height:650px;overflow:auto;padding:14px 16px}
-    .ticket{background:#fff;border:1px solid var(--line);border-radius:8px;color:var(--text);display:grid;gap:6px;padding:11px 12px;text-align:left;transition:background .12s ease}
+    .ticket{background:#fff;border:1px solid var(--line);border-radius:8px;color:var(--text);display:grid;gap:6px;padding:11px 12px;text-align:left;transition:background .12s ease,border-color .12s ease}
     .ticket:hover,.ticket.active{background:#eef6f3;border-color:#9ed5c8}
     .row{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap}
     .badge{align-items:center;border-radius:999px;display:inline-flex;font-size:12px;font-weight:800;line-height:1;min-height:25px;padding:3px 9px;text-transform:uppercase;white-space:nowrap}
     .badge.open{background:#ecfdf3;color:var(--good)}.badge.closed{background:#eef2f7;color:#5b6472}
     .conversation{display:grid;gap:12px}
-    .msg{background:#fff;border:1px solid var(--line);border-radius:8px;padding:12px 14px}.msg.user{border-left:4px solid var(--blue)}.msg.admin{border-left:4px solid var(--good)}
+    .msg{background:#fff;border:1px solid var(--line);border-radius:8px;padding:12px 14px}.msg.user{border-left:3px solid var(--blue)}.msg.admin{border-left:3px solid var(--good)}
     .msg-head{display:flex;justify-content:space-between;color:var(--muted);font-size:12px;margin-bottom:7px}
     .msg-body{white-space:pre-wrap;line-height:1.55}
     .actions{display:flex;gap:9px;flex-wrap:wrap}
-    .empty{background:var(--panel-soft);border:1px dashed var(--line);border-radius:8px;color:var(--muted);font-weight:700;line-height:1.45;margin:16px;padding:18px;text-align:center}
+    .empty{background:var(--panel-soft);border:1px solid #eef2f6;border-radius:8px;color:var(--muted);font-weight:700;line-height:1.45;margin:16px;padding:18px;text-align:center}
     .empty strong{color:var(--text);display:block;margin-bottom:5px}
     .checklist{display:grid;gap:7px;margin-top:2px}.check-row{align-items:center;color:#d0d5dd;display:flex;font-size:13px;gap:8px;justify-content:space-between}.check-row span:first-child{align-items:center;display:flex;gap:7px}.check-state{border-radius:999px;font-size:11px;font-weight:900;padding:3px 7px;text-transform:uppercase}.check-state.ok{background:#054f31;color:#abefc6}.check-state.warn{background:#4e1d09;color:#fedf89}.check-state.bad{background:#55160c;color:#fecdca}
     .side-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}.side-actions .btn{width:100%}
-    .ticket-summary{display:grid;gap:12px}.ticket-title{align-items:flex-start;display:flex;gap:12px;justify-content:space-between}.facts{display:grid;gap:10px;grid-template-columns:repeat(4,minmax(0,1fr))}.fact{background:#f8fafc;border:1px solid var(--line);border-radius:8px;padding:10px}.fact span{color:var(--muted);display:block;font-size:12px;margin-bottom:3px}.fact strong{font-size:13px}.composer-card{background:#f8fafc;border:1px solid var(--line);border-radius:8px;display:grid;gap:10px;padding:12px}.section-title{color:var(--ink);font-size:14px;font-weight:900;margin-top:4px}
+    .ticket-summary{display:grid;gap:12px}.ticket-title{align-items:flex-start;display:flex;gap:12px;justify-content:space-between}.facts{display:grid;gap:10px;grid-template-columns:repeat(4,minmax(0,1fr))}.fact{background:#f8fafc;border:1px solid #edf1f5;border-radius:8px;padding:10px}.fact span{color:var(--muted);display:block;font-size:12px;margin-bottom:3px}.fact strong{font-size:13px}.composer-card{background:#f8fafc;border:1px solid #edf1f5;border-radius:8px;display:grid;gap:10px;padding:12px}.section-title{color:var(--ink);font-size:14px;font-weight:900;margin-top:4px}
     .toast{align-items:center;border-radius:8px;box-shadow:0 18px 48px rgba(15,23,42,.24);display:flex;gap:8px;left:50%;max-width:min(520px,calc(100vw - 32px));min-width:min(360px,calc(100vw - 32px));opacity:0;padding:12px 14px;position:fixed;text-align:left;top:50%;transform:translate(-50%,-46%);transition:.16s ease;z-index:100;background:#ecfdf3;border:1px solid #abefc6;color:var(--good)}
     .toast.show{opacity:1;transform:translate(-50%,-50%)}
     @media (max-width:980px){.app{grid-template-columns:1fr}.side{position:static;height:auto}.metrics{grid-template-columns:repeat(2,1fr)}.grid{grid-template-columns:1fr}.hero{align-items:flex-start;flex-direction:column}.main{padding:16px}.facts{grid-template-columns:repeat(2,minmax(0,1fr))}}
@@ -78,60 +78,60 @@
       <input id="backendUrl" placeholder="https://tele-support-bot.onrender.com" />
       <label>Admin secret</label>
       <input id="adminSecret" type="password" placeholder="ADMIN_SECRET" />
-      <button class="btn ghost" onclick="saveConnection()">Login admin CP</button>
+      <button class="btn ghost" onclick="saveConnection()">Đăng nhập admin CP</button>
     </div>
     <div class="box">
-      <label>Bot session</label>
-      <input id="botToken" type="password" placeholder="Token moi neu muon doi" autocomplete="off" />
-      <input id="managerGroupId" placeholder="Ticket group ID, vi du -100..." />
-      <button class="btn ghost" onclick="saveSettings()">Save bot settings</button>
+      <label>Phiên bot</label>
+      <input id="botToken" type="password" placeholder="Token mới nếu muốn đổi" autocomplete="off" />
+      <input id="managerGroupId" placeholder="ID nhóm nhận ticket, ví dụ -100..." />
+      <button class="btn ghost" onclick="saveSettings()">Lưu cấu hình bot</button>
       <div class="side-actions">
         <button class="btn ghost" onclick="testBot()">Test bot</button>
-        <button class="btn ghost" onclick="testGroup()">Test group</button>
+        <button class="btn ghost" onclick="testGroup()">Test nhóm</button>
       </div>
       <div class="checklist">
-        <div class="check-row"><span><span class="dot warn" id="botTokenDot"></span>Bot token</span><b class="check-state warn" id="botTokenState">Unknown</b></div>
-        <div class="check-row"><span><span class="dot warn" id="ticketGroupDot"></span>Ticket group</span><b class="check-state warn" id="ticketGroupState">Unknown</b></div>
-        <div class="check-row"><span><span class="dot warn" id="backendDot"></span>Backend</span><b class="check-state warn" id="backendState">Unknown</b></div>
+        <div class="check-row"><span><span class="dot warn" id="botTokenDot"></span>Bot token</span><b class="check-state warn" id="botTokenState">Chờ</b></div>
+        <div class="check-row"><span><span class="dot warn" id="ticketGroupDot"></span>Nhóm ticket</span><b class="check-state warn" id="ticketGroupState">Chờ</b></div>
+        <div class="check-row"><span><span class="dot warn" id="backendDot"></span>Backend</span><b class="check-state warn" id="backendState">Chờ</b></div>
       </div>
-      <p class="hint" id="botStatus">Dang cho kiem tra cau hinh.</p>
+      <p class="hint" id="botStatus">Đang chờ kiểm tra cấu hình.</p>
     </div>
     <p class="hint" id="status">Ready.</p>
   </aside>
   <main class="main">
     <section class="hero">
       <div>
-        <p class="muted">Telegram support operations</p>
+        <p class="muted">Vận hành hỗ trợ Telegram</p>
         <h1>Ticket inbox gọn, rõ, dễ trả lời.</h1>
       </div>
       <div class="top-meta">
-        <span class="status-pill"><span class="dot warn" id="topBackendDot"></span><span id="topBackendState">Backend unknown</span></span>
-        <span class="status-pill">Last refresh: <span id="lastRefresh">Never</span></span>
-        <button class="btn secondary" onclick="loadAll()">Refresh now</button>
+        <span class="status-pill"><span class="dot warn" id="topBackendDot"></span><span id="topBackendState">Chưa kiểm tra backend</span></span>
+        <span class="status-pill">Cập nhật lần cuối: <span id="lastRefresh">Chưa có</span></span>
+        <button class="btn secondary" onclick="loadAll()">Làm mới</button>
       </div>
     </section>
     <section class="metrics">
-      <div class="metric"><small>Total tickets</small><strong id="mTotal">-</strong><span>All time</span></div>
-      <div class="metric"><small>Open queue</small><strong id="mOpen">-</strong><span>Needs support reply</span></div>
-      <div class="metric"><small>Closed</small><strong id="mClosed">-</strong><span>Resolved tickets</span></div>
-      <div class="metric"><small>Recent errors</small><strong id="mErrors">-</strong><span>Last 100 events</span></div>
+      <div class="metric"><small>Tổng ticket</small><strong id="mTotal">-</strong><span>Toàn bộ thời gian</span></div>
+      <div class="metric"><small>Đang mở</small><strong id="mOpen">-</strong><span>Cần phản hồi</span></div>
+      <div class="metric"><small>Đã đóng</small><strong id="mClosed">-</strong><span>Đã xử lý</span></div>
+      <div class="metric"><small>Lỗi gần đây</small><strong id="mErrors">-</strong><span>100 sự kiện gần nhất</span></div>
     </section>
     <section class="grid">
       <div class="panel">
-        <div class="panel-head"><h2>Ticket Queue</h2><span class="muted" id="queueCount">0</span></div>
+        <div class="panel-head"><h2>Hàng đợi ticket</h2><span class="muted" id="queueCount">0</span></div>
         <div class="filters">
           <div class="tabs">
-            <button id="tab-open" class="tab active" onclick="setFilter('open')">Open</button>
-            <button id="tab-closed" class="tab" onclick="setFilter('closed')">Closed</button>
-            <button id="tab-all" class="tab" onclick="setFilter('all')">All</button>
+            <button id="tab-open" class="tab active" onclick="setFilter('open')">Đang mở</button>
+            <button id="tab-closed" class="tab" onclick="setFilter('closed')">Đã đóng</button>
+            <button id="tab-all" class="tab" onclick="setFilter('all')">Tất cả</button>
           </div>
-          <input id="search" placeholder="Tim ticket, ten user, noi dung..." oninput="renderTickets()" />
+          <input id="search" placeholder="Tìm ticket, tên user, nội dung..." oninput="renderTickets()" />
         </div>
         <div id="tickets" class="tickets"></div>
       </div>
       <div class="panel">
-        <div class="panel-head"><h2>Ticket Detail</h2><span class="muted" id="detailStatus">No ticket selected</span></div>
-        <div id="detail" class="panel-body"><div class="empty"><strong>Chon mot ticket de bat dau.</strong>Ban se thay thong tin user, khung reply nhanh, lich su hoi thoai va activity log tai day.</div></div>
+        <div class="panel-head"><h2>Chi tiết ticket</h2><span class="muted" id="detailStatus">Chưa chọn ticket</span></div>
+        <div id="detail" class="panel-body"><div class="empty"><strong>Chọn một ticket để bắt đầu.</strong>Bạn sẽ thấy thông tin user, khung trả lời nhanh, lịch sử hội thoại và nhật ký xử lý tại đây.</div></div>
       </div>
     </section>
   </main>
@@ -155,24 +155,33 @@ function setBackendConnected(ok,text){
   setDot('backendDot',ok?'ok':'bad');
   setDot('topBackendDot',ok?'ok':'bad');
   setCheck('backendState',ok?'ok':'bad',ok?'OK':'Fail');
-  const top=$('topBackendState'); if(top) top.textContent=text || (ok?'Backend connected':'Backend disconnected');
+  const top=$('topBackendState'); if(top) top.textContent=text || (ok?'Backend đã kết nối':'Backend mất kết nối');
 }
 function markLastRefresh(){const node=$('lastRefresh');if(node)node.textContent=new Date().toLocaleTimeString()}
 function fmtDate(value){return value?new Date(value).toLocaleString():'-'}
+function collapseLoginPanel(){
+  const box=$('connectionBox');
+  if(!box)return;
+  box.innerHTML='<label>Kết nối</label><div class="side-status"><span class="dot ok"></span><span>Đã đăng nhập admin CP</span></div><button class="btn ghost" onclick="logoutAdmin()">Đổi admin secret</button>';
+}
+function logoutAdmin(){
+  localStorage.removeItem('teleSupportAdminSecret');
+  location.reload();
+}
 function saveConnection(){
   if(!configuredBackendUrl) localStorage.setItem('teleSupportBackendUrl', backend());
   localStorage.setItem('teleSupportAdminSecret', secret());
-  toast('Admin session saved');
+  toast('Đã lưu phiên admin');
   loadAll();
 }
 async function api(path, options={}){
-  if(!backend()) throw new Error('Nhap Render backend URL truoc');
+  if(!backend()) throw new Error('Nhập Render backend URL trước.');
   let res;
   try {
     res = await fetch(backend()+path,{...options,headers:{'content-type':'application/json','x-admin-secret':secret(),...(options.headers||{})}});
   } catch (error) {
-    setBackendConnected(false,'Backend disconnected');
-    throw new Error('Khong ket noi duoc Render API. Kiem tra backend URL, Render service da deploy/chua bi sleep, va ADMIN_CORS_ORIGIN tren Render phai dung URL Vercel nay.');
+    setBackendConnected(false,'Backend mất kết nối');
+    throw new Error('Không kết nối được Render API. Hãy kiểm tra backend URL, trạng thái deploy của Render và biến ADMIN_CORS_ORIGIN phải đúng URL Vercel hiện tại.');
   }
   const data = await res.json().catch(()=>({}));
   if(!res.ok || data.ok===false) throw new Error(data.error || data.message || 'Request failed');
@@ -193,19 +202,19 @@ async function loadSummary(){
 async function loadSettings(){
   const data = await api('/admin-api/settings');
   $('managerGroupId').value=data.data.managerGroupId || '';
-  $('botToken').placeholder=data.data.hasBotToken?'Token da luu, nhap moi neu muon doi':'Token moi neu muon doi';
+  $('botToken').placeholder=data.data.hasBotToken?'Token đã lưu, nhập mới nếu muốn đổi':'Token mới nếu muốn đổi';
   setDot('botTokenDot',data.data.hasBotToken?'ok':'bad');
-  setCheck('botTokenState',data.data.hasBotToken?'ok':'bad',data.data.hasBotToken?'OK':'Missing');
+  setCheck('botTokenState',data.data.hasBotToken?'ok':'bad',data.data.hasBotToken?'OK':'Thiếu');
   setDot('ticketGroupDot',data.data.managerGroupId?'ok':'bad');
-  setCheck('ticketGroupState',data.data.managerGroupId?'ok':'bad',data.data.managerGroupId?'OK':'Missing');
-  $('botStatus').textContent=data.data.hasBotToken?'Bot token da luu server-side. Token se khong hien lai tren UI.':'Chua co bot token.';
+  setCheck('ticketGroupState',data.data.managerGroupId?'ok':'bad',data.data.managerGroupId?'OK':'Thiếu');
+  $('botStatus').textContent=data.data.hasBotToken?'Bot token đã lưu server-side. Token sẽ không hiển thị lại trên UI.':'Chưa có bot token.';
 }
 async function loadTickets(){
-  status('Loading tickets...');
+  status('Đang tải ticket...');
   const data = await api('/admin-api/tickets?status='+encodeURIComponent(filter));
   tickets = data.data || [];
   renderTickets();
-  status('Loaded '+tickets.length+' tickets');
+  status('Đã tải '+tickets.length+' ticket');
 }
 function renderTickets(){
   const q=$('search').value.trim().toLowerCase();
@@ -213,13 +222,13 @@ function renderTickets(){
   box.innerHTML='';
   const visible=tickets.filter(t=>!q || [t.ticket_no,t.full_name,t.username,t.telegram_user_id,t.subject,t.status].join(' ').toLowerCase().includes(q));
   $('queueCount').textContent=visible.length;
-  if(!visible.length){box.innerHTML='<div class="empty"><strong>Chua co ticket phu hop.</strong>Khi user nhan rieng cho bot, ticket moi se hien o day. Thu doi filter hoac xoa tu khoa tim kiem neu can.</div>';return}
+  if(!visible.length){box.innerHTML='<div class="empty"><strong>Chưa có ticket phù hợp.</strong>Khi user nhắn riêng cho bot, ticket mới sẽ hiển thị ở đây. Thử đổi bộ lọc hoặc xóa từ khóa tìm kiếm nếu cần.</div>';return}
   visible.forEach(t=>{
     const item=document.createElement('button');
     item.className='ticket '+(selected?.id===t.id?'active':'');
     item.innerHTML='<div class="row"><strong>'+esc(t.ticket_no||'Ticket')+'</strong><span class="badge '+esc(String(t.status||'').toLowerCase())+'">'+esc(t.status||'-')+'</span></div>'+
-      '<div class="muted">'+esc(t.full_name||t.username||t.telegram_user_id||'Unknown user')+'</div>'+
-      '<div>'+esc(t.subject||'No subject')+'</div>'+
+      '<div class="muted">'+esc(t.full_name||t.username||t.telegram_user_id||'Không rõ user')+'</div>'+
+      '<div>'+esc(t.subject||'Không có tiêu đề')+'</div>'+
       '<div class="muted">'+esc(new Date(t.updated_at||t.created_at).toLocaleString())+'</div>';
     item.onclick=()=>loadDetail(t.id);
     box.appendChild(item);
@@ -232,29 +241,29 @@ async function loadDetail(id){
   const d=data.data,t=d.ticket,userId=String(t.telegram_user_id||''),ticketId=String(t.id||'');
   $('detailStatus').textContent=t.status||'Selected';
   $('detail').innerHTML='<div class="conversation">'+
-    '<div class="ticket-summary"><div class="ticket-title"><div><h2>'+esc(t.ticket_no||'Ticket')+'</h2><p class="muted">'+esc(t.subject||'No subject')+'</p></div><span class="badge '+esc(String(t.status||'').toLowerCase())+'">'+esc(t.status||'-')+'</span></div>'+
-    '<div class="facts"><div class="fact"><span>User</span><strong>'+esc(t.full_name||t.username||'Unknown')+'</strong></div><div class="fact"><span>Telegram ID</span><strong>'+esc(userId||'-')+'</strong></div><div class="fact"><span>Created</span><strong>'+esc(fmtDate(t.created_at))+'</strong></div><div class="fact"><span>Updated</span><strong>'+esc(fmtDate(t.updated_at||t.created_at))+'</strong></div></div></div>'+
-    '<div class="actions"><button class="btn" onclick="act(&quot;'+ticketId+'&quot;,&quot;close&quot;)">Close</button><button class="btn secondary" onclick="act(&quot;'+ticketId+'&quot;,&quot;reopen&quot;)">Reopen</button><button class="btn secondary" onclick="copyText(&quot;'+userId+'&quot;)">Copy user ID</button><a class="btn secondary" href="tg://user?id='+esc(userId)+'">Jump to user</a></div>'+
-    '<div class="composer-card"><strong>Reply nhanh den user</strong><textarea id="replyText" placeholder="Go cau tra loi ngan gon, ro y..."></textarea><div class="actions"><button class="btn" onclick="reply(&quot;'+ticketId+'&quot;)">Send reply</button><button class="btn secondary" onclick="templateReply()">Template</button></div></div>'+
-    '<div class="section-title">Conversation</div>'+
+    '<div class="ticket-summary"><div class="ticket-title"><div><h2>'+esc(t.ticket_no||'Ticket')+'</h2><p class="muted">'+esc(t.subject||'Không có tiêu đề')+'</p></div><span class="badge '+esc(String(t.status||'').toLowerCase())+'">'+esc(t.status||'-')+'</span></div>'+
+    '<div class="facts"><div class="fact"><span>User</span><strong>'+esc(t.full_name||t.username||'Không rõ')+'</strong></div><div class="fact"><span>Telegram ID</span><strong>'+esc(userId||'-')+'</strong></div><div class="fact"><span>Tạo lúc</span><strong>'+esc(fmtDate(t.created_at))+'</strong></div><div class="fact"><span>Cập nhật</span><strong>'+esc(fmtDate(t.updated_at||t.created_at))+'</strong></div></div></div>'+
+    '<div class="actions"><button class="btn" onclick="act(&quot;'+ticketId+'&quot;,&quot;close&quot;)">Đóng ticket</button><button class="btn secondary" onclick="act(&quot;'+ticketId+'&quot;,&quot;reopen&quot;)">Mở lại</button><button class="btn secondary" onclick="copyText(&quot;'+userId+'&quot;)">Copy user ID</button><a class="btn secondary" href="tg://user?id='+esc(userId)+'">Mở user</a></div>'+
+    '<div class="composer-card"><strong>Trả lời nhanh cho user</strong><textarea id="replyText" placeholder="Gõ câu trả lời ngắn gọn, rõ ý..."></textarea><div class="actions"><button class="btn" onclick="reply(&quot;'+ticketId+'&quot;)">Gửi trả lời</button><button class="btn secondary" onclick="templateReply()">Mẫu nhanh</button></div></div>'+
+    '<div class="section-title">Hội thoại</div>'+
     (d.messages||[]).map(m=>'<div class="msg '+(m.direction==='admin_to_user'?'admin':'user')+'"><div class="msg-head"><strong>'+esc(m.direction==='admin_to_user'?'Admin':'User')+'</strong><span>'+esc(new Date(m.created_at).toLocaleString())+'</span></div><div class="msg-body">'+esc(m.text||'Media/message')+'</div></div>').join('')+
-    '<div class="section-title">Recent activity</div>'+
+    '<div class="section-title">Nhật ký xử lý gần đây</div>'+
     (d.events||[]).map(e=>'<div class="msg"><div class="msg-head"><strong>'+esc(e.event_type)+'</strong><span>'+esc(new Date(e.created_at).toLocaleString())+'</span></div><div class="msg-body">'+esc(e.message||summarize(e.payload))+'</div></div>').join('')+
   '</div>';
 }
-function summarize(payload){if(!payload)return'';if(payload.sent_message_id)return'Sent message #'+payload.sent_message_id;if(payload.manager_message_id)return'Manager message #'+payload.manager_message_id;if(payload.source)return'Source: '+payload.source;return'Recorded'}
-function templateReply(){const t=selected;$('replyText').value='Xin chao '+(t?.full_name||'ban')+', minh dang kiem tra ticket '+(t?.ticket_no||'nay')+'. Ban cho minh them mot chut thong tin nhe.'}
-async function act(id,action){await api('/admin-api/tickets/'+encodeURIComponent(id)+'/action',{method:'POST',body:JSON.stringify({action})});toast('Updated');await loadDetail(id);await loadTickets()}
-async function reply(id){const text=$('replyText').value.trim();if(!text)return;await api('/admin-api/tickets/'+encodeURIComponent(id)+'/reply',{method:'POST',body:JSON.stringify({text})});toast('Reply sent');await loadDetail(id)}
-async function copyText(text){await navigator.clipboard.writeText(String(text));toast('Copied')}
-async function saveSettings(){await api('/admin-api/settings',{method:'POST',body:JSON.stringify({botToken:$('botToken').value.trim(),managerGroupId:$('managerGroupId').value.trim()})});$('botToken').value='';toast('Bot settings saved');await loadSettings()}
+function summarize(payload){if(!payload)return'';if(payload.sent_message_id)return'Tin đã gửi #'+payload.sent_message_id;if(payload.manager_message_id)return'Tin trong group #'+payload.manager_message_id;if(payload.source)return'Nguồn: '+payload.source;return'Đã ghi nhận'}
+function templateReply(){const t=selected;$('replyText').value='Xin chào '+(t?.full_name||'bạn')+', mình đang kiểm tra ticket '+(t?.ticket_no||'này')+'. Bạn cho mình thêm một chút thông tin nhé.'}
+async function act(id,action){await api('/admin-api/tickets/'+encodeURIComponent(id)+'/action',{method:'POST',body:JSON.stringify({action})});toast('Đã cập nhật ticket');await loadDetail(id);await loadTickets()}
+async function reply(id){const text=$('replyText').value.trim();if(!text)return;await api('/admin-api/tickets/'+encodeURIComponent(id)+'/reply',{method:'POST',body:JSON.stringify({text})});toast('Đã gửi trả lời');await loadDetail(id)}
+async function copyText(text){await navigator.clipboard.writeText(String(text));toast('Đã copy')}
+async function saveSettings(){await api('/admin-api/settings',{method:'POST',body:JSON.stringify({botToken:$('botToken').value.trim(),managerGroupId:$('managerGroupId').value.trim()})});$('botToken').value='';toast('Đã lưu cấu hình bot');await loadSettings()}
 async function testBot(){const data=await api('/admin-api/settings/test-bot',{method:'POST',body:'{}'});setDot('botTokenDot','ok');setCheck('botTokenState','ok','OK');toast('Bot OK: @'+(data.data.username||data.data.first_name||'bot'))}
-async function testGroup(){await api('/admin-api/settings/test-group',{method:'POST',body:'{}'});setDot('ticketGroupDot','ok');setCheck('ticketGroupState','ok','OK');toast('Da gui test vao group')}
-async function loadAll(){try{await loadSettings();await loadSummary();await loadTickets();setBackendConnected(true,'Backend connected');markLastRefresh()}catch(e){status(e.message);setBackendConnected(false,'Backend disconnected');toast(e.message)}}
+async function testGroup(){await api('/admin-api/settings/test-group',{method:'POST',body:'{}'});setDot('ticketGroupDot','ok');setCheck('ticketGroupState','ok','OK');toast('Đã gửi tin test vào nhóm')}
+async function loadAll(){try{await loadSettings();await loadSummary();await loadTickets();setBackendConnected(true,'Backend đã kết nối');markLastRefresh();collapseLoginPanel()}catch(e){status(e.message);setBackendConnected(false,'Backend mất kết nối');toast(e.message)}}
 $('backendUrl').value=configuredBackendUrl || localStorage.getItem('teleSupportBackendUrl') || '';
 $('adminSecret').value=localStorage.getItem('teleSupportAdminSecret')||'';
 if(configuredBackendUrl){
-  $('connectionBox').innerHTML='<label>Admin secret</label><input id="adminSecret" type="password" placeholder="ADMIN_SECRET" /><button class="btn ghost" onclick="saveConnection()">Login admin CP</button><p class="hint">Backend Render da duoc cau hinh san tren Vercel.</p>';
+  $('connectionBox').innerHTML='<label>Admin secret</label><input id="adminSecret" type="password" placeholder="ADMIN_SECRET" /><button class="btn ghost" onclick="saveConnection()">Đăng nhập admin CP</button><p class="hint">Backend Render đã được cấu hình sẵn trên Vercel.</p>';
   $('adminSecret').value=localStorage.getItem('teleSupportAdminSecret')||'';
   const hiddenBackend=document.createElement('input');
   hiddenBackend.id='backendUrl';
