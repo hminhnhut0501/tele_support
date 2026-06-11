@@ -14,10 +14,10 @@
     body{margin:0;background:var(--bg);color:var(--text);font-family:Arial,Helvetica,sans-serif;min-height:100vh}
     button,input,textarea{font:inherit}button{border:0;cursor:pointer}button:disabled{cursor:not-allowed;opacity:.65}
     .app{display:grid;grid-template-columns:260px minmax(0,1fr);min-height:100vh}
-    .side{background:#111827;color:#f9fafb;padding:22px 16px;display:flex;flex-direction:column;gap:16px;position:sticky;top:0;height:100vh}
+    .side{background:#111827;color:#f9fafb;padding:22px 16px;display:flex;flex-direction:column;gap:16px;position:sticky;top:0;height:100vh;overflow:auto}
     .brand{font-size:21px;font-weight:800;line-height:1.15}.brand span{display:block;color:#d0d5dd;font-size:13px;font-weight:700;margin-top:5px}
     .side-status{align-items:center;background:#1f2937;border:1px solid #344054;border-radius:8px;color:#d0d5dd;display:flex;font-size:13px;gap:8px;min-height:38px;padding:8px 10px}
-    .dot{border-radius:999px;display:inline-block;height:9px;width:9px}.dot.ok{background:#12b76a}.dot.bad{background:#f04438}
+    .dot{border-radius:999px;display:inline-block;height:9px;width:9px}.dot.ok{background:#12b76a}.dot.bad{background:#f04438}.dot.warn{background:#f79009}
     .hint{color:#d0d5dd;font-size:13px;line-height:1.45}
     .box{background:#1f2937;border:1px solid #344054;border-radius:8px;padding:12px;display:grid;gap:9px}
     .box.hidden{display:none}
@@ -30,14 +30,16 @@
     .btn:hover{background:var(--accent-dark)}.btn.secondary{background:#eef2f6;color:var(--text)}.btn.secondary:hover,.btn.ghost:hover{background:#dfe6ee}
     .btn.ghost{background:transparent;border:1px solid #344054;color:#f9fafb}.btn.warn{background:#fffaeb;color:var(--warn)}.btn.danger{background:#fef3f2;border:1px solid #fecdca;color:var(--danger)}
     .btn.small{font-size:12px;min-height:32px;padding:6px 9px}
-    .main{padding:24px;display:grid;gap:18px}
+    .main{background:var(--bg);padding:24px;display:grid;gap:18px;align-content:start}
     .hero{align-items:center;display:flex;gap:16px;justify-content:space-between}
     h1,h2,h3,p{margin:0}h1{font-size:26px;line-height:1.2}h2{font-size:16px}
     .muted{color:var(--muted);font-size:14px;line-height:1.45}
+    .top-meta{align-items:center;display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+    .status-pill{align-items:center;background:#fff;border:1px solid var(--line);border-radius:999px;color:var(--muted);display:inline-flex;font-size:13px;font-weight:800;gap:7px;min-height:34px;padding:6px 11px}
     .metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
-    .metric{background:var(--panel);border:1px solid var(--line);border-radius:8px;overflow:hidden;padding:16px;position:relative}
+    .metric{background:var(--panel);border:1px solid var(--line);border-radius:8px;min-height:104px;overflow:hidden;padding:15px 16px 12px;position:relative}
     .metric::before{content:"";height:4px;inset:0 0 auto 0;position:absolute;background:linear-gradient(90deg,var(--accent),#14b8a6)}
-    .metric small{display:block;color:var(--muted);font-size:13px}.metric strong{display:block;color:var(--ink);font-size:30px;font-weight:800;margin-top:8px}
+    .metric small{display:block;color:var(--muted);font-size:13px}.metric strong{display:block;color:var(--ink);font-size:28px;font-weight:800;margin-top:7px}.metric span{color:var(--muted);display:block;font-size:12px;margin-top:5px}
     .grid{display:grid;grid-template-columns:390px minmax(0,1fr);gap:16px;align-items:start}
     .panel{background:var(--panel);border:1px solid var(--line);border-radius:8px;overflow:hidden}
     .panel-head{align-items:center;background:#fbfcfd;border-bottom:1px solid var(--line);display:flex;gap:16px;justify-content:space-between;padding:15px 16px}
@@ -57,9 +59,13 @@
     .msg-body{white-space:pre-wrap;line-height:1.55}
     .actions{display:flex;gap:9px;flex-wrap:wrap}
     .empty{background:var(--panel-soft);border:1px dashed var(--line);border-radius:8px;color:var(--muted);font-weight:700;line-height:1.45;margin:16px;padding:18px;text-align:center}
+    .empty strong{color:var(--text);display:block;margin-bottom:5px}
+    .checklist{display:grid;gap:7px;margin-top:2px}.check-row{align-items:center;color:#d0d5dd;display:flex;font-size:13px;gap:8px;justify-content:space-between}.check-row span:first-child{align-items:center;display:flex;gap:7px}.check-state{border-radius:999px;font-size:11px;font-weight:900;padding:3px 7px;text-transform:uppercase}.check-state.ok{background:#054f31;color:#abefc6}.check-state.warn{background:#4e1d09;color:#fedf89}.check-state.bad{background:#55160c;color:#fecdca}
+    .side-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}.side-actions .btn{width:100%}
+    .ticket-summary{display:grid;gap:12px}.ticket-title{align-items:flex-start;display:flex;gap:12px;justify-content:space-between}.facts{display:grid;gap:10px;grid-template-columns:repeat(4,minmax(0,1fr))}.fact{background:#f8fafc;border:1px solid var(--line);border-radius:8px;padding:10px}.fact span{color:var(--muted);display:block;font-size:12px;margin-bottom:3px}.fact strong{font-size:13px}.composer-card{background:#f8fafc;border:1px solid var(--line);border-radius:8px;display:grid;gap:10px;padding:12px}.section-title{color:var(--ink);font-size:14px;font-weight:900;margin-top:4px}
     .toast{align-items:center;border-radius:8px;box-shadow:0 18px 48px rgba(15,23,42,.24);display:flex;gap:8px;left:50%;max-width:min(520px,calc(100vw - 32px));min-width:min(360px,calc(100vw - 32px));opacity:0;padding:12px 14px;position:fixed;text-align:left;top:50%;transform:translate(-50%,-46%);transition:.16s ease;z-index:100;background:#ecfdf3;border:1px solid #abefc6;color:var(--good)}
     .toast.show{opacity:1;transform:translate(-50%,-50%)}
-    @media (max-width:980px){.app{grid-template-columns:1fr}.side{position:static;height:auto}.metrics{grid-template-columns:repeat(2,1fr)}.grid{grid-template-columns:1fr}.hero{align-items:flex-start;flex-direction:column}.main{padding:16px}}
+    @media (max-width:980px){.app{grid-template-columns:1fr}.side{position:static;height:auto}.metrics{grid-template-columns:repeat(2,1fr)}.grid{grid-template-columns:1fr}.hero{align-items:flex-start;flex-direction:column}.main{padding:16px}.facts{grid-template-columns:repeat(2,minmax(0,1fr))}}
   </style>
 </head>
 <body>
@@ -76,16 +82,20 @@
     </div>
     <div class="box">
       <label>Bot session</label>
-      <input id="botToken" type="password" placeholder="BOT_TOKEN moi neu muon doi" autocomplete="off" />
-      <input id="managerGroupId" placeholder="-1001234567890" />
+      <input id="botToken" type="password" placeholder="Token moi neu muon doi" autocomplete="off" />
+      <input id="managerGroupId" placeholder="Ticket group ID, vi du -100..." />
       <button class="btn ghost" onclick="saveSettings()">Save bot settings</button>
-      <div class="actions">
+      <div class="side-actions">
         <button class="btn ghost" onclick="testBot()">Test bot</button>
         <button class="btn ghost" onclick="testGroup()">Test group</button>
       </div>
-      <p class="hint" id="botStatus">Chua tai cau hinh.</p>
+      <div class="checklist">
+        <div class="check-row"><span><span class="dot warn" id="botTokenDot"></span>Bot token</span><b class="check-state warn" id="botTokenState">Unknown</b></div>
+        <div class="check-row"><span><span class="dot warn" id="ticketGroupDot"></span>Ticket group</span><b class="check-state warn" id="ticketGroupState">Unknown</b></div>
+        <div class="check-row"><span><span class="dot warn" id="backendDot"></span>Backend</span><b class="check-state warn" id="backendState">Unknown</b></div>
+      </div>
+      <p class="hint" id="botStatus">Dang cho kiem tra cau hinh.</p>
     </div>
-    <button class="btn" onclick="loadAll()">Refresh now</button>
     <p class="hint" id="status">Ready.</p>
   </aside>
   <main class="main">
@@ -94,17 +104,17 @@
         <p class="muted">Telegram support operations</p>
         <h1>Ticket inbox gọn, rõ, dễ trả lời.</h1>
       </div>
-      <div class="actions">
-        <button class="btn secondary" onclick="setFilter('open')">Open</button>
-        <button class="btn secondary" onclick="setFilter('closed')">Closed</button>
-        <button class="btn secondary" onclick="setFilter('all')">All</button>
+      <div class="top-meta">
+        <span class="status-pill"><span class="dot warn" id="topBackendDot"></span><span id="topBackendState">Backend unknown</span></span>
+        <span class="status-pill">Last refresh: <span id="lastRefresh">Never</span></span>
+        <button class="btn secondary" onclick="loadAll()">Refresh now</button>
       </div>
     </section>
     <section class="metrics">
-      <div class="metric"><small>Total tickets</small><strong id="mTotal">-</strong></div>
-      <div class="metric"><small>Open queue</small><strong id="mOpen">-</strong></div>
-      <div class="metric"><small>Closed</small><strong id="mClosed">-</strong></div>
-      <div class="metric"><small>Recent errors</small><strong id="mErrors">-</strong></div>
+      <div class="metric"><small>Total tickets</small><strong id="mTotal">-</strong><span>All time</span></div>
+      <div class="metric"><small>Open queue</small><strong id="mOpen">-</strong><span>Needs support reply</span></div>
+      <div class="metric"><small>Closed</small><strong id="mClosed">-</strong><span>Resolved tickets</span></div>
+      <div class="metric"><small>Recent errors</small><strong id="mErrors">-</strong><span>Last 100 events</span></div>
     </section>
     <section class="grid">
       <div class="panel">
@@ -115,13 +125,13 @@
             <button id="tab-closed" class="tab" onclick="setFilter('closed')">Closed</button>
             <button id="tab-all" class="tab" onclick="setFilter('all')">All</button>
           </div>
-          <input id="search" placeholder="Search ticket, user, subject..." oninput="renderTickets()" />
+          <input id="search" placeholder="Tim ticket, ten user, noi dung..." oninput="renderTickets()" />
         </div>
         <div id="tickets" class="tickets"></div>
       </div>
       <div class="panel">
         <div class="panel-head"><h2>Ticket Detail</h2><span class="muted" id="detailStatus">No ticket selected</span></div>
-        <div id="detail" class="panel-body"><div class="empty">Chon mot ticket de xem lich su va tra loi.</div></div>
+        <div id="detail" class="panel-body"><div class="empty"><strong>Chon mot ticket de bat dau.</strong>Ban se thay thong tin user, khung reply nhanh, lich su hoi thoai va activity log tai day.</div></div>
       </div>
     </section>
   </main>
@@ -139,6 +149,16 @@ const secret = () => $('adminSecret').value.trim();
 const configuredBackendUrl = String(window.__TELE_SUPPORT_CONFIG__?.backendUrl || '').trim().replace(/\/$/, '');
 function toast(text){$('toast').textContent=text;$('toast').classList.add('show');setTimeout(()=>$('toast').classList.remove('show'),2600)}
 function status(text){$('status').textContent=text; const state=$('connectionState'); if(state) state.textContent=text}
+function setDot(id,tone){const node=$(id);if(node)node.className='dot '+tone}
+function setCheck(id,tone,text){const node=$(id);if(node){node.className='check-state '+tone;node.textContent=text}}
+function setBackendConnected(ok,text){
+  setDot('backendDot',ok?'ok':'bad');
+  setDot('topBackendDot',ok?'ok':'bad');
+  setCheck('backendState',ok?'ok':'bad',ok?'OK':'Fail');
+  const top=$('topBackendState'); if(top) top.textContent=text || (ok?'Backend connected':'Backend disconnected');
+}
+function markLastRefresh(){const node=$('lastRefresh');if(node)node.textContent=new Date().toLocaleTimeString()}
+function fmtDate(value){return value?new Date(value).toLocaleString():'-'}
 function saveConnection(){
   if(!configuredBackendUrl) localStorage.setItem('teleSupportBackendUrl', backend());
   localStorage.setItem('teleSupportAdminSecret', secret());
@@ -151,6 +171,7 @@ async function api(path, options={}){
   try {
     res = await fetch(backend()+path,{...options,headers:{'content-type':'application/json','x-admin-secret':secret(),...(options.headers||{})}});
   } catch (error) {
+    setBackendConnected(false,'Backend disconnected');
     throw new Error('Khong ket noi duoc Render API. Kiem tra backend URL, Render service da deploy/chua bi sleep, va ADMIN_CORS_ORIGIN tren Render phai dung URL Vercel nay.');
   }
   const data = await res.json().catch(()=>({}));
@@ -172,8 +193,12 @@ async function loadSummary(){
 async function loadSettings(){
   const data = await api('/admin-api/settings');
   $('managerGroupId').value=data.data.managerGroupId || '';
-  $('botToken').placeholder=data.data.hasBotToken?'Token da luu, nhap moi neu muon doi':'BOT_TOKEN';
-  $('botStatus').textContent=data.data.hasBotToken?'Bot token da co server-side.':'Chua co bot token.';
+  $('botToken').placeholder=data.data.hasBotToken?'Token da luu, nhap moi neu muon doi':'Token moi neu muon doi';
+  setDot('botTokenDot',data.data.hasBotToken?'ok':'bad');
+  setCheck('botTokenState',data.data.hasBotToken?'ok':'bad',data.data.hasBotToken?'OK':'Missing');
+  setDot('ticketGroupDot',data.data.managerGroupId?'ok':'bad');
+  setCheck('ticketGroupState',data.data.managerGroupId?'ok':'bad',data.data.managerGroupId?'OK':'Missing');
+  $('botStatus').textContent=data.data.hasBotToken?'Bot token da luu server-side. Token se khong hien lai tren UI.':'Chua co bot token.';
 }
 async function loadTickets(){
   status('Loading tickets...');
@@ -188,7 +213,7 @@ function renderTickets(){
   box.innerHTML='';
   const visible=tickets.filter(t=>!q || [t.ticket_no,t.full_name,t.username,t.telegram_user_id,t.subject,t.status].join(' ').toLowerCase().includes(q));
   $('queueCount').textContent=visible.length;
-  if(!visible.length){box.innerHTML='<div class="empty">Khong co ticket phu hop.</div>';return}
+  if(!visible.length){box.innerHTML='<div class="empty"><strong>Chua co ticket phu hop.</strong>Khi user nhan rieng cho bot, ticket moi se hien o day. Thu doi filter hoac xoa tu khoa tim kiem neu can.</div>';return}
   visible.forEach(t=>{
     const item=document.createElement('button');
     item.className='ticket '+(selected?.id===t.id?'active':'');
@@ -207,13 +232,13 @@ async function loadDetail(id){
   const d=data.data,t=d.ticket,userId=String(t.telegram_user_id||''),ticketId=String(t.id||'');
   $('detailStatus').textContent=t.status||'Selected';
   $('detail').innerHTML='<div class="conversation">'+
-    '<div><div class="row"><h2>'+esc(t.ticket_no||'Ticket')+'</h2><span class="badge '+esc(String(t.status||'').toLowerCase())+'">'+esc(t.status||'-')+'</span></div>'+
-    '<p class="muted">'+esc(t.full_name||t.username||userId||'Unknown user')+' · '+esc(userId)+'</p><p>'+esc(t.subject||'No subject')+'</p></div>'+
+    '<div class="ticket-summary"><div class="ticket-title"><div><h2>'+esc(t.ticket_no||'Ticket')+'</h2><p class="muted">'+esc(t.subject||'No subject')+'</p></div><span class="badge '+esc(String(t.status||'').toLowerCase())+'">'+esc(t.status||'-')+'</span></div>'+
+    '<div class="facts"><div class="fact"><span>User</span><strong>'+esc(t.full_name||t.username||'Unknown')+'</strong></div><div class="fact"><span>Telegram ID</span><strong>'+esc(userId||'-')+'</strong></div><div class="fact"><span>Created</span><strong>'+esc(fmtDate(t.created_at))+'</strong></div><div class="fact"><span>Updated</span><strong>'+esc(fmtDate(t.updated_at||t.created_at))+'</strong></div></div></div>'+
     '<div class="actions"><button class="btn" onclick="act(&quot;'+ticketId+'&quot;,&quot;close&quot;)">Close</button><button class="btn secondary" onclick="act(&quot;'+ticketId+'&quot;,&quot;reopen&quot;)">Reopen</button><button class="btn secondary" onclick="copyText(&quot;'+userId+'&quot;)">Copy user ID</button><a class="btn secondary" href="tg://user?id='+esc(userId)+'">Jump to user</a></div>'+
-    '<textarea id="replyText" placeholder="Go cau tra loi nhanh cho user..."></textarea><div class="actions"><button class="btn" onclick="reply(&quot;'+ticketId+'&quot;)">Send reply</button><button class="btn secondary" onclick="templateReply()">Template</button></div>'+
-    '<h3>Conversation</h3>'+
+    '<div class="composer-card"><strong>Reply nhanh den user</strong><textarea id="replyText" placeholder="Go cau tra loi ngan gon, ro y..."></textarea><div class="actions"><button class="btn" onclick="reply(&quot;'+ticketId+'&quot;)">Send reply</button><button class="btn secondary" onclick="templateReply()">Template</button></div></div>'+
+    '<div class="section-title">Conversation</div>'+
     (d.messages||[]).map(m=>'<div class="msg '+(m.direction==='admin_to_user'?'admin':'user')+'"><div class="msg-head"><strong>'+esc(m.direction==='admin_to_user'?'Admin':'User')+'</strong><span>'+esc(new Date(m.created_at).toLocaleString())+'</span></div><div class="msg-body">'+esc(m.text||'Media/message')+'</div></div>').join('')+
-    '<h3>Recent activity</h3>'+
+    '<div class="section-title">Recent activity</div>'+
     (d.events||[]).map(e=>'<div class="msg"><div class="msg-head"><strong>'+esc(e.event_type)+'</strong><span>'+esc(new Date(e.created_at).toLocaleString())+'</span></div><div class="msg-body">'+esc(e.message||summarize(e.payload))+'</div></div>').join('')+
   '</div>';
 }
@@ -223,9 +248,9 @@ async function act(id,action){await api('/admin-api/tickets/'+encodeURIComponent
 async function reply(id){const text=$('replyText').value.trim();if(!text)return;await api('/admin-api/tickets/'+encodeURIComponent(id)+'/reply',{method:'POST',body:JSON.stringify({text})});toast('Reply sent');await loadDetail(id)}
 async function copyText(text){await navigator.clipboard.writeText(String(text));toast('Copied')}
 async function saveSettings(){await api('/admin-api/settings',{method:'POST',body:JSON.stringify({botToken:$('botToken').value.trim(),managerGroupId:$('managerGroupId').value.trim()})});$('botToken').value='';toast('Bot settings saved');await loadSettings()}
-async function testBot(){const data=await api('/admin-api/settings/test-bot',{method:'POST',body:'{}'});toast('Bot OK: @'+(data.data.username||data.data.first_name||'bot'))}
-async function testGroup(){await api('/admin-api/settings/test-group',{method:'POST',body:'{}'});toast('Da gui test vao group')}
-async function loadAll(){try{await loadSettings();await loadSummary();await loadTickets()}catch(e){status(e.message);toast(e.message)}}
+async function testBot(){const data=await api('/admin-api/settings/test-bot',{method:'POST',body:'{}'});setDot('botTokenDot','ok');setCheck('botTokenState','ok','OK');toast('Bot OK: @'+(data.data.username||data.data.first_name||'bot'))}
+async function testGroup(){await api('/admin-api/settings/test-group',{method:'POST',body:'{}'});setDot('ticketGroupDot','ok');setCheck('ticketGroupState','ok','OK');toast('Da gui test vao group')}
+async function loadAll(){try{await loadSettings();await loadSummary();await loadTickets();setBackendConnected(true,'Backend connected');markLastRefresh()}catch(e){status(e.message);setBackendConnected(false,'Backend disconnected');toast(e.message)}}
 $('backendUrl').value=configuredBackendUrl || localStorage.getItem('teleSupportBackendUrl') || '';
 $('adminSecret').value=localStorage.getItem('teleSupportAdminSecret')||'';
 if(configuredBackendUrl){
