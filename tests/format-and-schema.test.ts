@@ -11,7 +11,8 @@ test("formatUserSummary escapes user-controlled html", () => {
   });
 
   assert.match(output, /&lt;A&gt; &amp;B/);
-  assert.match(output, /&lt;script&gt;alert\(1\)&lt;\/script&gt;/);
+  assert.match(output, /User ID: <code>123<\/code>/);
+  assert.doesNotMatch(output, /alert/);
 });
 
 test("formatTicketCard contains ticket identity and recent messages", () => {

@@ -1,6 +1,5 @@
 export function formatUserSummary(message: any) {
   const from = message.from ?? {};
-  const text = message.text ?? message.caption ?? "[non-text message]";
   const userName =
     [from.first_name, from.last_name].filter(Boolean).join(" ") || from.username || "Unknown";
 
@@ -8,9 +7,7 @@ export function formatUserSummary(message: any) {
     "<b>New support message</b>",
     `From: ${escapeHtml(userName)}`,
     `User ID: <code>${from.id ?? "n/a"}</code>`,
-    `Chat ID: <code>${message.chat?.id ?? "n/a"}</code>`,
-    "",
-    escapeHtml(text)
+    `Chat ID: <code>${message.chat?.id ?? "n/a"}</code>`
   ].join("\n");
 }
 

@@ -21,6 +21,7 @@
     .hint{color:#d0d5dd;font-size:13px;line-height:1.45}
     .box{background:#1f2937;border:1px solid rgba(255,255,255,.1);border-radius:8px;padding:12px;display:grid;gap:9px}
     .box.hidden{display:none}
+    .nav{display:grid;gap:7px}.nav button{align-items:center;background:transparent;border-radius:7px;color:#d0d5dd;display:flex;font-weight:800;gap:10px;min-height:42px;padding:10px 12px;text-align:left}.nav button.active,.nav button:hover{background:#263244;color:#fff}
     label{font-size:12px;font-weight:800;color:#d0d5dd}
     input,textarea{width:100%;border:1px solid var(--line);background:#fff;border-radius:7px;color:var(--text);min-height:40px;outline:none;padding:9px 11px}
     input:focus,textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(13,107,93,.12)}
@@ -31,6 +32,7 @@
     .btn.ghost{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.14);color:#f9fafb}.btn.warn{background:#fffaeb;color:var(--warn)}.btn.danger{background:#fef3f2;border:1px solid #fecdca;color:var(--danger)}
     .btn.small{font-size:12px;min-height:32px;padding:6px 9px}
     .main{background:var(--bg);padding:24px 28px;display:grid;gap:18px;align-content:start}
+    .screen{display:grid;gap:18px}.screen.hidden{display:none}
     .hero{align-items:center;display:flex;gap:16px;justify-content:space-between}
     h1,h2,h3,p{margin:0}h1{font-size:26px;line-height:1.2}h2{font-size:16px}
     .muted{color:var(--muted);font-size:14px;line-height:1.45}
@@ -64,9 +66,10 @@
     .checklist{display:grid;gap:7px;margin-top:2px}.check-row{align-items:center;color:#d0d5dd;display:flex;font-size:13px;gap:8px;justify-content:space-between}.check-row span:first-child{align-items:center;display:flex;gap:7px}.check-state{border-radius:999px;font-size:11px;font-weight:900;padding:3px 7px;text-transform:uppercase}.check-state.ok{background:#054f31;color:#abefc6}.check-state.warn{background:#4e1d09;color:#fedf89}.check-state.bad{background:#55160c;color:#fecdca}
     .side-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}.side-actions .btn{width:100%}
     .ticket-summary{display:grid;gap:12px}.ticket-title{align-items:flex-start;display:flex;gap:12px;justify-content:space-between}.facts{display:grid;gap:10px;grid-template-columns:repeat(4,minmax(0,1fr))}.fact{background:#f8fafc;border:1px solid #edf1f5;border-radius:8px;padding:10px}.fact span{color:var(--muted);display:block;font-size:12px;margin-bottom:3px}.fact strong{font-size:13px}.composer-card{background:#f8fafc;border:1px solid #edf1f5;border-radius:8px;display:grid;gap:10px;padding:12px}.section-title{color:var(--ink);font-size:14px;font-weight:900;margin-top:4px}
+    .settings-layout{display:grid;grid-template-columns:250px minmax(0,1fr);gap:16px;align-items:start}.settings-nav{background:#fff;border:1px solid var(--line);border-radius:8px;padding:10px;display:grid;gap:7px}.settings-nav button{background:#f2f5f8;border-radius:7px;color:var(--text);font-weight:800;min-height:40px;padding:9px 10px;text-align:left}.settings-nav button.active,.settings-nav button:hover{background:var(--accent);color:#fff}.settings-card{display:grid;gap:14px}.settings-grid{display:grid;gap:12px;grid-template-columns:repeat(2,minmax(0,1fr))}.settings-field{display:grid;gap:7px}.settings-field.wide{grid-column:1/-1}.settings-field label{color:var(--ink)}.settings-field small{color:var(--muted);font-size:12px;line-height:1.4}.settings-checklist{background:#f8fafc;border:1px solid #edf1f5;border-radius:8px;display:grid;gap:9px;padding:12px}.settings-checklist .check-row{color:var(--text)}
     .toast{align-items:center;border-radius:8px;box-shadow:0 18px 48px rgba(15,23,42,.24);display:flex;gap:8px;left:50%;max-width:min(520px,calc(100vw - 32px));min-width:min(360px,calc(100vw - 32px));opacity:0;padding:12px 14px;position:fixed;text-align:left;top:50%;transform:translate(-50%,-46%);transition:.16s ease;z-index:100;background:#ecfdf3;border:1px solid #abefc6;color:var(--good)}
     .toast.show{opacity:1;transform:translate(-50%,-50%)}
-    @media (max-width:980px){.app{grid-template-columns:1fr}.side{position:static;height:auto}.metrics{grid-template-columns:repeat(2,1fr)}.grid{grid-template-columns:1fr}.hero{align-items:flex-start;flex-direction:column}.main{padding:16px}.facts{grid-template-columns:repeat(2,minmax(0,1fr))}}
+    @media (max-width:980px){.app{grid-template-columns:1fr}.side{position:static;height:auto}.metrics{grid-template-columns:repeat(2,1fr)}.grid,.settings-layout{grid-template-columns:1fr}.hero{align-items:flex-start;flex-direction:column}.main{padding:16px}.facts,.settings-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
   </style>
 </head>
 <body>
@@ -81,28 +84,14 @@
       <input id="adminSecret" type="password" placeholder="ADMIN_SECRET" />
       <button class="btn ghost" onclick="saveConnection()">Đăng nhập admin CP</button>
     </div>
-    <div class="box">
-      <label>Phiên bot</label>
-      <input id="botToken" type="password" placeholder="Token mới nếu muốn đổi" autocomplete="off" />
-      <input id="managerGroupId" placeholder="ID nhóm nhận ticket, ví dụ -100..." />
-      <button class="btn ghost" onclick="saveSettings()">Lưu cấu hình bot</button>
-      <div class="side-actions">
-        <button class="btn ghost" onclick="testBot()">Test bot</button>
-        <button class="btn ghost" onclick="testGroup()">Test nhóm</button>
-      </div>
-      <button class="btn ghost" onclick="setTelegramWebhook()">Set webhook Telegram</button>
-      <div class="checklist">
-        <div class="check-row"><span><span class="dot warn" id="botTokenDot"></span>Bot token</span><b class="check-state warn" id="botTokenState">Chờ</b></div>
-        <div class="check-row"><span><span class="dot warn" id="ticketGroupDot"></span>Nhóm ticket</span><b class="check-state warn" id="ticketGroupState">Chờ</b></div>
-        <div class="check-row"><span><span class="dot warn" id="webhookDot"></span>Webhook</span><b class="check-state warn" id="webhookState">Chờ</b></div>
-        <div class="check-row"><span><span class="dot warn" id="backendDot"></span>Backend</span><b class="check-state warn" id="backendState">Chờ</b></div>
-      </div>
-      <p class="hint" id="webhookDetail">Webhook chưa được kiểm tra.</p>
-      <p class="hint" id="botStatus">Đang chờ kiểm tra cấu hình.</p>
+    <div class="nav">
+      <button id="navTickets" class="active" onclick="setScreen('tickets')">Ticket support</button>
+      <button id="navSettings" onclick="setScreen('settings')">Cài đặt</button>
     </div>
     <p class="hint" id="status">Ready.</p>
   </aside>
   <main class="main">
+    <section id="ticketsScreen" class="screen">
     <section class="hero">
       <div>
         <p class="muted">Vận hành hỗ trợ Telegram</p>
@@ -138,6 +127,59 @@
         <div id="detail" class="panel-body"><div class="empty"><strong>Chọn một ticket để bắt đầu.</strong>Bạn sẽ thấy thông tin user, khung trả lời nhanh, lịch sử hội thoại và nhật ký xử lý tại đây.</div></div>
       </div>
     </section>
+    </section>
+    <section id="settingsScreen" class="screen hidden">
+      <section class="hero">
+        <div>
+          <p class="muted">Thiết lập vận hành</p>
+          <h1>Cài đặt hệ thống support.</h1>
+        </div>
+        <div class="top-meta">
+          <span class="status-pill"><span class="dot warn" id="settingsBackendDot"></span><span>Kiểm tra bot và webhook tại đây</span></span>
+        </div>
+      </section>
+      <section class="settings-layout">
+        <div class="settings-nav">
+          <button class="active">Bot & webhook</button>
+          <button>Hiển thị tin nhắn</button>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><h2>Bot & webhook</h2><span class="muted">Cấu hình bắt buộc</span></div>
+          <div class="panel-body settings-card">
+            <div class="settings-grid">
+              <div class="settings-field wide">
+                <label>BOT_TOKEN</label>
+                <input id="botToken" type="password" placeholder="Token mới nếu muốn đổi" autocomplete="off" />
+                <small>Token được lưu server-side, không bao giờ render ngược lại UI.</small>
+              </div>
+              <div class="settings-field wide">
+                <label>ID nhóm nhận ticket</label>
+                <input id="managerGroupId" placeholder="Ví dụ -1003942912314" />
+                <small>Bot cần có quyền gửi tin nhắn/media trong nhóm này.</small>
+              </div>
+            </div>
+            <div class="actions">
+              <button class="btn" onclick="saveSettings()">Lưu cấu hình bot</button>
+              <button class="btn secondary" onclick="testBot()">Test bot</button>
+              <button class="btn secondary" onclick="testGroup()">Test nhóm</button>
+              <button class="btn secondary" onclick="setTelegramWebhook()">Set webhook Telegram</button>
+            </div>
+            <div class="settings-checklist">
+              <div class="check-row"><span><span class="dot warn" id="botTokenDot"></span>Bot token</span><b class="check-state warn" id="botTokenState">Chờ</b></div>
+              <div class="check-row"><span><span class="dot warn" id="ticketGroupDot"></span>Nhóm ticket</span><b class="check-state warn" id="ticketGroupState">Chờ</b></div>
+              <div class="check-row"><span><span class="dot warn" id="webhookDot"></span>Webhook</span><b class="check-state warn" id="webhookState">Chờ</b></div>
+              <div class="check-row"><span><span class="dot warn" id="backendDot"></span>Backend</span><b class="check-state warn" id="backendState">Chờ</b></div>
+            </div>
+            <div class="empty" style="margin:0;text-align:left">
+              <strong>Cài đặt tin nhắn hiển thị</strong>
+              Tin nhắn trong group sẽ gồm header ticket, thông tin user, nội dung user gửi một lần duy nhất, và dòng hướng dẫn admin reply. Bot sẽ không nhân bản nội dung như trước.
+            </div>
+            <p class="muted" id="webhookDetail">Webhook chưa được kiểm tra.</p>
+            <p class="muted" id="botStatus">Đang chờ kiểm tra cấu hình.</p>
+          </div>
+        </div>
+      </section>
+    </section>
   </main>
 </div>
 <div id="toast" class="toast"></div>
@@ -153,11 +195,19 @@ const secret = () => (($('adminSecret')?.value || localStorage.getItem('teleSupp
 const configuredBackendUrl = String(window.__TELE_SUPPORT_CONFIG__?.backendUrl || '').trim().replace(/\/$/, '');
 function toast(text){$('toast').textContent=text;$('toast').classList.add('show');setTimeout(()=>$('toast').classList.remove('show'),2600)}
 function status(text){$('status').textContent=text; const state=$('connectionState'); if(state) state.textContent=text}
+function setScreen(screen){
+  $('ticketsScreen').classList.toggle('hidden',screen!=='tickets');
+  $('settingsScreen').classList.toggle('hidden',screen!=='settings');
+  $('navTickets').classList.toggle('active',screen==='tickets');
+  $('navSettings').classList.toggle('active',screen==='settings');
+  if(screen==='settings') loadSettings();
+}
 function setDot(id,tone){const node=$(id);if(node)node.className='dot '+tone}
 function setCheck(id,tone,text){const node=$(id);if(node){node.className='check-state '+tone;node.textContent=text}}
 function setBackendConnected(ok,text){
   setDot('backendDot',ok?'ok':'bad');
   setDot('topBackendDot',ok?'ok':'bad');
+  setDot('settingsBackendDot',ok?'ok':'bad');
   setCheck('backendState',ok?'ok':'bad',ok?'OK':'Fail');
   const top=$('topBackendState'); if(top) top.textContent=text || (ok?'Backend đã kết nối':'Backend mất kết nối');
 }

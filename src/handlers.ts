@@ -235,11 +235,14 @@ async function handleCallbackQuery(callbackQuery: any, runtime: RuntimeConfig) {
 }
 
 async function relayUserMessageToManagerGroup(message: any, ticket: any, runtime: RuntimeConfig) {
-  const header = `<b>${ticket.ticket_no}</b>\n${formatUserSummary(message)}\n\nReply to this message to answer the user.`;
+  const header = `<b>${ticket.ticket_no}</b>\n${formatUserSummary(message)}`;
+  const content = escapeHtml(String(message.text ?? message.caption ?? "[non-text message]"));
+  const footer = "Reply to this message to answer the user.";
+  const caption = `${header}\n\n${content}\n\n${footer}`;
   const sent =
     message.text
-      ? await sendMessage(runtime.botToken, runtime.managerGroupId, `${header}\n\n${escapeHtml(String(message.text ?? message.caption ?? ""))}`)
-      : await copyMessage(runtime.botToken, runtime.managerGroupId, message.chat.id, message.message_id, { caption: header });
+      ? await sendMessage(runtime.botToken, runtime.managerGroupId, caption)
+      : await copyMessage(runtime.botToken, runtime.managerGroupId, message.chat.id, message.message_id, { caption });
 
   return sent;
 }
