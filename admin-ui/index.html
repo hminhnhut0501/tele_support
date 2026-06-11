@@ -78,13 +78,6 @@
   <aside class="side">
     <div class="brand">Tele Support<span>Admin Control</span></div>
     <div class="side-status"><span class="dot ok"></span><span id="connectionState">Ready</span></div>
-    <div class="box" id="connectionBox">
-      <label>Render backend URL</label>
-      <input id="backendUrl" placeholder="https://tele-support-bot.onrender.com" />
-      <label>Admin secret</label>
-      <input id="adminSecret" type="password" placeholder="ADMIN_SECRET" />
-      <button class="btn ghost" onclick="saveConnection()">Đăng nhập admin CP</button>
-    </div>
     <div class="nav">
       <button id="navTickets" class="active" onclick="setScreen('tickets')">Ticket support</button>
       <button id="navSettings" onclick="setScreen('settings')">Cài đặt</button>
@@ -147,6 +140,22 @@
         <div id="settingsPanelBot" class="panel">
           <div class="panel-head"><h2>Bot & webhook</h2><span class="muted">Cấu hình bắt buộc</span></div>
           <div class="panel-body settings-card">
+            <div class="settings-grid">
+              <div class="settings-field wide">
+                <label>Render backend URL</label>
+                <input id="backendUrl" placeholder="https://tele-support.onrender.com" />
+                <small>URL backend chạy trên Render. Nếu đã cố định bằng config Vercel thì chỉ cần giữ nguyên.</small>
+              </div>
+              <div class="settings-field wide">
+                <label>Admin secret</label>
+                <input id="adminSecret" type="password" placeholder="ADMIN_SECRET" autocomplete="off" />
+                <small>Secret chỉ lưu local trên trình duyệt để đăng nhập admin CP.</small>
+              </div>
+            </div>
+            <div class="actions">
+              <button class="btn ghost" onclick="saveConnection()">Đăng nhập admin CP</button>
+              <button class="btn secondary" onclick="logoutAdmin()">Đổi admin secret</button>
+            </div>
             <div class="settings-grid">
               <div class="settings-field wide">
                 <label>BOT_TOKEN</label>
@@ -265,21 +274,10 @@ function setBackendConnected(ok,text){
 function markLastRefresh(){const node=$('lastRefresh');if(node)node.textContent=new Date().toLocaleTimeString()}
 function fmtDate(value){return value?new Date(value).toLocaleString():'-'}
 function collapseLoginPanel(){
-  const box=$('connectionBox');
-  if(!box)return;
-  const currentBackend=backend();
-  const currentSecret=secret();
-  box.innerHTML='<label>Kết nối</label><div class="side-status"><span class="dot ok"></span><span>Đã đăng nhập admin CP</span></div><button class="btn ghost" onclick="logoutAdmin()">Đổi admin secret</button>';
-  const hiddenBackend=document.createElement('input');
-  hiddenBackend.id='backendUrl';
-  hiddenBackend.type='hidden';
-  hiddenBackend.value=currentBackend;
-  const hiddenSecret=document.createElement('input');
-  hiddenSecret.id='adminSecret';
-  hiddenSecret.type='hidden';
-  hiddenSecret.value=currentSecret;
-  box.appendChild(hiddenBackend);
-  box.appendChild(hiddenSecret);
+  const state=$('connectionState');
+  if(state) state.textContent='Đã đăng nhập admin CP';
+  const nav=$('navSettings');
+  if(nav) nav.textContent='Cài đặt';
 }
 function logoutAdmin(){
   localStorage.removeItem('teleSupportAdminSecret');
@@ -479,15 +477,7 @@ async function loadInitial(){
 }
 $('backendUrl').value=configuredBackendUrl || localStorage.getItem('teleSupportBackendUrl') || '';
 $('adminSecret').value=localStorage.getItem('teleSupportAdminSecret')||'';
-if(configuredBackendUrl){
-  $('connectionBox').innerHTML='<label>Admin secret</label><input id="adminSecret" type="password" placeholder="ADMIN_SECRET" /><button class="btn ghost" onclick="saveConnection()">Đăng nhập admin CP</button><p class="hint">Backend Render đã được cấu hình sẵn trên Vercel.</p>';
-  $('adminSecret').value=localStorage.getItem('teleSupportAdminSecret')||'';
-  const hiddenBackend=document.createElement('input');
-  hiddenBackend.id='backendUrl';
-  hiddenBackend.type='hidden';
-  hiddenBackend.value=configuredBackendUrl;
-  $('connectionBox').appendChild(hiddenBackend);
-}
+if(configuredBackendUrl) $('backendUrl').readOnly = true;
 if(backend()&&secret()) loadInitial();
 setInterval(()=>{if(backend()&&secret()) refreshTickets()},60000);
 </script>
