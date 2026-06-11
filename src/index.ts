@@ -466,12 +466,14 @@ app.get("/admin-api/telegram/webhook-info", async (request, reply) => {
   const runtime = await getRuntimeConfig();
   const webhookUrl = `${env.PUBLIC_BASE_URL.replace(/\/$/, "")}/telegram/webhook`;
   const info = await getWebhookInfo(runtime.botToken);
+  const normalizedExpectedUrl = webhookUrl.replace(/\/$/, "");
+  const normalizedActualUrl = String(info.url || "").replace(/\/$/, "");
   return {
     ok: true,
     data: {
       expectedUrl: webhookUrl,
       actualUrl: info.url,
-      matchesExpectedUrl: info.url === webhookUrl,
+      matchesExpectedUrl: normalizedActualUrl === normalizedExpectedUrl,
       pendingUpdateCount: info.pending_update_count,
       lastErrorDate: info.last_error_date ?? null,
       lastErrorMessage: info.last_error_message ?? null,

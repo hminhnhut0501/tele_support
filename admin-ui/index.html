@@ -96,6 +96,7 @@
         <div class="check-row"><span><span class="dot warn" id="webhookDot"></span>Webhook</span><b class="check-state warn" id="webhookState">Chờ</b></div>
         <div class="check-row"><span><span class="dot warn" id="backendDot"></span>Backend</span><b class="check-state warn" id="backendState">Chờ</b></div>
       </div>
+      <p class="hint" id="webhookDetail">Webhook chưa được kiểm tra.</p>
       <p class="hint" id="botStatus">Đang chờ kiểm tra cấu hình.</p>
     </div>
     <p class="hint" id="status">Ready.</p>
@@ -218,12 +219,16 @@ async function loadWebhookInfo(){
     const ok=Boolean(data.data?.matchesExpectedUrl);
     setDot('webhookDot',ok?'ok':'bad');
     setCheck('webhookState',ok?'ok':'bad',ok?'OK':'Sai URL');
+    const expected=data.data?.expectedUrl || '-';
+    const actual=data.data?.actualUrl || '(chưa set webhook)';
+    $('webhookDetail').textContent='Webhook mong đợi: '+expected+' | Telegram đang dùng: '+actual;
     if(data.data?.lastErrorMessage){
       $('botStatus').textContent='Webhook lỗi gần nhất: '+data.data.lastErrorMessage;
     }
   }catch(error){
     setDot('webhookDot','bad');
     setCheck('webhookState','bad','Fail');
+    $('webhookDetail').textContent='Không kiểm tra được webhook.';
   }
 }
 async function loadTickets(){
