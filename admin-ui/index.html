@@ -140,10 +140,10 @@
       </section>
       <section class="settings-layout">
         <div class="settings-nav">
-          <button class="active">Bot & webhook</button>
-          <button>Hiển thị tin nhắn</button>
+          <button id="settingsTabBot" class="active" onclick="setSettingsTab('bot')">Bot & webhook</button>
+          <button id="settingsTabMessages" onclick="setSettingsTab('messages')">Hiển thị tin nhắn</button>
         </div>
-        <div class="panel">
+        <div id="settingsPanelBot" class="panel">
           <div class="panel-head"><h2>Bot & webhook</h2><span class="muted">Cấu hình bắt buộc</span></div>
           <div class="panel-body settings-card">
             <div class="settings-grid">
@@ -170,12 +170,33 @@
               <div class="check-row"><span><span class="dot warn" id="webhookDot"></span>Webhook</span><b class="check-state warn" id="webhookState">Chờ</b></div>
               <div class="check-row"><span><span class="dot warn" id="backendDot"></span>Backend</span><b class="check-state warn" id="backendState">Chờ</b></div>
             </div>
-            <div class="empty" style="margin:0;text-align:left">
-              <strong>Cài đặt tin nhắn hiển thị</strong>
-              Tin nhắn trong group sẽ gồm header ticket, thông tin user, nội dung user gửi một lần duy nhất, và dòng hướng dẫn admin reply. Bot sẽ không nhân bản nội dung như trước.
-            </div>
             <p class="muted" id="webhookDetail">Webhook chưa được kiểm tra.</p>
             <p class="muted" id="botStatus">Đang chờ kiểm tra cấu hình.</p>
+          </div>
+        </div>
+        <div id="settingsPanelMessages" class="panel hidden">
+          <div class="panel-head"><h2>Hiển thị tin nhắn</h2><span class="muted">Format gửi vào group support</span></div>
+          <div class="panel-body settings-card">
+            <div class="empty" style="margin:0;text-align:left">
+              <strong>Format hiện tại</strong>
+              Tin nhắn trong group gồm mã ticket, thông tin user, nội dung user gửi một lần duy nhất, và dòng hướng dẫn admin reply.
+            </div>
+            <div class="composer-card">
+              <strong>Ví dụ tin nhắn text</strong>
+              <pre style="white-space:pre-wrap;margin:0;color:var(--text);font:inherit">T20260611141702
+New support message
+From: Min Nu
+User ID: 5080922525
+Chat ID: 5080922525
+
+hi
+
+Reply to this message to answer the user.</pre>
+            </div>
+            <div class="composer-card">
+              <strong>Ví dụ media</strong>
+              <p class="muted">Ảnh/video/file sẽ được copy sang group bằng Telegram copyMessage. Caption sẽ chứa header ticket, caption gốc nếu có, và hướng dẫn reply.</p>
+            </div>
           </div>
         </div>
       </section>
@@ -201,6 +222,12 @@ function setScreen(screen){
   $('navTickets').classList.toggle('active',screen==='tickets');
   $('navSettings').classList.toggle('active',screen==='settings');
   if(screen==='settings') loadSettings();
+}
+function setSettingsTab(tab){
+  $('settingsTabBot').classList.toggle('active',tab==='bot');
+  $('settingsTabMessages').classList.toggle('active',tab==='messages');
+  $('settingsPanelBot').classList.toggle('hidden',tab!=='bot');
+  $('settingsPanelMessages').classList.toggle('hidden',tab!=='messages');
 }
 function setDot(id,tone){const node=$(id);if(node)node.className='dot '+tone}
 function setCheck(id,tone,text){const node=$(id);if(node){node.className='check-state '+tone;node.textContent=text}}
