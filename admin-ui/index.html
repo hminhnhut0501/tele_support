@@ -152,7 +152,12 @@ function saveConnection(){
 }
 async function api(path, options={}){
   if(!backend()) throw new Error('Nhap Render backend URL truoc');
-  const res = await fetch(backend()+path,{...options,headers:{'content-type':'application/json','x-admin-secret':secret(),...(options.headers||{})}});
+  let res;
+  try {
+    res = await fetch(backend()+path,{...options,headers:{'content-type':'application/json','x-admin-secret':secret(),...(options.headers||{})}});
+  } catch (error) {
+    throw new Error('Khong ket noi duoc Render API. Kiem tra backend URL, Render service da deploy/chua bi sleep, va ADMIN_CORS_ORIGIN tren Render phai dung URL Vercel nay.');
+  }
   const data = await res.json().catch(()=>({}));
   if(!res.ok || data.ok===false) throw new Error(data.error || data.message || 'Request failed');
   return data;

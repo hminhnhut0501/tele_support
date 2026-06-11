@@ -122,6 +122,13 @@ Then redeploy Render. Open the Vercel dashboard and fill:
 - Render backend URL: `https://your-render-service.onrender.com`
 - Admin secret: same value as `ADMIN_SECRET`
 
+If Vercel shows `Failed to fetch`:
+
+- Open `https://your-render-service.onrender.com/health` directly and confirm it returns `{"ok":true}`.
+- Confirm `ADMIN_CORS_ORIGIN` on Render exactly matches the Vercel origin, with no trailing slash.
+- Redeploy Render after changing `ADMIN_CORS_ORIGIN`.
+- For temporary debugging only, set `ADMIN_CORS_ORIGIN=*`, redeploy, verify the dashboard, then replace it with the exact Vercel URL.
+
 ## MVP behavior
 
 - User messages in private chat create or reuse an open ticket

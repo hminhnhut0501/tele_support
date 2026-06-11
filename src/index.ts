@@ -31,7 +31,7 @@ await app.register(cors, {
       .split(",")
       .map((item) => item.trim())
       .filter(Boolean);
-    callback(null, allowedOrigins.includes(origin));
+    callback(null, allowedOrigins.includes("*") || allowedOrigins.includes(origin));
   },
   allowedHeaders: ["content-type", "x-admin-secret"],
   methods: ["GET", "POST", "OPTIONS"]
