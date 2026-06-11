@@ -13,6 +13,30 @@ import { getTelegramWebhookSecret } from "./webhook-secret.js";
 import { DEFAULT_MANAGER_MESSAGE_TEMPLATE, renderManagerMessageTemplate } from "./message-template.js";
 
 const app = Fastify({ logger: true });
+const ADMIN_SECRET_PLACEHOLDER = "ADMIN_SECRET";
+const BOT_TOKEN_PLACEHOLDER = "BOT_TOKEN mới nếu muốn đổi";
+const MANAGER_GROUP_ID_PLACEHOLDER = "Ví dụ -1001234567890";
+const BOT_TOKEN_DEFAULT_PLACEHOLDER = "BOT_TOKEN";
+const BOT_TOKEN_SAVED_PLACEHOLDER = "Token đã lưu, nhập mới nếu muốn đổi";
+const BOT_CONFIG_PENDING_TEXT = "Chưa tải cấu hình.";
+const BOT_CONFIG_SAVED_TEXT = "Bot token đã lưu";
+const BOT_CONFIG_MISSING_TEXT = "Chưa có bot token";
+const DASHBOARD_TITLE = "Support Dashboard";
+const DASHBOARD_SUBTITLE = "Queue, context, reply workflow, and recent operational events.";
+const DETAIL_EMPTY_TEXT = "Select a ticket to view context and reply.";
+const DETAIL_NO_SELECTION_TEXT = "No ticket selected";
+const LOADING_TICKETS_TEXT = "Loading tickets...";
+const LOADED_TICKETS_PREFIX = "Loaded ";
+const LOADED_TICKETS_SUFFIX = " tickets";
+const LOADING_DETAIL_TEXT = "Loading detail...";
+const LOADED_DETAIL_TEXT = "Loaded detail";
+const REPLY_SENT_TEXT = "Reply sent";
+const COPIED_TEXT = "Copied";
+const NO_MATCHING_TICKETS_TEXT = "No matching tickets.";
+const UNKNOWN_USER_TEXT = "Unknown user";
+const NO_SUBJECT_TEXT = "No subject";
+const REQUEST_FAILED_TEXT = "Request failed";
+const DEFAULT_REPLY_TEMPLATE_TEXT = "Xin chào, mình đang kiểm tra ticket của bạn. Bạn cho mình thêm một chút thông tin nhé.";
 const ADMIN_CONNECTION_SAMPLE = {
   ticket_no: "T20260611141702",
   full_name: "Min Nu",
@@ -22,7 +46,15 @@ const ADMIN_CONNECTION_SAMPLE = {
   message: "hi",
   reply_hint: "Reply to this message to answer the user."
 } as const;
-const TELEGRAM_TEST_GROUP_MESSAGE = (timestamp: string) => `<b>Tele Support test</b>\nBot da gui duoc message vao ticket group.\nTime: ${timestamp}`;
+const TELEGRAM_TEST_GROUP_MESSAGE = (timestamp: string) => `<b>Tele Support test</b>\nBot đã gửi được message vào ticket group.\nTime: ${timestamp}`;
+const SUPPORT_INBOX_DESCRIPTION = "Support inbox for Telegram users, manager group replies, and operational ticket history.";
+const SUPPORT_QUEUE_PLACEHOLDER = "Search ticket, user, subject";
+const COMPOSER_PLACEHOLDER = "Nhập câu trả lời ngắn gọn, rõ ý...";
+const COMPOSER_BUTTON_LABEL = "Gửi trả lời";
+const TEMPLATE_BUTTON_LABEL = "Mẫu nhanh";
+const TICKET_META_UNKNOWN = UNKNOWN_USER_TEXT;
+const TICKET_MESSAGE_UNKNOWN = "";
+const TEST_GROUP_SENT_TEXT = "Đã gửi test message vào group.";
 
 await app.register(helmet, {
   contentSecurityPolicy: {
@@ -139,19 +171,19 @@ a{color:var(--accent-2);text-decoration:none}
 <div class="shell">
   <aside class="side">
     <div class="brand">Tele Support</div>
-    <small>Support inbox for Telegram users, manager group replies, and operational ticket history.</small>
+    <small>${SUPPORT_INBOX_DESCRIPTION}</small>
     <div class="secret">
       <small>Admin secret</small>
-      <input id="secret" type="password" placeholder="ADMIN_SECRET" />
+      <input id="secret" type="password" placeholder="${ADMIN_SECRET_PLACEHOLDER}" />
     </div>
     <div class="bot-config">
       <small>Bot session</small>
-      <input id="botToken" type="password" placeholder="BOT_TOKEN mới nếu muốn đổi" autocomplete="off" />
-      <input id="managerGroupId" placeholder="Ví dụ -1001234567890" />
+      <input id="botToken" type="password" placeholder="${BOT_TOKEN_PLACEHOLDER}" autocomplete="off" />
+      <input id="managerGroupId" placeholder="${MANAGER_GROUP_ID_PLACEHOLDER}" />
       <button onclick="saveSettings()">Save bot settings</button>
       <button onclick="testBot()">Test bot token</button>
       <button onclick="testGroup()">Test group message</button>
-      <small id="botConfigStatus">Chưa tải cấu hình.</small>
+      <small id="botConfigStatus">${BOT_CONFIG_PENDING_TEXT}</small>
     </div>
     <div class="nav">
       <button class="active" onclick="loadDashboard()">Dashboard</button>
@@ -164,8 +196,8 @@ a{color:var(--accent-2);text-decoration:none}
   <main class="main">
     <div class="topbar">
       <div class="title">
-        <h1>Support Dashboard</h1>
-        <p>Queue, context, reply workflow, and recent operational events.</p>
+        <h1>${DASHBOARD_TITLE}</h1>
+        <p>${DASHBOARD_SUBTITLE}</p>
       </div>
       <div class="actions">
         <button class="btn secondary" onclick="loadDashboard()">Làm mới</button>
@@ -189,16 +221,16 @@ a{color:var(--accent-2);text-decoration:none}
             <button id="filter-closed" onclick="setFilter('closed')">Closed</button>
             <button id="filter-all" onclick="setFilter('all')">All</button>
           </div>
-          <input id="search" class="search" placeholder="Search ticket, user, subject" oninput="renderTickets()" />
+      <input id="search" class="search" placeholder="${SUPPORT_QUEUE_PLACEHOLDER}" oninput="renderTickets()" />
         </div>
         <div id="tickets" class="ticket-list"></div>
       </div>
       <div class="panel">
         <div class="panel-head">
           <h2>Ticket Detail</h2>
-          <span class="muted" id="detailStatus">No ticket selected</span>
+          <span class="muted" id="detailStatus">${DETAIL_NO_SELECTION_TEXT}</span>
         </div>
-        <div id="detail" class="panel-body"><div class="empty">Select a ticket to view context and reply.</div></div>
+        <div id="detail" class="panel-body"><div class="empty">${DETAIL_EMPTY_TEXT}</div></div>
       </div>
     </section>
   </main>
@@ -215,7 +247,7 @@ function h(value){
 async function api(path, options={}) {
   const res = await fetch(path, { ...options, headers: { 'content-type': 'application/json', 'x-admin-secret': secret(), ...(options.headers || {}) } });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok || data.ok === false) throw new Error(data.error || 'Request failed');
+  if (!res.ok || data.ok === false) throw new Error(data.error || REQUEST_FAILED_TEXT);
   return data;
 }
 function setStatus(text){ el('status').textContent = text; }
@@ -229,8 +261,8 @@ function ticketItem(t){
   div.className = 'ticket' + (selectedTicket?.id === t.id ? ' active' : '');
   div.innerHTML = [
     '<div class="ticket-top"><span class="ticket-title">'+h(t.ticket_no || 'Ticket')+'</span><span class="badge '+h(String(t.status || '').toLowerCase())+'">'+h(t.status || '-')+'</span></div>',
-    '<div class="ticket-meta">'+h(t.full_name || t.username || t.telegram_user_id || 'Unknown user')+'</div>',
-    '<div class="ticket-meta">'+h(t.subject || 'No subject')+'</div>',
+    '<div class="ticket-meta">'+h(t.full_name || t.username || t.telegram_user_id || TICKET_META_UNKNOWN)+'</div>',
+    '<div class="ticket-meta">'+h(t.subject || NO_SUBJECT_TEXT)+'</div>',
     '<div class="ticket-meta">'+h(new Date(t.updated_at || t.created_at).toLocaleString())+'</div>'
   ].join('');
   div.onclick = () => loadDetail(t.id);
@@ -243,23 +275,23 @@ function renderTickets(){
   const visible = allTickets
     .filter(t => !q || [t.ticket_no, t.full_name, t.username, t.telegram_user_id, t.status, t.subject].join(' ').toLowerCase().includes(q))
   visible.forEach(t => box.appendChild(ticketItem(t)));
-  if (!visible.length) box.innerHTML = '<div class="empty">No matching tickets.</div>';
+  if (!visible.length) box.innerHTML = '<div class="empty">'+NO_MATCHING_TICKETS_TEXT+'</div>';
   el('queueCount').textContent = String(visible.length);
 }
 async function loadTickets(filter='open') {
   try {
-    setStatus('Loading tickets...');
+  setStatus(LOADING_TICKETS_TEXT);
     const data = await api('/admin-api/tickets?status='+encodeURIComponent(filter));
     allTickets = data.data || [];
     renderTickets();
-    setStatus('Loaded '+allTickets.length+' tickets');
+    setStatus(LOADED_TICKETS_PREFIX+allTickets.length+LOADED_TICKETS_SUFFIX);
   } catch (error) {
     setStatus(error.message);
     el('tickets').innerHTML = '<div class="empty">'+h(error.message)+'</div>';
   }
 }
 async function loadDetail(id) {
-  setStatus('Loading detail...');
+    setStatus(LOADING_DETAIL_TEXT);
   let data;
   try {
     data = await api('/admin-api/tickets/'+encodeURIComponent(id));
@@ -278,17 +310,17 @@ async function loadDetail(id) {
     '<div class="detail-grid">',
     '<div class="profile">',
     '<h2>'+h(ticketNo || 'Ticket')+'</h2>',
-    '<div class="profile-row"><span>'+h(d.ticket.status || '-')+'</span><span>'+h(d.ticket.full_name || d.ticket.username || d.ticket.telegram_user_id || 'Unknown user')+'</span><span>'+h(userId)+'</span></div>',
-    '<p class="muted">' + h(d.ticket.subject || 'No subject') + '</p>',
+    '<div class="profile-row"><span>'+h(d.ticket.status || '-')+'</span><span>'+h(d.ticket.full_name || d.ticket.username || d.ticket.telegram_user_id || TICKET_META_UNKNOWN)+'</span><span>'+h(userId)+'</span></div>',
+    '<p class="muted">' + h(d.ticket.subject || NO_SUBJECT_TEXT) + '</p>',
     '<div class="actions"><button class="btn" onclick="act(&quot;' + ticketId + '&quot;,&quot;close&quot;)">Close</button><button class="btn secondary" onclick="act(&quot;' + ticketId + '&quot;,&quot;reopen&quot;)">Reopen</button><button class="btn secondary" onclick="copyText(&quot;' + userId + '&quot;)">Copy ID</button><a href="tg://user?id=' + userId + '">Jump to user</a></div>',
     '</div>',
-    '<div class="composer"><textarea id="replyText" placeholder="Nhập câu trả lời ngắn gọn, rõ ý..."></textarea><div class="actions"><button class="btn" onclick="reply(&quot;' + ticketId + '&quot;)">Gửi trả lời</button><button class="btn secondary" onclick="templateReply()">Mẫu nhanh</button></div></div>',
+    '<div class="composer"><textarea id="replyText" placeholder="'+COMPOSER_PLACEHOLDER+'"></textarea><div class="actions"><button class="btn" onclick="reply(&quot;' + ticketId + '&quot;)">'+COMPOSER_BUTTON_LABEL+'</button><button class="btn secondary" onclick="templateReply()">'+TEMPLATE_BUTTON_LABEL+'</button></div></div>',
     '<h3>Conversation</h3>',
     '<div class="timeline">',
     ...(d.messages || []).map((m) =>
       '<div class="message ' + (m.direction === "admin_to_user" ? "admin" : "user") + '"><div class="item-head"><strong>' +
       h(m.direction === "admin_to_user" ? "Admin" : "User") + '</strong><span>' + h(new Date(m.created_at).toLocaleString()) + '</span></div><div class="item-body">' +
-      h(String(m.text || (m.raw_data && m.raw_data.message_type) || "")) +
+      h(String(m.text || (m.raw_data && m.raw_data.message_type) || TICKET_MESSAGE_UNKNOWN)) +
       '</div></div>'
     ),
     '</div>',
@@ -302,7 +334,7 @@ async function loadDetail(id) {
   ];
   el('detail').innerHTML = detailHtml.join('');
   el('detailStatus').textContent = d.ticket.status || 'Selected';
-  setStatus('Loaded detail');
+  setStatus(LOADED_DETAIL_TEXT);
 }
 function concisePayload(payload){
   if (!payload) return '';
@@ -313,7 +345,7 @@ function concisePayload(payload){
 }
 function templateReply(){
   const box = el('replyText');
-  if (box) box.value = 'Xin chào, mình đang kiểm tra ticket của bạn. Bạn cho mình thêm một chút thông tin nhé.';
+  if (box) box.value = DEFAULT_REPLY_TEMPLATE_TEXT;
 }
 async function act(id, action){
   try {
@@ -328,20 +360,20 @@ async function reply(id){
   try {
     await api('/admin-api/tickets/'+encodeURIComponent(id)+'/reply', { method:'POST', body: JSON.stringify({ text }) });
     await loadDetail(id);
-    setStatus('Reply sent');
+    setStatus(REPLY_SENT_TEXT);
   } catch (error) { setStatus(error.message); }
 }
 async function copyText(text){
   await navigator.clipboard.writeText(String(text));
-  setStatus('Copied');
+    setStatus(COPIED_TEXT);
 }
 async function loadSettings(){
   try {
     const data = await api('/admin-api/settings');
     const s = data.data || {};
     el('managerGroupId').value = s.managerGroupId || '';
-    el('botToken').placeholder = s.hasBotToken ? 'Token đã lưu, nhập mới nếu muốn đổi' : 'BOT_TOKEN';
-    el('botConfigStatus').innerHTML = '<span class="'+(s.hasBotToken ? 'good' : 'bad')+'">'+(s.hasBotToken ? 'Bot token đã lưu' : 'Chưa có bot token')+'</span>';
+    el('botToken').placeholder = s.hasBotToken ? BOT_TOKEN_SAVED_PLACEHOLDER : BOT_TOKEN_DEFAULT_PLACEHOLDER;
+    el('botConfigStatus').innerHTML = '<span class="'+(s.hasBotToken ? 'good' : 'bad')+'">'+(s.hasBotToken ? BOT_CONFIG_SAVED_TEXT : BOT_CONFIG_MISSING_TEXT)+'</span>';
   } catch (error) {
     el('botConfigStatus').innerHTML = '<span class="bad">'+h(error.message)+'</span>';
   }
@@ -371,7 +403,7 @@ async function testBot(){
 async function testGroup(){
   try {
     await api('/admin-api/settings/test-group', { method:'POST', body:'{}' });
-    el('botConfigStatus').innerHTML = '<span class="good">Đã gửi test message vào group.</span>';
+    el('botConfigStatus').innerHTML = '<span class="good">'+TEST_GROUP_SENT_TEXT+'</span>';
   } catch (error) {
     el('botConfigStatus').innerHTML = '<span class="bad">'+h(error.message)+'</span>';
   }
