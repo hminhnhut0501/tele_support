@@ -135,7 +135,7 @@
       <section class="settings-layout">
         <div class="settings-nav">
           <button id="settingsTabConnection" class="active" onclick="setSettingsTab('connection')">Kết nối</button>
-          <button id="settingsTabBot" onclick="setSettingsTab('bot')">Bot & webhook</button>
+          <button id="settingsTabBot" onclick="setSettingsTab('bot')">Bot</button>
           <button id="settingsTabMessages" onclick="setSettingsTab('messages')">Hiển thị tin nhắn</button>
         </div>
         <div id="settingsPanelConnection" class="panel">
@@ -166,8 +166,8 @@
             <p class="muted" id="connectionDetail">Chưa kiểm tra kết nối.</p>
           </div>
         </div>
-        <div id="settingsPanelBot" class="panel">
-          <div class="panel-head"><h2>Bot & webhook</h2><span class="muted">Cấu hình bắt buộc</span></div>
+        <div id="settingsPanelBot" class="panel hidden">
+          <div class="panel-head"><h2>Bot</h2><span class="muted">Cấu hình bắt buộc</span></div>
           <div class="panel-body settings-card">
             <div class="settings-grid">
               <div class="settings-field wide">
@@ -293,15 +293,24 @@ function collapseLoginPanel(){
   if(state) state.textContent='Đã đăng nhập admin CP';
   const nav=$('navSettings');
   if(nav) nav.textContent='Cài đặt';
+  const backendUrl=$('backendUrl');
+  const adminSecret=$('adminSecret');
+  if(backendUrl) backendUrl.readOnly=true;
+  if(adminSecret) adminSecret.readOnly=true;
 }
 function logoutAdmin(){
   localStorage.removeItem('teleSupportAdminSecret');
+  const backendUrl=$('backendUrl');
+  const adminSecret=$('adminSecret');
+  if(backendUrl) backendUrl.readOnly=false;
+  if(adminSecret) adminSecret.readOnly=false;
   location.reload();
 }
 function saveConnection(){
   if(!configuredBackendUrl) localStorage.setItem('teleSupportBackendUrl', backend());
   localStorage.setItem('teleSupportAdminSecret', secret());
   toast('Đã lưu phiên admin');
+  collapseLoginPanel();
   loadInitial();
 }
 async function api(path, options={}){
@@ -344,6 +353,12 @@ async function loadSettings(){
   $('botStatus').textContent=data.data.hasBotToken?'Bot token đã lưu server-side. Token sẽ không hiển thị lại trên UI.':'Chưa có bot token.';
   await loadWebhookInfo();
   await previewMessageTemplate({ silent: true });
+}
+function toggleConnectionReadonly(isReadonly){
+  const backendUrl=$('backendUrl');
+  const adminSecret=$('adminSecret');
+  if(backendUrl) backendUrl.readOnly=isReadonly;
+  if(adminSecret) adminSecret.readOnly=isReadonly;
 }
 async function checkConnection(){
   const backendOk = Boolean(backend());
@@ -511,6 +526,7 @@ async function loadInitial(){
     await refreshTickets();
     await checkConnection();
     collapseLoginPanel();
+    toggleConnectionReadonly(true);
   }catch(e){
     status(e.message);
     setBackendConnected(false,'Backend mất kết nối');
@@ -519,6 +535,7 @@ async function loadInitial(){
 }
 $('backendUrl').value=configuredBackendUrl || localStorage.getItem('teleSupportBackendUrl') || '';
 $('adminSecret').value=localStorage.getItem('teleSupportAdminSecret')||'';
+toggleConnectionReadonly(Boolean(backend() && secret()));
 if(backend()&&secret()) loadInitial();
 setInterval(()=>{if(backend()&&secret()) refreshTickets()},60000);
 </script>
