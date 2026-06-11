@@ -134,16 +134,17 @@
       </section>
       <section class="settings-layout">
         <div class="settings-nav">
-          <button id="settingsTabBot" class="active" onclick="setSettingsTab('bot')">Bot & webhook</button>
+          <button id="settingsTabConnection" class="active" onclick="setSettingsTab('connection')">Kết nối</button>
+          <button id="settingsTabBot" onclick="setSettingsTab('bot')">Bot & webhook</button>
           <button id="settingsTabMessages" onclick="setSettingsTab('messages')">Hiển thị tin nhắn</button>
         </div>
-        <div id="settingsPanelBot" class="panel">
-          <div class="panel-head"><h2>Bot & webhook</h2><span class="muted">Cấu hình bắt buộc</span></div>
+        <div id="settingsPanelConnection" class="panel">
+          <div class="panel-head"><h2>Kết nối</h2><span class="muted">Admin CP & backend</span></div>
           <div class="panel-body settings-card">
             <div class="settings-grid">
               <div class="settings-field wide">
                 <label>Render backend URL</label>
-                <input id="backendUrl" placeholder="https://tele-support.onrender.com" />
+                <input id="backendUrl" placeholder="https://your-render-backend.onrender.com" />
                 <small>URL backend chạy trên Render. Nếu đã cố định bằng config Vercel thì chỉ cần giữ nguyên.</small>
               </div>
               <div class="settings-field wide">
@@ -155,7 +156,19 @@
             <div class="actions">
               <button class="btn ghost" onclick="saveConnection()">Đăng nhập admin CP</button>
               <button class="btn secondary" onclick="logoutAdmin()">Đổi admin secret</button>
+              <button class="btn secondary" onclick="checkConnection()">Kiểm tra kết nối</button>
             </div>
+            <div class="settings-checklist">
+              <div class="check-row"><span><span class="dot warn" id="backendUrlDot"></span>Backend URL</span><b class="check-state warn" id="backendUrlState">Chờ</b></div>
+              <div class="check-row"><span><span class="dot warn" id="adminSecretDot"></span>Admin secret</span><b class="check-state warn" id="adminSecretState">Chờ</b></div>
+              <div class="check-row"><span><span class="dot warn" id="connectionCheckDot"></span>Kết nối admin</span><b class="check-state warn" id="connectionCheckState">Chờ</b></div>
+            </div>
+            <p class="muted" id="connectionDetail">Chưa kiểm tra kết nối.</p>
+          </div>
+        </div>
+        <div id="settingsPanelBot" class="panel">
+          <div class="panel-head"><h2>Bot & webhook</h2><span class="muted">Cấu hình bắt buộc</span></div>
+          <div class="panel-body settings-card">
             <div class="settings-grid">
               <div class="settings-field wide">
                 <label>BOT_TOKEN</label>
@@ -257,8 +270,10 @@ function setScreen(screen){
   if(screen==='settings') loadSettings();
 }
 function setSettingsTab(tab){
+  $('settingsTabConnection').classList.toggle('active',tab==='connection');
   $('settingsTabBot').classList.toggle('active',tab==='bot');
   $('settingsTabMessages').classList.toggle('active',tab==='messages');
+  $('settingsPanelConnection').classList.toggle('hidden',tab!=='connection');
   $('settingsPanelBot').classList.toggle('hidden',tab!=='bot');
   $('settingsPanelMessages').classList.toggle('hidden',tab!=='messages');
 }
@@ -329,6 +344,32 @@ async function loadSettings(){
   $('botStatus').textContent=data.data.hasBotToken?'Bot token đã lưu server-side. Token sẽ không hiển thị lại trên UI.':'Chưa có bot token.';
   await loadWebhookInfo();
   await previewMessageTemplate({ silent: true });
+}
+async function checkConnection(){
+  const backendOk = Boolean(backend());
+  const secretOk = Boolean(secret());
+  setDot('backendUrlDot',backendOk?'ok':'bad');
+  setCheck('backendUrlState',backendOk?'ok':'bad',backendOk?'OK':'Thiếu');
+  setDot('adminSecretDot',secretOk?'ok':'bad');
+  setCheck('adminSecretState',secretOk?'ok':'bad',secretOk?'OK':'Thiếu');
+  if(!backendOk || !secretOk){
+    $('connectionDetail').textContent='Thiếu backend URL hoặc admin secret.';
+    setDot('connectionCheckDot','bad');
+    setCheck('connectionCheckState','bad','Fail');
+    return;
+  }
+  try{
+    const data=await api('/admin-api/connection-check');
+    $('connectionDetail').textContent=data.data?.message || 'Kết nối OK.';
+    setDot('connectionCheckDot','ok');
+    setCheck('connectionCheckState','ok','OK');
+    setBackendConnected(true,'Backend đã kết nối');
+  }catch(error){
+    $('connectionDetail').textContent=error.message || 'Không kiểm tra được kết nối.';
+    setDot('connectionCheckDot','bad');
+    setCheck('connectionCheckState','bad','Fail');
+    setBackendConnected(false,'Backend mất kết nối');
+  }
 }
 async function loadWebhookInfo(){
   try{
@@ -468,6 +509,7 @@ async function loadInitial(){
   try{
     await loadSettings();
     await refreshTickets();
+    await checkConnection();
     collapseLoginPanel();
   }catch(e){
     status(e.message);
@@ -477,7 +519,6 @@ async function loadInitial(){
 }
 $('backendUrl').value=configuredBackendUrl || localStorage.getItem('teleSupportBackendUrl') || '';
 $('adminSecret').value=localStorage.getItem('teleSupportAdminSecret')||'';
-if(configuredBackendUrl) $('backendUrl').readOnly = true;
 if(backend()&&secret()) loadInitial();
 setInterval(()=>{if(backend()&&secret()) refreshTickets()},60000);
 </script>

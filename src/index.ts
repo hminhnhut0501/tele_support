@@ -13,6 +13,16 @@ import { getTelegramWebhookSecret } from "./webhook-secret.js";
 import { DEFAULT_MANAGER_MESSAGE_TEMPLATE, renderManagerMessageTemplate } from "./message-template.js";
 
 const app = Fastify({ logger: true });
+const ADMIN_CONNECTION_SAMPLE = {
+  ticket_no: "T20260611141702",
+  full_name: "Min Nu",
+  username: "@minnu",
+  user_id: "5080922525",
+  chat_id: "5080922525",
+  message: "hi",
+  reply_hint: "Reply to this message to answer the user."
+} as const;
+const TELEGRAM_TEST_GROUP_MESSAGE = (timestamp: string) => `<b>Tele Support test</b>\nBot da gui duoc message vao ticket group.\nTime: ${timestamp}`;
 
 await app.register(helmet, {
   contentSecurityPolicy: {
@@ -136,12 +146,12 @@ a{color:var(--accent-2);text-decoration:none}
     </div>
     <div class="bot-config">
       <small>Bot session</small>
-      <input id="botToken" type="password" placeholder="BOT_TOKEN moi neu muon doi" autocomplete="off" />
-      <input id="managerGroupId" placeholder="-1001234567890" />
+      <input id="botToken" type="password" placeholder="BOT_TOKEN mới nếu muốn đổi" autocomplete="off" />
+      <input id="managerGroupId" placeholder="Ví dụ -1001234567890" />
       <button onclick="saveSettings()">Save bot settings</button>
       <button onclick="testBot()">Test bot token</button>
       <button onclick="testGroup()">Test group message</button>
-      <small id="botConfigStatus">Chua tai cau hinh.</small>
+      <small id="botConfigStatus">Chưa tải cấu hình.</small>
     </div>
     <div class="nav">
       <button class="active" onclick="loadDashboard()">Dashboard</button>
@@ -158,7 +168,7 @@ a{color:var(--accent-2);text-decoration:none}
         <p>Queue, context, reply workflow, and recent operational events.</p>
       </div>
       <div class="actions">
-        <button class="btn secondary" onclick="loadDashboard()">Refresh</button>
+        <button class="btn secondary" onclick="loadDashboard()">Làm mới</button>
       </div>
     </div>
     <section class="metrics">
@@ -272,7 +282,7 @@ async function loadDetail(id) {
     '<p class="muted">' + h(d.ticket.subject || 'No subject') + '</p>',
     '<div class="actions"><button class="btn" onclick="act(&quot;' + ticketId + '&quot;,&quot;close&quot;)">Close</button><button class="btn secondary" onclick="act(&quot;' + ticketId + '&quot;,&quot;reopen&quot;)">Reopen</button><button class="btn secondary" onclick="copyText(&quot;' + userId + '&quot;)">Copy ID</button><a href="tg://user?id=' + userId + '">Jump to user</a></div>',
     '</div>',
-    '<div class="composer"><textarea id="replyText" placeholder="Type a concise support reply..."></textarea><div class="actions"><button class="btn" onclick="reply(&quot;' + ticketId + '&quot;)">Send reply</button><button class="btn secondary" onclick="templateReply()">Template</button></div></div>',
+    '<div class="composer"><textarea id="replyText" placeholder="Nhập câu trả lời ngắn gọn, rõ ý..."></textarea><div class="actions"><button class="btn" onclick="reply(&quot;' + ticketId + '&quot;)">Gửi trả lời</button><button class="btn secondary" onclick="templateReply()">Mẫu nhanh</button></div></div>',
     '<h3>Conversation</h3>',
     '<div class="timeline">',
     ...(d.messages || []).map((m) =>
@@ -303,7 +313,7 @@ function concisePayload(payload){
 }
 function templateReply(){
   const box = el('replyText');
-  if (box) box.value = 'Xin chao, minh dang kiem tra ticket cua ban. Ban cho minh them mot chut thong tin nhe.';
+  if (box) box.value = 'Xin chào, mình đang kiểm tra ticket của bạn. Bạn cho mình thêm một chút thông tin nhé.';
 }
 async function act(id, action){
   try {
@@ -330,8 +340,8 @@ async function loadSettings(){
     const data = await api('/admin-api/settings');
     const s = data.data || {};
     el('managerGroupId').value = s.managerGroupId || '';
-    el('botToken').placeholder = s.hasBotToken ? 'Token da luu, nhap moi neu muon doi' : 'BOT_TOKEN';
-    el('botConfigStatus').innerHTML = '<span class="'+(s.hasBotToken ? 'good' : 'bad')+'">'+(s.hasBotToken ? 'Bot token da luu' : 'Chua co bot token')+'</span>';
+    el('botToken').placeholder = s.hasBotToken ? 'Token đã lưu, nhập mới nếu muốn đổi' : 'BOT_TOKEN';
+    el('botConfigStatus').innerHTML = '<span class="'+(s.hasBotToken ? 'good' : 'bad')+'">'+(s.hasBotToken ? 'Bot token đã lưu' : 'Chưa có bot token')+'</span>';
   } catch (error) {
     el('botConfigStatus').innerHTML = '<span class="bad">'+h(error.message)+'</span>';
   }
@@ -361,7 +371,7 @@ async function testBot(){
 async function testGroup(){
   try {
     await api('/admin-api/settings/test-group', { method:'POST', body:'{}' });
-    el('botConfigStatus').innerHTML = '<span class="good">Da gui test message vao group.</span>';
+    el('botConfigStatus').innerHTML = '<span class="good">Đã gửi test message vào group.</span>';
   } catch (error) {
     el('botConfigStatus').innerHTML = '<span class="bad">'+h(error.message)+'</span>';
   }
@@ -460,16 +470,24 @@ app.post("/admin-api/settings/message-template/preview", async (request, reply) 
   if (!requireAdmin(request, reply)) return;
   const body = request.body as any;
   const template = String(body?.managerMessageTemplate || DEFAULT_MANAGER_MESSAGE_TEMPLATE);
-  const preview = renderManagerMessageTemplate(template, {
-    ticket_no: "T20260611141702",
-    full_name: "Min Nu",
-    username: "@minnu",
-    user_id: "5080922525",
-    chat_id: "5080922525",
-    message: "hi",
-    reply_hint: "Reply to this message to answer the user."
-  });
+  const preview = renderManagerMessageTemplate(template, ADMIN_CONNECTION_SAMPLE);
   return { ok: true, data: { preview } };
+});
+
+app.get("/admin-api/connection-check", async (request, reply) => {
+  if (!requireAdmin(request, reply)) return;
+  const runtime = await getRuntimeConfig();
+  const bot = await getMe(runtime.botToken);
+  const summary = await listTickets(1);
+  return {
+    ok: true,
+    data: {
+      message: `Kết nối OK. Bot @${bot.username ?? bot.first_name ?? "bot"} và admin secret hợp lệ.`,
+      backend: env.PUBLIC_BASE_URL,
+      bot: { id: bot.id, username: bot.username ?? null },
+      ticketCount: summary.length
+    }
+  };
 });
 
 app.post("/admin-api/settings/test-bot", async (request, reply) => {
@@ -486,7 +504,7 @@ app.post("/admin-api/settings/test-group", async (request, reply) => {
   const sent = await sendMessage(
     runtime.botToken,
     runtime.managerGroupId,
-    `<b>Tele Support test</b>\nBot da gui duoc message vao ticket group.\nTime: ${new Date().toISOString()}`
+    TELEGRAM_TEST_GROUP_MESSAGE(new Date().toISOString())
   );
   await recordEvent({ eventType: "ticket_group_test_sent", payload: { manager_group_id: runtime.managerGroupId, message_id: sent.message_id } });
   return { ok: true, data: { messageId: sent.message_id } };
