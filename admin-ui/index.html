@@ -148,8 +148,8 @@ let selected = null;
 let filter = 'open';
 const $ = (id) => document.getElementById(id);
 const esc = (v) => String(v ?? '').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'","&#039;");
-const backend = () => $('backendUrl').value.trim().replace(/\/$/, '');
-const secret = () => $('adminSecret').value.trim();
+const backend = () => (($('backendUrl')?.value || configuredBackendUrl || localStorage.getItem('teleSupportBackendUrl') || '').trim().replace(/\/$/, ''));
+const secret = () => (($('adminSecret')?.value || localStorage.getItem('teleSupportAdminSecret') || '').trim());
 const configuredBackendUrl = String(window.__TELE_SUPPORT_CONFIG__?.backendUrl || '').trim().replace(/\/$/, '');
 function toast(text){$('toast').textContent=text;$('toast').classList.add('show');setTimeout(()=>$('toast').classList.remove('show'),2600)}
 function status(text){$('status').textContent=text; const state=$('connectionState'); if(state) state.textContent=text}
@@ -166,7 +166,19 @@ function fmtDate(value){return value?new Date(value).toLocaleString():'-'}
 function collapseLoginPanel(){
   const box=$('connectionBox');
   if(!box)return;
+  const currentBackend=backend();
+  const currentSecret=secret();
   box.innerHTML='<label>Kết nối</label><div class="side-status"><span class="dot ok"></span><span>Đã đăng nhập admin CP</span></div><button class="btn ghost" onclick="logoutAdmin()">Đổi admin secret</button>';
+  const hiddenBackend=document.createElement('input');
+  hiddenBackend.id='backendUrl';
+  hiddenBackend.type='hidden';
+  hiddenBackend.value=currentBackend;
+  const hiddenSecret=document.createElement('input');
+  hiddenSecret.id='adminSecret';
+  hiddenSecret.type='hidden';
+  hiddenSecret.value=currentSecret;
+  box.appendChild(hiddenBackend);
+  box.appendChild(hiddenSecret);
 }
 function logoutAdmin(){
   localStorage.removeItem('teleSupportAdminSecret');
