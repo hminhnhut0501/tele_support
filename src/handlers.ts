@@ -1,0 +1,259 @@
+import { supabase } from "./lib/supabase.js";
+import {
+  closeTicket,
+  createTicket,
+  findMessageByManagerReplyMessageId,
+  getOpenTicketByUserId,
+  getTicketById,
+  insertMessage,
+  listMessages,
+  listTickets,
+  recordEvent,
+  recordProcessedUpdate,
+  reopenTicket,
+  upsertUser
+} from "./repositories.js";
+import { formatAdminReplyText, formatTicketCard, formatUserSummary } from "./telegram-format.js";
+import { answerCallbackQuery, copyMessage, sendMessage } from "./lib/telegram.js";
+import { getRuntimeConfig, type RuntimeConfig } from "./runtime-config.js";
+
+type InlineButton = { text: string; callback_data?: string; url?: string };
+
+function ticketKeyboard(ticketId: string, status: string, userId: string): { inline_keyboard: InlineButton[][] } {
+  const rows: InlineButton[][] = [];
+  const firstRow: InlineButton[] = [];
+  if (String(status).toUpperCase() === "CLOSED") {
+    firstRow.push({ text: "Reopen", callback_data: `ticket:reopen:${ticketId}` });
+  } else {
+    firstRow.push({ text: "Close", callback_data: `ticket:close:${ticketId}` });
+    firstRow.push({ text: "Reopen", callback_data: `ticket:reopen:${ticketId}` });
+  }
+  rows.push(firstRow);
+  rows.push([
+    { text: "Reply to user", callback_data: `ticket:reply:${ticketId}` },
+    { text: "Copy user ID", callback_data: `ticket:copyuid:${ticketId}` },
+    { text: "Jump to user", url: `tg://user?id=${userId}` }
+  ]);
+  return { inline_keyboard: rows };
+}
+
+export async function handleTelegramUpdate(update: any) {
+  try {
+    const runtime = await getRuntimeConfig();
+
+    if (typeof update.update_id === "number") {
+      const shouldProcess = await recordProcessedUpdate(update.update_id);
+      if (!shouldProcess) return { ok: true, duplicate: true };
+    }
+
+    if (update.message?.chat?.type === "private") {
+      return handlePrivateMessage(update.message, runtime);
+    }
+
+    if (update.message?.chat?.id === runtime.managerGroupId) {
+      return handleManagerGroupMessage(update.message, runtime);
+    }
+
+    if (update.callback_query) {
+      return handleCallbackQuery(update.callback_query, runtime);
+    }
+
+    return { ok: true, ignored: true };
+  } catch (error) {
+    await recordEvent({
+      level: "error",
+      eventType: "telegram_update_failed",
+      message: error instanceof Error ? error.message : String(error),
+      payload: { update }
+    });
+    throw error;
+  }
+}
+
+async function handlePrivateMessage(message: any, runtime: RuntimeConfig) {
+  const user = await upsertUser({
+    telegramUserId: message.from.id,
+    chatId: message.chat.id,
+    username: message.from.username,
+    firstName: message.from.first_name,
+    lastName: message.from.last_name
+  });
+
+  const ticket =
+    (await getOpenTicketByUserId(user.id)) ??
+    (await createTicket(user.id, message.text ?? message.caption ?? "", {
+      telegramUserId: message.from.id,
+      chatId: message.chat.id,
+      username: message.from.username ?? null,
+      fullName: [message.from.first_name, message.from.last_name].filter(Boolean).join(" ") || null
+    }));
+  const managerMessage = await relayUserMessageToManagerGroup(message, ticket, runtime);
+
+  await insertMessage({
+    ticket_id: ticket.id,
+    direction: "user_to_admin",
+    telegram_message_id: message.message_id,
+    manager_group_message_id: managerMessage.message_id,
+    text: message.text ?? message.caption ?? null,
+    payload: message
+  });
+  await recordEvent({ eventType: "user_message_relayed", ticketId: ticket.id, payload: { manager_message_id: managerMessage.message_id } });
+
+  return { ok: true };
+}
+
+async function handleManagerGroupMessage(message: any, runtime: RuntimeConfig) {
+  if (message.text?.startsWith("/close")) return handleCloseCommand(message);
+  if (message.text?.startsWith("/reopen")) return handleReopenCommand(message);
+  if (message.text?.startsWith("/ticket")) return handleTicketCommand(message, runtime);
+
+  if (!message.reply_to_message?.message_id) {
+    return { ok: true, ignored: true };
+  }
+
+  const original = await findMessageByManagerReplyMessageId(message.reply_to_message.message_id);
+  if (!original) {
+    return { ok: false, error: "Cannot find matched user message for this reply." };
+  }
+
+  const { data: ticketRow, error: ticketError } = await supabase
+    .from("tickets")
+    .select("id,user_id,status")
+    .eq("id", original.ticket_id)
+    .single();
+  if (ticketError) throw ticketError;
+
+  const { data: userRow, error: userError } = await supabase
+    .from("users")
+    .select("chat_id")
+    .eq("id", ticketRow.user_id)
+    .single();
+  if (userError) throw userError;
+
+  const sent = await relayManagerReplyToUser(message, Number(userRow.chat_id), runtime);
+  const replyText = message.text ?? message.caption ?? "";
+
+  await insertMessage({
+    ticket_id: original.ticket_id,
+    direction: "admin_to_user",
+    telegram_message_id: message.message_id,
+    reply_to_manager_message_id: message.reply_to_message.message_id,
+    text: replyText,
+    payload: message
+  });
+  await recordEvent({ eventType: "admin_reply_delivered", ticketId: original.ticket_id, payload: { sent_message_id: sent.message_id } });
+
+  return { ok: true, sent_message_id: sent.message_id };
+}
+
+async function handleCloseCommand(message: any) {
+  const replyId = message.reply_to_message?.message_id;
+  if (!replyId) return { ok: false, error: "Use /close as a reply to a ticket message." };
+  const original = await findMessageByManagerReplyMessageId(replyId);
+  if (!original) return { ok: false, error: "No ticket found for this reply." };
+  await closeTicket(original.ticket_id);
+  await recordEvent({ eventType: "ticket_closed", ticketId: original.ticket_id, payload: { source: "telegram_command" } });
+  return { ok: true, closed_ticket_id: original.ticket_id };
+}
+
+async function handleReopenCommand(message: any) {
+  const replyId = message.reply_to_message?.message_id;
+  if (!replyId) return { ok: false, error: "Use /reopen as a reply to a ticket message." };
+  const original = await findMessageByManagerReplyMessageId(replyId);
+  if (!original) return { ok: false, error: "No ticket found for this reply." };
+  await reopenTicket(original.ticket_id);
+  await recordEvent({ eventType: "ticket_reopened", ticketId: original.ticket_id, payload: { source: "telegram_command" } });
+  return { ok: true, reopened_ticket_id: original.ticket_id };
+}
+
+async function handleTicketCommand(message: any, runtime: RuntimeConfig) {
+  const parts = String(message.text || "").trim().split(/\s+/);
+  const filter = String(parts[1] || "open").toLowerCase();
+
+  let tickets;
+  if (filter === "closed") tickets = await listTickets(20, "closed");
+  else if (filter === "all") tickets = await listTickets(20);
+  else if (filter === "me") tickets = await listTickets(20, "open");
+  else tickets = await listTickets(20, "open");
+
+  const ticket = tickets[0];
+  if (!ticket) {
+    await sendMessage(runtime.botToken, runtime.managerGroupId, "No matching tickets.");
+    return { ok: true, empty: true };
+  }
+  const messages = await listMessages(ticket.id, 8);
+  await sendMessage(runtime.botToken, runtime.managerGroupId, formatTicketCard(ticket, messages), {
+    replyMarkup: ticketKeyboard(ticket.id, ticket.status, String(ticket.telegram_user_id))
+  });
+  return { ok: true, ticket_id: ticket.id };
+}
+
+async function handleCallbackQuery(callbackQuery: any, runtime: RuntimeConfig) {
+  const data = String(callbackQuery.data || "");
+  const chatId = callbackQuery.message?.chat?.id;
+  if (chatId !== runtime.managerGroupId) return { ok: true, ignored: true };
+
+  const parts = data.split(":");
+  if (parts.length < 3 || parts[0] !== "ticket") return { ok: false, error: "Invalid callback data" };
+  const action = parts[1];
+  const ticketId = parts.slice(2).join(":");
+
+  const ticket = await getTicketById(ticketId);
+  const messages = await listMessages(ticketId, 8);
+
+  if (action === "close") {
+    await closeTicket(ticketId);
+    await recordEvent({ eventType: "ticket_closed", ticketId, payload: { source: "inline_button" } });
+  } else if (action === "reopen") {
+    await reopenTicket(ticketId);
+    await recordEvent({ eventType: "ticket_reopened", ticketId, payload: { source: "inline_button" } });
+  } else if (action === "copyuid") {
+    await sendMessage(runtime.botToken, chatId, `<code>${ticket.telegram_user_id}</code>`);
+    if (callbackQuery.id) await answerCallbackQuery(runtime.botToken, callbackQuery.id, "User ID sent");
+    return { ok: true };
+  } else if (action === "reply") {
+    await sendMessage(
+      runtime.botToken,
+      chatId,
+      `<b>Quick reply template</b>\nTicket: <code>${ticket.ticket_no}</code>\nUser: ${ticket.full_name || ticket.username || ticket.telegram_user_id}\n\nSuggested text:\n<code>Xin chào, mình đang hỗ trợ ticket ${ticket.ticket_no}. Bạn mô tả thêm giúp mình nhé.</code>`
+    );
+    if (callbackQuery.id) await answerCallbackQuery(runtime.botToken, callbackQuery.id, "Template sent");
+    return { ok: true };
+  } else {
+    await sendMessage(runtime.botToken, chatId, formatTicketCard(ticket, messages), {
+      replyMarkup: ticketKeyboard(ticket.id, ticket.status, String(ticket.telegram_user_id))
+    });
+    return { ok: true };
+  }
+
+  const updatedTicket = await getTicketById(ticketId);
+  await sendMessage(runtime.botToken, chatId, formatTicketCard(updatedTicket, messages), {
+    replyMarkup: ticketKeyboard(updatedTicket.id, updatedTicket.status, String(updatedTicket.telegram_user_id))
+  });
+  if (callbackQuery.id) await answerCallbackQuery(runtime.botToken, callbackQuery.id, "Updated");
+  return { ok: true };
+}
+
+async function relayUserMessageToManagerGroup(message: any, ticket: any, runtime: RuntimeConfig) {
+  const header = `<b>${ticket.ticket_no}</b>\n${formatUserSummary(message)}\n\nReply to this message to answer the user.`;
+  const sent =
+    message.text
+      ? await sendMessage(runtime.botToken, runtime.managerGroupId, `${header}\n\n${escapeHtml(String(message.text ?? message.caption ?? ""))}`)
+      : await copyMessage(runtime.botToken, runtime.managerGroupId, message.chat.id, message.message_id, { caption: header });
+
+  return sent;
+}
+
+async function relayManagerReplyToUser(message: any, userChatId: number, runtime: RuntimeConfig) {
+  const replyText = message.text ?? message.caption ?? "";
+  if (message.text) {
+    return sendMessage(runtime.botToken, Number(userChatId), formatAdminReplyText(replyText));
+  }
+  return copyMessage(runtime.botToken, Number(userChatId), message.chat.id, message.message_id, {
+    caption: formatAdminReplyText(replyText)
+  });
+}
+
+function escapeHtml(value: string) {
+  return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+}

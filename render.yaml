@@ -1,0 +1,38 @@
+services:
+  - type: web
+    name: tele-support-bot
+    runtime: node
+    plan: free
+    buildCommand: npm install && npm run build
+    startCommand: npm start
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 10000
+      - key: BOT_TOKEN
+        sync: false
+      - key: TELEGRAM_WEBHOOK_SECRET
+        generateValue: true
+      - key: MANAGER_GROUP_ID
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: PUBLIC_BASE_URL
+        sync: false
+      - key: SETUP_SECRET
+        generateValue: true
+      - key: ADMIN_SECRET
+        generateValue: true
+  - type: cron
+    name: tele-support-bot-ping
+    runtime: node
+    plan: free
+    schedule: "*/10 * * * *"
+    buildCommand: npm install && npm run build
+    startCommand: node dist/cron-ping.js
+    envVars:
+      - key: PUBLIC_BASE_URL
+        sync: false

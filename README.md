@@ -1,0 +1,101 @@
+# Tele Support Bot
+
+Telegram support bot that forwards user messages into a manager group and sends manager replies back to the user.
+
+## Stack
+
+- Node.js + TypeScript
+- Fastify
+- Supabase Postgres
+- Telegram Bot API webhook
+- Render web service + cron ping
+
+## Required env
+
+```env
+BOT_TOKEN=
+TELEGRAM_WEBHOOK_SECRET=
+MANAGER_GROUP_ID=
+SUPABASE_URL=
+SUPABASE_SERVICE_ROLE_KEY=
+PUBLIC_BASE_URL=
+SETUP_SECRET=
+ADMIN_SECRET=
+PORT=10000
+```
+
+`BOT_TOKEN` and `MANAGER_GROUP_ID` can be changed later from the admin panel. The env values are still kept as bootstrap fallbacks so the Render service can start cleanly.
+
+## Run locally
+
+```bash
+npm install
+npm run dev
+```
+
+## Test
+
+```bash
+npm run build
+npm test
+```
+
+## Database
+
+Run [`supabase/schema.sql`](./supabase/schema.sql) in your Supabase SQL editor.
+
+## Render
+
+Deploy with [`render.yaml`](./render.yaml). After deploy, call:
+
+`POST /telegram/set-webhook`
+
+to register the webhook on Telegram.
+
+If `SETUP_SECRET` is set, call the endpoint with header `x-setup-secret: <value>`.
+
+### Render env checklist
+
+Web service:
+
+- `BOT_TOKEN`: Telegram BotFather token. Can be a bootstrap value and later replaced in `/admin`.
+- `TELEGRAM_WEBHOOK_SECRET`: random secret used by Telegram webhook.
+- `MANAGER_GROUP_ID`: Telegram manager group id, usually starts with `-100`.
+- `SUPABASE_URL`: Supabase project URL.
+- `SUPABASE_SERVICE_ROLE_KEY`: Supabase service role key. Keep server-side only.
+- `PUBLIC_BASE_URL`: Render web service URL, for example `https://tele-support-bot.onrender.com`.
+- `SETUP_SECRET`: optional secret for `/telegram/set-webhook`.
+- `ADMIN_SECRET`: password/secret for admin panel and admin APIs.
+- `PORT`: `10000`.
+
+Cron service:
+
+- `PUBLIC_BASE_URL`: same Render web service URL.
+
+## Admin panel
+
+Open:
+
+`GET /admin`
+
+Use `ADMIN_SECRET` in the password field. Admin APIs require `x-admin-secret`.
+
+Bot setup in admin:
+
+- Fill `BOT_TOKEN`.
+- Fill `MANAGER_GROUP_ID`.
+- Click `Save bot settings`.
+- Click `Test bot token`.
+- Click `Test group message`.
+- Call `/telegram/set-webhook` once after the public URL and token are ready.
+
+## MVP behavior
+
+- User messages in private chat create or reuse an open ticket
+- Bot forwards each message to the manager group
+- Manager replies in the group, bot forwards the reply back to the user
+- Media relay uses Telegram `copyMessage`
+- `/ticket`, `/close`, and `/reopen` work in the manager group
+- Inline buttons support close, reopen, reply template, copy user id, and jump to user
+- Telegram update ids are stored in `processed_updates` to reduce duplicate processing
+- Operational events are stored in `events`
