@@ -9,6 +9,7 @@ import { getMe, getWebhookInfo, sendMessage, setWebhook } from "./lib/telegram.j
 import { formatAdminReplyText } from "./telegram-format.js";
 import { supabase } from "./lib/supabase.js";
 import { getRuntimeConfig } from "./runtime-config.js";
+import { getTelegramWebhookSecret } from "./webhook-secret.js";
 
 const app = Fastify({ logger: true });
 
@@ -486,7 +487,7 @@ app.post("/admin-api/telegram/set-webhook", async (request, reply) => {
   if (!requireAdmin(request, reply)) return;
   const runtime = await getRuntimeConfig();
   const webhookUrl = `${env.PUBLIC_BASE_URL.replace(/\/$/, "")}/telegram/webhook`;
-  const result = await setWebhook(runtime.botToken, webhookUrl, env.TELEGRAM_WEBHOOK_SECRET);
+  const result = await setWebhook(runtime.botToken, webhookUrl, getTelegramWebhookSecret());
   await recordEvent({ eventType: "telegram_webhook_set", payload: { webhook_url: webhookUrl, source: "admin_panel" } });
   return { ok: true, data: { result, webhookUrl } };
 });
@@ -541,7 +542,7 @@ app.post("/admin-api/tickets/:id/reply", async (request, reply) => {
 
 app.post("/telegram/webhook", async (request, reply) => {
   const secret = request.headers["x-telegram-bot-api-secret-token"];
-  if (secret !== env.TELEGRAM_WEBHOOK_SECRET) {
+  if (secret !== getTelegramWebhookSecret()) {
     return reply.code(401).send({ ok: false, error: "Unauthorized" });
   }
 
@@ -559,7 +560,7 @@ app.post("/telegram/set-webhook", async (_request, reply) => {
 
   const webhookUrl = `${env.PUBLIC_BASE_URL.replace(/\/$/, "")}/telegram/webhook`;
   const runtime = await getRuntimeConfig();
-  const result = await setWebhook(runtime.botToken, webhookUrl, env.TELEGRAM_WEBHOOK_SECRET);
+  const result = await setWebhook(runtime.botToken, webhookUrl, getTelegramWebhookSecret());
   return reply.send({ ok: true, result, webhookUrl });
 });
 
