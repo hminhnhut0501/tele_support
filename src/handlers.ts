@@ -4,6 +4,7 @@ import {
   createTicket,
   findMessageByManagerReplyMessageId,
   getOpenTicketByUserId,
+  getSetting,
   getTicketById,
   insertMessage,
   listMessages,
@@ -13,9 +14,10 @@ import {
   reopenTicket,
   upsertUser
 } from "./repositories.js";
-import { formatAdminReplyText, formatTicketCard, formatUserSummary } from "./telegram-format.js";
+import { formatAdminReplyText, formatTicketCard } from "./telegram-format.js";
 import { answerCallbackQuery, copyMessage, sendMessage } from "./lib/telegram.js";
 import { getRuntimeConfig, type RuntimeConfig } from "./runtime-config.js";
+import { DEFAULT_MANAGER_MESSAGE_TEMPLATE, renderManagerMessageTemplate } from "./message-template.js";
 
 type InlineButton = { text: string; callback_data?: string; url?: string };
 
@@ -235,10 +237,20 @@ async function handleCallbackQuery(callbackQuery: any, runtime: RuntimeConfig) {
 }
 
 async function relayUserMessageToManagerGroup(message: any, ticket: any, runtime: RuntimeConfig) {
-  const header = `<b>${ticket.ticket_no}</b>\n${formatUserSummary(message)}`;
-  const content = escapeHtml(String(message.text ?? message.caption ?? "[non-text message]"));
-  const footer = "Reply to this message to answer the user.";
-  const caption = `${header}\n\n${content}\n\n${footer}`;
+  const template = (await getSetting("MANAGER_MESSAGE_TEMPLATE")) || DEFAULT_MANAGER_MESSAGE_TEMPLATE;
+  const from = message.from ?? {};
+  const fullName = [from.first_name, from.last_name].filter(Boolean).join(" ") || from.username || "Unknown";
+  const caption = escapeHtml(
+    renderManagerMessageTemplate(template, {
+      ticket_no: String(ticket.ticket_no || "TICKET"),
+      full_name: String(fullName),
+      username: from.username ? `@${from.username}` : "",
+      user_id: String(from.id ?? "n/a"),
+      chat_id: String(message.chat?.id ?? "n/a"),
+      message: String(message.text ?? message.caption ?? "[non-text message]"),
+      reply_hint: "Reply to this message to answer the user."
+    })
+  );
   const sent =
     message.text
       ? await sendMessage(runtime.botToken, runtime.managerGroupId, caption)

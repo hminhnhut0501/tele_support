@@ -178,21 +178,19 @@
         <div id="settingsPanelMessages" class="panel hidden">
           <div class="panel-head"><h2>Hiển thị tin nhắn</h2><span class="muted">Format gửi vào group support</span></div>
           <div class="panel-body settings-card">
-            <div class="empty" style="margin:0;text-align:left">
-              <strong>Format hiện tại</strong>
-              Tin nhắn trong group gồm mã ticket, thông tin user, nội dung user gửi một lần duy nhất, và dòng hướng dẫn admin reply.
+            <div class="settings-field wide">
+              <label>Template tin nhắn gửi vào group</label>
+              <textarea id="managerMessageTemplate" placeholder="{ticket_no}&#10;New support message&#10;From: {full_name}"></textarea>
+              <small>Biến hỗ trợ: {ticket_no}, {full_name}, {username}, {user_id}, {chat_id}, {message}, {reply_hint}</small>
+            </div>
+            <div class="actions">
+              <button class="btn" onclick="saveMessageTemplate()">Lưu format</button>
+              <button class="btn secondary" onclick="previewMessageTemplate()">Xem preview</button>
+              <button class="btn secondary" onclick="resetMessageTemplate()">Khôi phục mặc định</button>
             </div>
             <div class="composer-card">
-              <strong>Ví dụ tin nhắn text</strong>
-              <pre style="white-space:pre-wrap;margin:0;color:var(--text);font:inherit">T20260611141702
-New support message
-From: Min Nu
-User ID: 5080922525
-Chat ID: 5080922525
-
-hi
-
-Reply to this message to answer the user.</pre>
+              <strong>Preview</strong>
+              <pre id="messageTemplatePreview" style="white-space:pre-wrap;margin:0;color:var(--text);font:inherit"></pre>
             </div>
             <div class="composer-card">
               <strong>Ví dụ media</strong>
@@ -296,6 +294,7 @@ async function loadSummary(){
 async function loadSettings(){
   const data = await api('/admin-api/settings');
   $('managerGroupId').value=data.data.managerGroupId || '';
+  if($('managerMessageTemplate')) $('managerMessageTemplate').value=data.data.managerMessageTemplate || '';
   $('botToken').placeholder=data.data.hasBotToken?'Token đã lưu, nhập mới nếu muốn đổi':'Token mới nếu muốn đổi';
   setDot('botTokenDot',data.data.hasBotToken?'ok':'bad');
   setCheck('botTokenState',data.data.hasBotToken?'ok':'bad',data.data.hasBotToken?'OK':'Thiếu');
@@ -303,6 +302,7 @@ async function loadSettings(){
   setCheck('ticketGroupState',data.data.managerGroupId?'ok':'bad',data.data.managerGroupId?'OK':'Thiếu');
   $('botStatus').textContent=data.data.hasBotToken?'Bot token đã lưu server-side. Token sẽ không hiển thị lại trên UI.':'Chưa có bot token.';
   await loadWebhookInfo();
+  await previewMessageTemplate();
 }
 async function loadWebhookInfo(){
   try{
@@ -383,6 +383,9 @@ async function act(id,action){await api('/admin-api/tickets/'+encodeURIComponent
 async function reply(id){const text=$('replyText').value.trim();if(!text)return;await api('/admin-api/tickets/'+encodeURIComponent(id)+'/reply',{method:'POST',body:JSON.stringify({text})});toast('Đã gửi trả lời');await loadDetail(id)}
 async function copyText(text){await navigator.clipboard.writeText(String(text));toast('Đã copy')}
 async function saveSettings(){await api('/admin-api/settings',{method:'POST',body:JSON.stringify({botToken:$('botToken').value.trim(),managerGroupId:$('managerGroupId').value.trim()})});$('botToken').value='';toast('Đã lưu cấu hình bot');await loadSettings()}
+async function saveMessageTemplate(){await api('/admin-api/settings',{method:'POST',body:JSON.stringify({managerMessageTemplate:$('managerMessageTemplate').value.trim()})});toast('Đã lưu format tin nhắn');await previewMessageTemplate()}
+async function previewMessageTemplate(){if(!$('managerMessageTemplate')||!$('messageTemplatePreview'))return;const data=await api('/admin-api/settings/message-template/preview',{method:'POST',body:JSON.stringify({managerMessageTemplate:$('managerMessageTemplate').value})});$('messageTemplatePreview').textContent=data.data.preview}
+async function resetMessageTemplate(){const data=await api('/admin-api/settings/message-template/reset',{method:'POST',body:'{}'});$('managerMessageTemplate').value=data.data.managerMessageTemplate;toast('Đã khôi phục format mặc định');await previewMessageTemplate()}
 async function testBot(){const data=await api('/admin-api/settings/test-bot',{method:'POST',body:'{}'});setDot('botTokenDot','ok');setCheck('botTokenState','ok','OK');toast('Bot OK: @'+(data.data.username||data.data.first_name||'bot'))}
 async function testGroup(){await api('/admin-api/settings/test-group',{method:'POST',body:'{}'});setDot('ticketGroupDot','ok');setCheck('ticketGroupState','ok','OK');toast('Đã gửi tin test vào nhóm')}
 async function setTelegramWebhook(){await api('/admin-api/telegram/set-webhook',{method:'POST',body:'{}'});toast('Đã set webhook Telegram');await loadWebhookInfo()}

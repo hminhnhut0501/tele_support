@@ -10,6 +10,7 @@ import { formatAdminReplyText } from "./telegram-format.js";
 import { supabase } from "./lib/supabase.js";
 import { getRuntimeConfig } from "./runtime-config.js";
 import { getTelegramWebhookSecret } from "./webhook-secret.js";
+import { DEFAULT_MANAGER_MESSAGE_TEMPLATE, renderManagerMessageTemplate } from "./message-template.js";
 
 const app = Fastify({ logger: true });
 
@@ -410,14 +411,16 @@ app.get("/admin-api/summary", async (request, reply) => {
 
 app.get("/admin-api/settings", async (request, reply) => {
   if (!requireAdmin(request, reply)) return;
-  const settings = await getSettings(["BOT_TOKEN", "MANAGER_GROUP_ID"]);
+  const settings = await getSettings(["BOT_TOKEN", "MANAGER_GROUP_ID", "MANAGER_MESSAGE_TEMPLATE"]);
   const storedToken = settings.get("BOT_TOKEN")?.value || "";
   const storedManagerGroupId = settings.get("MANAGER_GROUP_ID")?.value || "";
+  const storedMessageTemplate = settings.get("MANAGER_MESSAGE_TEMPLATE")?.value || "";
   return {
     ok: true,
     data: {
       hasBotToken: Boolean(storedToken || env.BOT_TOKEN),
       managerGroupId: storedManagerGroupId || String(env.MANAGER_GROUP_ID),
+      managerMessageTemplate: storedMessageTemplate || DEFAULT_MANAGER_MESSAGE_TEMPLATE,
       publicBaseUrl: env.PUBLIC_BASE_URL
     }
   };
@@ -428,6 +431,7 @@ app.post("/admin-api/settings", async (request, reply) => {
   const body = request.body as any;
   const botToken = String(body?.botToken || "").trim();
   const managerGroupId = String(body?.managerGroupId || "").trim();
+  const managerMessageTemplate = typeof body?.managerMessageTemplate === "string" ? String(body.managerMessageTemplate).trim() : "";
 
   if (botToken) {
     await setSetting("BOT_TOKEN", botToken);
@@ -437,9 +441,35 @@ app.post("/admin-api/settings", async (request, reply) => {
     if (!Number.isFinite(parsedGroupId)) return reply.code(400).send({ ok: false, error: "MANAGER_GROUP_ID must be a number" });
     await setSetting("MANAGER_GROUP_ID", String(parsedGroupId));
   }
+  if (managerMessageTemplate) {
+    await setSetting("MANAGER_MESSAGE_TEMPLATE", managerMessageTemplate);
+  }
 
-  await recordEvent({ eventType: "settings_updated", payload: { changed: { botToken: Boolean(botToken), managerGroupId: Boolean(managerGroupId) } } });
+  await recordEvent({ eventType: "settings_updated", payload: { changed: { botToken: Boolean(botToken), managerGroupId: Boolean(managerGroupId), managerMessageTemplate: Boolean(managerMessageTemplate) } } });
   return { ok: true };
+});
+
+app.post("/admin-api/settings/message-template/reset", async (request, reply) => {
+  if (!requireAdmin(request, reply)) return;
+  await setSetting("MANAGER_MESSAGE_TEMPLATE", DEFAULT_MANAGER_MESSAGE_TEMPLATE);
+  await recordEvent({ eventType: "message_template_reset", payload: { source: "admin_panel" } });
+  return { ok: true, data: { managerMessageTemplate: DEFAULT_MANAGER_MESSAGE_TEMPLATE } };
+});
+
+app.post("/admin-api/settings/message-template/preview", async (request, reply) => {
+  if (!requireAdmin(request, reply)) return;
+  const body = request.body as any;
+  const template = String(body?.managerMessageTemplate || DEFAULT_MANAGER_MESSAGE_TEMPLATE);
+  const preview = renderManagerMessageTemplate(template, {
+    ticket_no: "T20260611141702",
+    full_name: "Min Nu",
+    username: "@minnu",
+    user_id: "5080922525",
+    chat_id: "5080922525",
+    message: "hi",
+    reply_hint: "Reply to this message to answer the user."
+  });
+  return { ok: true, data: { preview } };
 });
 
 app.post("/admin-api/settings/test-bot", async (request, reply) => {
