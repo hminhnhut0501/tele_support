@@ -302,7 +302,7 @@ async function loadSettings(){
   setCheck('ticketGroupState',data.data.managerGroupId?'ok':'bad',data.data.managerGroupId?'OK':'Thiếu');
   $('botStatus').textContent=data.data.hasBotToken?'Bot token đã lưu server-side. Token sẽ không hiển thị lại trên UI.':'Chưa có bot token.';
   await loadWebhookInfo();
-  await previewMessageTemplate();
+  await previewMessageTemplate({ silent: true });
 }
 async function loadWebhookInfo(){
   try{
@@ -384,7 +384,16 @@ async function reply(id){const text=$('replyText').value.trim();if(!text)return;
 async function copyText(text){await navigator.clipboard.writeText(String(text));toast('Đã copy')}
 async function saveSettings(){await api('/admin-api/settings',{method:'POST',body:JSON.stringify({botToken:$('botToken').value.trim(),managerGroupId:$('managerGroupId').value.trim()})});$('botToken').value='';toast('Đã lưu cấu hình bot');await loadSettings()}
 async function saveMessageTemplate(){await api('/admin-api/settings',{method:'POST',body:JSON.stringify({managerMessageTemplate:$('managerMessageTemplate').value.trim()})});toast('Đã lưu format tin nhắn');await previewMessageTemplate()}
-async function previewMessageTemplate(){if(!$('managerMessageTemplate')||!$('messageTemplatePreview'))return;const data=await api('/admin-api/settings/message-template/preview',{method:'POST',body:JSON.stringify({managerMessageTemplate:$('managerMessageTemplate').value})});$('messageTemplatePreview').textContent=data.data.preview}
+async function previewMessageTemplate(options={}){
+  if(!$('managerMessageTemplate')||!$('messageTemplatePreview'))return;
+  try{
+    const data=await api('/admin-api/settings/message-template/preview',{method:'POST',body:JSON.stringify({managerMessageTemplate:$('managerMessageTemplate').value})});
+    $('messageTemplatePreview').textContent=data.data.preview;
+  }catch(error){
+    $('messageTemplatePreview').textContent=$('managerMessageTemplate').value || 'Render backend chưa được redeploy bản hỗ trợ preview template.';
+    if(!options.silent) toast(error.message || 'Không preview được format');
+  }
+}
 async function resetMessageTemplate(){const data=await api('/admin-api/settings/message-template/reset',{method:'POST',body:'{}'});$('managerMessageTemplate').value=data.data.managerMessageTemplate;toast('Đã khôi phục format mặc định');await previewMessageTemplate()}
 async function testBot(){const data=await api('/admin-api/settings/test-bot',{method:'POST',body:'{}'});setDot('botTokenDot','ok');setCheck('botTokenState','ok','OK');toast('Bot OK: @'+(data.data.username||data.data.first_name||'bot'))}
 async function testGroup(){await api('/admin-api/settings/test-group',{method:'POST',body:'{}'});setDot('ticketGroupDot','ok');setCheck('ticketGroupState','ok','OK');toast('Đã gửi tin test vào nhóm')}
