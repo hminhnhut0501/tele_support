@@ -27,6 +27,18 @@ export function getMe(token: string) {
   return telegramFetch<{ id: number; is_bot: boolean; first_name: string; username?: string }>(token, "getMe", {});
 }
 
+export function getWebhookInfo(token: string) {
+  return telegramFetch<{
+    url: string;
+    has_custom_certificate: boolean;
+    pending_update_count: number;
+    last_error_date?: number;
+    last_error_message?: string;
+    max_connections?: number;
+    allowed_updates?: string[];
+  }>(token, "getWebhookInfo", {});
+}
+
 export function sendMessage(
   token: string,
   chatId: number,

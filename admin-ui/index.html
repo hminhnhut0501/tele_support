@@ -89,9 +89,11 @@
         <button class="btn ghost" onclick="testBot()">Test bot</button>
         <button class="btn ghost" onclick="testGroup()">Test nhóm</button>
       </div>
+      <button class="btn ghost" onclick="setTelegramWebhook()">Set webhook Telegram</button>
       <div class="checklist">
         <div class="check-row"><span><span class="dot warn" id="botTokenDot"></span>Bot token</span><b class="check-state warn" id="botTokenState">Chờ</b></div>
         <div class="check-row"><span><span class="dot warn" id="ticketGroupDot"></span>Nhóm ticket</span><b class="check-state warn" id="ticketGroupState">Chờ</b></div>
+        <div class="check-row"><span><span class="dot warn" id="webhookDot"></span>Webhook</span><b class="check-state warn" id="webhookState">Chờ</b></div>
         <div class="check-row"><span><span class="dot warn" id="backendDot"></span>Backend</span><b class="check-state warn" id="backendState">Chờ</b></div>
       </div>
       <p class="hint" id="botStatus">Đang chờ kiểm tra cấu hình.</p>
@@ -208,6 +210,21 @@ async function loadSettings(){
   setDot('ticketGroupDot',data.data.managerGroupId?'ok':'bad');
   setCheck('ticketGroupState',data.data.managerGroupId?'ok':'bad',data.data.managerGroupId?'OK':'Thiếu');
   $('botStatus').textContent=data.data.hasBotToken?'Bot token đã lưu server-side. Token sẽ không hiển thị lại trên UI.':'Chưa có bot token.';
+  await loadWebhookInfo();
+}
+async function loadWebhookInfo(){
+  try{
+    const data=await api('/admin-api/telegram/webhook-info');
+    const ok=Boolean(data.data?.matchesExpectedUrl);
+    setDot('webhookDot',ok?'ok':'bad');
+    setCheck('webhookState',ok?'ok':'bad',ok?'OK':'Sai URL');
+    if(data.data?.lastErrorMessage){
+      $('botStatus').textContent='Webhook lỗi gần nhất: '+data.data.lastErrorMessage;
+    }
+  }catch(error){
+    setDot('webhookDot','bad');
+    setCheck('webhookState','bad','Fail');
+  }
 }
 async function loadTickets(){
   status('Đang tải ticket...');
@@ -259,6 +276,7 @@ async function copyText(text){await navigator.clipboard.writeText(String(text));
 async function saveSettings(){await api('/admin-api/settings',{method:'POST',body:JSON.stringify({botToken:$('botToken').value.trim(),managerGroupId:$('managerGroupId').value.trim()})});$('botToken').value='';toast('Đã lưu cấu hình bot');await loadSettings()}
 async function testBot(){const data=await api('/admin-api/settings/test-bot',{method:'POST',body:'{}'});setDot('botTokenDot','ok');setCheck('botTokenState','ok','OK');toast('Bot OK: @'+(data.data.username||data.data.first_name||'bot'))}
 async function testGroup(){await api('/admin-api/settings/test-group',{method:'POST',body:'{}'});setDot('ticketGroupDot','ok');setCheck('ticketGroupState','ok','OK');toast('Đã gửi tin test vào nhóm')}
+async function setTelegramWebhook(){await api('/admin-api/telegram/set-webhook',{method:'POST',body:'{}'});toast('Đã set webhook Telegram');await loadWebhookInfo()}
 async function refreshTickets(){
   try{
     await loadSummary();

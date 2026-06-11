@@ -5,7 +5,7 @@ import rateLimit from "@fastify/rate-limit";
 import { env } from "./config.js";
 import { handleTelegramUpdate } from "./handlers.js";
 import { closeTicket, getSettings, getTicketById, listEvents, listMessages, listTickets, reopenTicket, recordEvent, setSetting } from "./repositories.js";
-import { getMe, sendMessage, setWebhook } from "./lib/telegram.js";
+import { getMe, getWebhookInfo, sendMessage, setWebhook } from "./lib/telegram.js";
 import { formatAdminReplyText } from "./telegram-format.js";
 import { supabase } from "./lib/supabase.js";
 import { getRuntimeConfig } from "./runtime-config.js";
@@ -459,6 +459,34 @@ app.post("/admin-api/settings/test-group", async (request, reply) => {
   );
   await recordEvent({ eventType: "ticket_group_test_sent", payload: { manager_group_id: runtime.managerGroupId, message_id: sent.message_id } });
   return { ok: true, data: { messageId: sent.message_id } };
+});
+
+app.get("/admin-api/telegram/webhook-info", async (request, reply) => {
+  if (!requireAdmin(request, reply)) return;
+  const runtime = await getRuntimeConfig();
+  const webhookUrl = `${env.PUBLIC_BASE_URL.replace(/\/$/, "")}/telegram/webhook`;
+  const info = await getWebhookInfo(runtime.botToken);
+  return {
+    ok: true,
+    data: {
+      expectedUrl: webhookUrl,
+      actualUrl: info.url,
+      matchesExpectedUrl: info.url === webhookUrl,
+      pendingUpdateCount: info.pending_update_count,
+      lastErrorDate: info.last_error_date ?? null,
+      lastErrorMessage: info.last_error_message ?? null,
+      allowedUpdates: info.allowed_updates ?? []
+    }
+  };
+});
+
+app.post("/admin-api/telegram/set-webhook", async (request, reply) => {
+  if (!requireAdmin(request, reply)) return;
+  const runtime = await getRuntimeConfig();
+  const webhookUrl = `${env.PUBLIC_BASE_URL.replace(/\/$/, "")}/telegram/webhook`;
+  const result = await setWebhook(runtime.botToken, webhookUrl, env.TELEGRAM_WEBHOOK_SECRET);
+  await recordEvent({ eventType: "telegram_webhook_set", payload: { webhook_url: webhookUrl, source: "admin_panel" } });
+  return { ok: true, data: { result, webhookUrl } };
 });
 
 app.get("/admin-api/tickets", async (request, reply) => {
