@@ -107,7 +107,7 @@
       <div class="top-meta">
         <span class="status-pill"><span class="dot warn" id="topBackendDot"></span><span id="topBackendState">Chưa kiểm tra backend</span></span>
         <span class="status-pill">Cập nhật lần cuối: <span id="lastRefresh">Chưa có</span></span>
-        <button class="btn secondary" onclick="loadAll()">Làm mới</button>
+        <button class="btn secondary" onclick="refreshTickets()">Làm mới</button>
       </div>
     </section>
     <section class="metrics">
@@ -172,7 +172,7 @@ function saveConnection(){
   if(!configuredBackendUrl) localStorage.setItem('teleSupportBackendUrl', backend());
   localStorage.setItem('teleSupportAdminSecret', secret());
   toast('Đã lưu phiên admin');
-  loadAll();
+  loadInitial();
 }
 async function api(path, options={}){
   if(!backend()) throw new Error('Nhập Render backend URL trước.');
@@ -259,7 +259,29 @@ async function copyText(text){await navigator.clipboard.writeText(String(text));
 async function saveSettings(){await api('/admin-api/settings',{method:'POST',body:JSON.stringify({botToken:$('botToken').value.trim(),managerGroupId:$('managerGroupId').value.trim()})});$('botToken').value='';toast('Đã lưu cấu hình bot');await loadSettings()}
 async function testBot(){const data=await api('/admin-api/settings/test-bot',{method:'POST',body:'{}'});setDot('botTokenDot','ok');setCheck('botTokenState','ok','OK');toast('Bot OK: @'+(data.data.username||data.data.first_name||'bot'))}
 async function testGroup(){await api('/admin-api/settings/test-group',{method:'POST',body:'{}'});setDot('ticketGroupDot','ok');setCheck('ticketGroupState','ok','OK');toast('Đã gửi tin test vào nhóm')}
-async function loadAll(){try{await loadSettings();await loadSummary();await loadTickets();setBackendConnected(true,'Backend đã kết nối');markLastRefresh();collapseLoginPanel()}catch(e){status(e.message);setBackendConnected(false,'Backend mất kết nối');toast(e.message)}}
+async function refreshTickets(){
+  try{
+    await loadSummary();
+    await loadTickets();
+    setBackendConnected(true,'Backend đã kết nối');
+    markLastRefresh();
+  }catch(e){
+    status(e.message);
+    setBackendConnected(false,'Backend mất kết nối');
+    toast(e.message);
+  }
+}
+async function loadInitial(){
+  try{
+    await loadSettings();
+    await refreshTickets();
+    collapseLoginPanel();
+  }catch(e){
+    status(e.message);
+    setBackendConnected(false,'Backend mất kết nối');
+    toast(e.message);
+  }
+}
 $('backendUrl').value=configuredBackendUrl || localStorage.getItem('teleSupportBackendUrl') || '';
 $('adminSecret').value=localStorage.getItem('teleSupportAdminSecret')||'';
 if(configuredBackendUrl){
@@ -271,8 +293,8 @@ if(configuredBackendUrl){
   hiddenBackend.value=configuredBackendUrl;
   $('connectionBox').appendChild(hiddenBackend);
 }
-if(backend()&&secret()) loadAll();
-setInterval(()=>{if(backend()&&secret()) loadAll()},30000);
+if(backend()&&secret()) loadInitial();
+setInterval(()=>{if(backend()&&secret()) refreshTickets()},60000);
 </script>
 </body>
 </html>
