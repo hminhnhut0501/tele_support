@@ -5,7 +5,7 @@ import rateLimit from "@fastify/rate-limit";
 import { env } from "./config.js";
 import { handleTelegramUpdate } from "./handlers.js";
 import { closeTicket, countEvents, countTickets, getSettings, getTicketById, listEvents, listMessages, listTickets, reopenTicket, recordEvent, setSetting } from "./repositories.js";
-import { getChat, getMe, getWebhookInfo, sendMessage, setWebhook } from "./lib/telegram.js";
+import { getChat, getChatMember, getMe, getWebhookInfo, sendMessage, setWebhook } from "./lib/telegram.js";
 import { getRuntimeConfig } from "./runtime-config.js";
 import { getTelegramWebhookSecret } from "./webhook-secret.js";
 import { DEFAULT_MANAGER_MESSAGE_TEMPLATE, renderManagerMessageTemplate } from "./message-template.js";
@@ -687,6 +687,34 @@ app.post("/admin-api/settings/test-forum-topic", async (request, reply) => {
         ok: false,
         error: "Nhóm đích chưa bật Topics. Hãy bật Topics cho group này trước khi test forum topic.",
         data: { chatType: chat.type, isForum, title: chat.title || null }
+      });
+    }
+    const me = await getMe(runtime.botToken);
+    const member = await getChatMember(runtime.botToken, runtime.managerGroupId, me.id);
+    const canManageTopics = member.can_manage_topics === true;
+    if (!canManageTopics) {
+      await recordEvent({
+        level: "error",
+        eventType: "forum_topic_test_failed",
+        message: "Bot lacks can_manage_topics",
+        payload: {
+          manager_group_id: runtime.managerGroupId,
+          chat_type: chat.type,
+          is_forum: isForum,
+          bot_status: member.status,
+          can_manage_topics: canManageTopics
+        }
+      });
+      return reply.code(403).send({
+        ok: false,
+        error: "Bot chưa có quyền create/manage topics. Hãy promote bot lên admin và bật quyền Manage Topics.",
+        data: {
+          chatType: chat.type,
+          isForum,
+          title: chat.title || null,
+          botStatus: member.status,
+          canManageTopics
+        }
       });
     }
     const topic = await import("./lib/telegram.js").then((m) => m.createForumTopic(runtime.botToken, runtime.managerGroupId, `Tele Support test ${new Date().toISOString()}`, { iconColor: 0x6FB9F0 }));

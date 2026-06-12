@@ -62,6 +62,20 @@ export function getChat(token: string, chatId: number) {
   }>(token, "getChat", { chat_id: chatId });
 }
 
+export function getChatMember(
+  token: string,
+  chatId: number,
+  userId: number
+) {
+  return telegramFetch<{
+    status: string;
+    user: { id: number; is_bot: boolean; first_name: string; username?: string };
+    can_manage_chat?: boolean;
+    can_delete_messages?: boolean;
+    can_manage_topics?: boolean;
+  }>(token, "getChatMember", { chat_id: chatId, user_id: userId });
+}
+
 export function sendMessage(
   token: string,
   chatId: number,
