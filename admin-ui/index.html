@@ -572,22 +572,13 @@ async function saveWelcomeTemplate(){
   };
   await api('/admin-api/settings',{method:'POST',body:JSON.stringify(payload)});
   const verify = await api('/admin-api/settings');
-  const mismatch =
-    normalizeTemplate(verify.data?.welcomeMessageTemplate) !== normalizeTemplate(payload.welcomeMessageTemplate) ||
-    normalizeTemplate(verify.data?.welcomeFinalTemplate) !== normalizeTemplate(payload.welcomeFinalTemplate) ||
-    normalizeTemplate(verify.data?.welcomeStaffNames) !== normalizeTemplate(payload.welcomeStaffNames) ||
-    normalizeTemplate(verify.data?.welcomeDurationSeconds) !== normalizeTemplate(payload.welcomeDurationSeconds) ||
-    normalizeTemplate(verify.data?.welcomeIntervalSeconds) !== normalizeTemplate(payload.welcomeIntervalSeconds);
-  if(mismatch){
-    $('welcomeMessageTemplate').value = verify.data?.welcomeMessageTemplate || payload.welcomeMessageTemplate;
-    $('welcomeFinalTemplate').value = verify.data?.welcomeFinalTemplate || payload.welcomeFinalTemplate;
-    $('welcomeStaffNames').value = verify.data?.welcomeStaffNames || payload.welcomeStaffNames;
-    $('welcomeDurationSeconds').value = verify.data?.welcomeDurationSeconds || payload.welcomeDurationSeconds;
-    $('welcomeIntervalSeconds').value = verify.data?.welcomeIntervalSeconds || payload.welcomeIntervalSeconds;
-    toast('Đã lưu chào mừng');
-    return;
-  }
+  $('welcomeMessageTemplate').value = verify.data?.welcomeMessageTemplate ?? payload.welcomeMessageTemplate;
+  $('welcomeFinalTemplate').value = verify.data?.welcomeFinalTemplate ?? payload.welcomeFinalTemplate;
+  $('welcomeStaffNames').value = verify.data?.welcomeStaffNames ?? payload.welcomeStaffNames;
+  $('welcomeDurationSeconds').value = verify.data?.welcomeDurationSeconds ?? payload.welcomeDurationSeconds;
+  $('welcomeIntervalSeconds').value = verify.data?.welcomeIntervalSeconds ?? payload.welcomeIntervalSeconds;
   toast('Đã lưu chào mừng');
+  await previewWelcomeTemplate({ silent: true });
   await loadSettings();
 }
 async function previewWelcomeTemplate(){
