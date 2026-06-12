@@ -852,7 +852,14 @@ async function testForumTopic(){
     toast('Forum topic test PASS');
   }catch(error){
     const message = error.message || 'Không test được forum topic.';
-    if (forumCardText) forumCardText.textContent = message;
+    const details = error.data && typeof error.data === 'object'
+      ? [
+          error.data.chatType ? `chatType=${error.data.chatType}` : '',
+          typeof error.data.isForum === 'boolean' ? `isForum=${error.data.isForum}` : '',
+          error.data.title ? `title=${error.data.title}` : ''
+        ].filter(Boolean).join(' | ')
+      : '';
+    if (forumCardText) forumCardText.textContent = details ? `${message} (${details})` : message;
     if (forumCardState) {
       forumCardState.textContent = 'FAIL';
       forumCardState.className = 'pill bad';
