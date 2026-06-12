@@ -4,7 +4,7 @@ import helmet from "@fastify/helmet";
 import rateLimit from "@fastify/rate-limit";
 import { env } from "./config.js";
 import { handleTelegramUpdate } from "./handlers.js";
-import { getSettings, recordEvent, setSetting } from "./repositories.js";
+import { closeTicket, countEvents, countTickets, getSettings, getTicketById, listEvents, listMessages, listTickets, reopenTicket, recordEvent, setSetting } from "./repositories.js";
 import { getMe, getWebhookInfo, sendMessage, setWebhook } from "./lib/telegram.js";
 import { getRuntimeConfig } from "./runtime-config.js";
 import { getTelegramWebhookSecret } from "./webhook-secret.js";
@@ -39,6 +39,7 @@ const DEFAULT_WELCOME_MESSAGE_TEMPLATE = "⏳Đang kết nối với nhân viên
 const DEFAULT_WELCOME_STAFF_NAMES = ["Minh Nhựt", "Cún Support", "An Nhiên", "Hà My", "Khải Hoàn"].join("\n");
 const DEFAULT_WELCOME_DURATION_SECONDS = "15";
 const DEFAULT_WELCOME_INTERVAL_SECONDS = "5";
+const DEFAULT_SUPPORT_INBOX_MODE = "group";
 
 await app.register(helmet, {
   contentSecurityPolicy: {
@@ -98,11 +99,22 @@ button{border:0;cursor:pointer}
 .bot-config button{background:#263244;color:#fff;border-radius:8px;padding:9px 10px;text-align:left}
 .bot-config .good{color:#86efac}
 .bot-config .bad{color:#fca5a5}
+.mini-card{background:#111827;border:1px solid rgba(255,255,255,.12);border-radius:8px;display:grid;gap:6px;padding:10px}
+.mini-card strong{font-size:13px}
+.mini-card span{color:#cbd5e1;font-size:12px;line-height:1.35}
 .nav{display:grid;gap:8px}
 .nav button{background:#1f2937;color:#d0d5dd;border-radius:8px;padding:10px 12px;text-align:left}
 .nav button.active,.nav button:hover{background:#263244;color:#fff}
 .main{padding:24px;display:grid;gap:18px}
 .topbar{display:flex;align-items:center;justify-content:space-between;gap:16px}
+.header-meta{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.pill{align-items:center;background:#eef2f7;border:1px solid var(--line);border-radius:999px;color:var(--ink);display:inline-flex;font-size:12px;font-weight:800;gap:6px;min-height:30px;padding:4px 10px}
+.pill.good{background:#ecfdf3;color:var(--good);border-color:#abefc6}
+.pill.bad{background:#fef3f2;color:var(--danger);border-color:#fecdca}
+.tabs{display:flex;gap:8px;flex-wrap:wrap}
+.tabs button{background:#e8eef3;border:1px solid transparent;border-radius:8px;color:var(--ink);font-weight:800;min-height:38px;padding:8px 12px}
+.tabs button.active{background:var(--accent);border-color:var(--accent);color:#fff}
+.screen.hidden{display:none}
 h1,h2,h3,p{margin:0}
 .title h1{font-size:26px;line-height:1.2}
 .title p,.muted{color:var(--muted);font-size:14px}
@@ -164,9 +176,14 @@ a{color:var(--accent-2);text-decoration:none}
       <small>Bot session</small>
       <input id="botToken" type="password" placeholder="${BOT_TOKEN_PLACEHOLDER}" autocomplete="off" />
       <input id="managerGroupId" placeholder="${MANAGER_GROUP_ID_PLACEHOLDER}" />
+      <select id="supportInboxMode" style="background:#1f2937;border:1px solid #344054;color:#fff;border-radius:8px;padding:10px">
+        <option value="group">Group cũ - reply theo message</option>
+        <option value="forum">Forum topic - mỗi ticket một topic</option>
+      </select>
       <button onclick="saveSettings()">Save bot settings</button>
       <button onclick="testBot()">Test bot token</button>
       <button onclick="testGroup()">Test group message</button>
+      <button onclick="testForumTopic()">Test forum topic</button>
       <small id="botConfigStatus">${BOT_CONFIG_PENDING_TEXT}</small>
     </div>
     <small id="status">Ready</small>
@@ -177,22 +194,73 @@ a{color:var(--accent-2);text-decoration:none}
         <h1>${DASHBOARD_TITLE}</h1>
         <p>${DASHBOARD_SUBTITLE}</p>
       </div>
-      <div class="actions">
+      <div class="header-meta">
+        <span class="pill" id="inboxModeBadge">GROUP</span>
+        <div class="tabs">
+          <button id="tabTickets" class="active" onclick="setScreen('tickets')">Tickets</button>
+          <button id="tabSettings" onclick="setScreen('settings')">Settings</button>
+        </div>
         <button class="btn secondary" onclick="loadDashboard()">Làm mới</button>
       </div>
     </div>
-    <section class="panel">
-      <div class="panel-head">
-        <h2>Bot status</h2>
-        <span class="muted">Ticket support dashboard removed</span>
+    <section id="ticketsScreen" class="screen">
+    <section class="metrics">
+      <div class="metric"><span>Total tickets</span><strong id="mTotal">-</strong></div>
+      <div class="metric"><span>Open</span><strong id="mOpen">-</strong></div>
+      <div class="metric"><span>Closed</span><strong id="mClosed">-</strong></div>
+      <div class="metric"><span>Recent errors</span><strong id="mErrors">-</strong></div>
+    </section>
+    <section class="workspace">
+      <div class="panel">
+        <div class="panel-head">
+          <h2>Ticket Queue</h2>
+          <span class="muted" id="queueCount">0</span>
+        </div>
+        <div class="filters">
+          <div class="segmented">
+            <button id="filter-open" class="active" onclick="setFilter('open')">Open</button>
+            <button id="filter-closed" onclick="setFilter('closed')">Closed</button>
+            <button id="filter-all" onclick="setFilter('all')">All</button>
+          </div>
+          <input id="search" class="search" placeholder="Search ticket, user, subject" oninput="renderTickets()" />
+        </div>
+        <div id="tickets" class="ticket-list"></div>
       </div>
-      <div class="panel-body">
-        <p class="muted">This admin panel now keeps bot session settings and webhook checks only.</p>
+      <div class="panel">
+        <div class="panel-head">
+          <h2>Ticket Detail</h2>
+          <span class="muted" id="detailStatus">No ticket selected</span>
+        </div>
+        <div id="detail" class="panel-body"><div class="empty"><strong>Chọn một ticket để bắt đầu.</strong>Bạn sẽ thấy thông tin user, khung trả lời nhanh, lịch sử hội thoại và nhật ký xử lý tại đây.</div></div>
+      </div>
+    </section>
+    </section>
+    <section id="settingsScreen" class="screen hidden">
+      <div class="panel">
+        <div class="panel-head">
+          <h2>Bot status</h2>
+          <span class="muted">Settings and topic readiness</span>
+        </div>
+        <div class="panel-body" style="display:grid;gap:14px">
+          <div class="mini-card">
+            <strong>Forum topic test</strong>
+            <span id="forumTopicCardText">Chưa kiểm tra. Bấm nút test ở sidebar để xác minh group hỗ trợ.</span>
+            <span id="forumTopicCardState" class="pill">PENDING</span>
+          </div>
+          <div class="mini-card">
+            <strong>Bot session</strong>
+            <span>Bot token, group id và chế độ inbox đang được lưu ở sidebar.</span>
+          </div>
+        </div>
       </div>
     </section>
   </main>
 </div>
 <script>
+let selectedTicket = null;
+let allTickets = [];
+let currentFilter = 'open';
+let currentScreen = 'tickets';
 const el = (id) => document.getElementById(id);
 const secret = () => el('secret').value.trim();
 function h(value){
@@ -205,11 +273,115 @@ async function api(path, options={}) {
   return data;
 }
 function setStatus(text){ el('status').textContent = text; }
+function setScreen(screen){
+  currentScreen = screen;
+  el('ticketsScreen')?.classList.toggle('hidden', screen !== 'tickets');
+  el('settingsScreen')?.classList.toggle('hidden', screen !== 'settings');
+  el('tabTickets')?.classList.toggle('active', screen === 'tickets');
+  el('tabSettings')?.classList.toggle('active', screen === 'settings');
+}
+function setFilter(filter){
+  currentFilter = filter;
+  ['open','closed','all'].forEach(f => el('filter-'+f)?.classList.toggle('active', f === filter));
+  loadTickets(filter);
+}
+function ticketItem(t){
+  const div = document.createElement('div');
+  div.className = 'ticket' + (selectedTicket?.id === t.id ? ' active' : '');
+  div.innerHTML = [
+    '<div class="ticket-top"><span class="ticket-title">'+h(t.ticket_no || 'Ticket')+'</span><span class="badge '+h(String(t.status || '').toLowerCase())+'">'+h(t.status || '-')+'</span></div>',
+    '<div class="ticket-meta">'+h(t.full_name || t.username || t.telegram_user_id || 'Unknown user')+'</div>',
+    '<div class="ticket-meta">'+h(t.subject || 'No subject')+'</div>',
+    '<div class="ticket-meta">'+h(new Date(t.updated_at || t.created_at).toLocaleString())+'</div>'
+  ].join('');
+  div.onclick = () => loadDetail(t.id);
+  return div;
+}
+function renderTickets(){
+  const q = el('search').value.trim().toLowerCase();
+  const box = el('tickets');
+  box.innerHTML = '';
+  const visible = allTickets.filter(t => !q || [t.ticket_no, t.full_name, t.username, t.telegram_user_id, t.status, t.subject].join(' ').toLowerCase().includes(q));
+  visible.forEach(t => box.appendChild(ticketItem(t)));
+  if (!visible.length) box.innerHTML = '<div class="empty">Không có ticket phù hợp.</div>';
+  el('queueCount').textContent = String(visible.length);
+}
+async function loadTickets(filter='open') {
+  try {
+    setStatus('Loading tickets...');
+    const data = await api('/admin-api/tickets?status='+encodeURIComponent(filter));
+    allTickets = data.data || [];
+    renderTickets();
+    setStatus('Loaded '+allTickets.length+' tickets');
+  } catch (error) {
+    setStatus(error.message);
+    el('tickets').innerHTML = '<div class="empty">'+h(error.message)+'</div>';
+  }
+}
+async function loadDetail(id) {
+  try {
+    setStatus('Loading detail...');
+    const data = await api('/admin-api/tickets/'+encodeURIComponent(id));
+    selectedTicket = data.data.ticket;
+    renderTickets();
+    const d = data.data;
+    const ticketNo = String(d.ticket.ticket_no || '');
+    const ticketId = String(d.ticket.id || '');
+    const userId = String(d.ticket.telegram_user_id || '');
+    el('detailStatus').textContent = d.ticket.status || 'Selected';
+    el('detail').innerHTML = [
+      '<div class="detail-grid">',
+      '<div class="profile">',
+      '<h2>'+h(ticketNo || 'Ticket')+'</h2>',
+      '<div class="profile-row"><span>'+h(d.ticket.status || '-')+'</span><span>'+h(d.ticket.full_name || d.ticket.username || d.ticket.telegram_user_id || 'Unknown user')+'</span><span>'+h(userId)+'</span></div>',
+      '<p class="muted">'+h(d.ticket.subject || 'No subject')+'</p>',
+      '<div class="actions"><button class="btn" onclick="act(&quot;'+ticketId+'&quot;,&quot;close&quot;)">Close</button><button class="btn secondary" onclick="act(&quot;'+ticketId+'&quot;,&quot;reopen&quot;)">Reopen</button><button class="btn secondary" onclick="copyText(&quot;'+userId+'&quot;)">Copy ID</button><a class="btn secondary" href="tg://user?id='+esc(userId)+'">Jump to user</a></div>',
+      '</div>',
+      '<div class="composer"><textarea id="replyText" placeholder="Nhập câu trả lời ngắn gọn, rõ ý..."></textarea><div class="actions"><button class="btn" onclick="reply(&quot;'+ticketId+'&quot;)">Gửi trả lời</button><button class="btn secondary" onclick="templateReply()">Mẫu nhanh</button></div></div>',
+      '<h3>Conversation</h3>',
+      '<div class="timeline">',
+      ...(d.messages || []).map((m) => '<div class="message '+(m.direction === "admin_to_user" ? "admin" : "user")+'"><div class="item-head"><strong>'+h(m.direction === "admin_to_user" ? "Admin" : "User")+'</strong><span>'+h(new Date(m.created_at).toLocaleString())+'</span></div><div class="item-body">'+h(String(m.text || 'Media/message'))+'</div></div>'),
+      '</div>',
+      '<h3>Recent Activity</h3>',
+      '<div class="timeline">',
+      ...(d.events || []).map((e) => '<div class="event"><div class="item-head"><strong>'+h(e.event_type)+'</strong><span>'+h(new Date(e.created_at).toLocaleString())+'</span></div><div class="item-body">'+h(e.message || summarize(e.payload))+'</div></div>'),
+      '</div>',
+      '</div>'
+    ].join('');
+    setStatus('Loaded detail');
+  } catch (error) {
+    setStatus(error.message);
+    el('detail').innerHTML = '<div class="empty">'+h(error.message)+'</div>';
+  }
+}
+function summarize(payload){ if(!payload) return ''; if(payload.sent_message_id) return 'Sent message #'+payload.sent_message_id; if(payload.source) return 'Source: '+payload.source; return 'Recorded'; }
+function templateReply(){ const box = el('replyText'); if (box) box.value = 'Xin chào, mình đang kiểm tra ticket của bạn. Bạn cho mình thêm một chút thông tin nhé.'; }
+async function act(id, action){
+  try {
+    await api('/admin-api/tickets/'+encodeURIComponent(id)+'/action', { method:'POST', body: JSON.stringify({ action }) });
+    await loadDetail(id);
+    await loadTickets(currentFilter);
+  } catch (error) { setStatus(error.message); }
+}
+async function reply(id){
+  const text = el('replyText').value.trim();
+  if (!text) return;
+  try {
+    await api('/admin-api/tickets/'+encodeURIComponent(id)+'/reply', { method:'POST', body: JSON.stringify({ text }) });
+    await loadDetail(id);
+    setStatus('Reply sent');
+  } catch (error) { setStatus(error.message); }
+}
+async function copyText(text){ await navigator.clipboard.writeText(String(text)); setStatus('Copied'); }
 async function loadSettings(){
   try {
     const data = await api('/admin-api/settings');
     const s = data.data || {};
     el('managerGroupId').value = s.managerGroupId || '';
+    if (el('supportInboxMode')) el('supportInboxMode').value = s.supportInboxMode || DEFAULT_SUPPORT_INBOX_MODE;
+    const mode = String(s.supportInboxMode || DEFAULT_SUPPORT_INBOX_MODE).toUpperCase();
+    el('inboxModeBadge').textContent = mode;
+    el('inboxModeBadge').className = 'pill ' + (mode === 'FORUM' ? 'good' : '');
     el('botToken').placeholder = s.hasBotToken ? BOT_TOKEN_SAVED_PLACEHOLDER : BOT_TOKEN_DEFAULT_PLACEHOLDER;
     el('botConfigStatus').innerHTML = '<span class="'+(s.hasBotToken ? 'good' : 'bad')+'">'+(s.hasBotToken ? BOT_CONFIG_SAVED_TEXT : BOT_CONFIG_MISSING_TEXT)+'</span>';
   } catch (error) {
@@ -222,7 +394,8 @@ async function saveSettings(){
       method: 'POST',
       body: JSON.stringify({
         botToken: el('botToken').value.trim(),
-        managerGroupId: el('managerGroupId').value.trim()
+        managerGroupId: el('managerGroupId').value.trim(),
+        supportInboxMode: el('supportInboxMode')?.value || DEFAULT_SUPPORT_INBOX_MODE
       })
     });
     el('botToken').value = '';
@@ -246,8 +419,36 @@ async function testGroup(){
     el('botConfigStatus').innerHTML = '<span class="bad">'+h(error.message)+'</span>';
   }
 }
+async function testForumTopic(){
+  try {
+    const data = await api('/admin-api/settings/test-forum-topic', { method:'POST', body:'{}' });
+    el('botConfigStatus').innerHTML = '<span class="good">Forum topic OK: #'+h(String(data.data?.messageThreadId || ''))+'</span>';
+    const cardText = el('forumTopicCardText');
+    const cardState = el('forumTopicCardState');
+    if (cardText) cardText.textContent = 'Group forum hoạt động. Topic test #' + String(data.data?.messageThreadId || '');
+    if (cardState) { cardState.textContent = 'PASS'; cardState.className = 'pill good'; }
+  } catch (error) {
+    el('botConfigStatus').innerHTML = '<span class="bad">'+h(error.message)+'</span>';
+    const cardText = el('forumTopicCardText');
+    const cardState = el('forumTopicCardState');
+    if (cardText) cardText.textContent = 'Chưa sẵn sàng: ' + String(error.message || '');
+    if (cardState) { cardState.textContent = 'FAIL'; cardState.className = 'pill bad'; }
+  }
+}
+async function loadSummary(){
+  try {
+    const data = await api('/admin-api/summary');
+    el('mTotal').textContent = data.data.total;
+    el('mOpen').textContent = data.data.open;
+    el('mClosed').textContent = data.data.closed;
+    el('mErrors').textContent = data.data.errors;
+  } catch (error) { setStatus(error.message); }
+}
 async function loadDashboard(){
   await loadSettings();
+  await loadSummary();
+  await loadTickets(currentFilter);
+  setScreen(currentScreen);
   setStatus("Ready");
 }
 loadDashboard();
@@ -264,7 +465,7 @@ app.get("/admin", async (_request, reply) => {
 
 app.get("/admin-api/settings", async (request, reply) => {
   if (!requireAdmin(request, reply)) return;
-  const settings = await getSettings(["BOT_TOKEN", "BOT_TOKENS", "MANAGER_GROUP_ID", "MANAGER_MESSAGE_TEMPLATE", "WELCOME_MESSAGE_TEMPLATE", "WELCOME_FINAL_TEMPLATE", "WELCOME_ENABLED", "WELCOME_STAFF_NAMES", "WELCOME_DURATION_SECONDS", "WELCOME_INTERVAL_SECONDS"]);
+  const settings = await getSettings(["BOT_TOKEN", "BOT_TOKENS", "MANAGER_GROUP_ID", "MANAGER_MESSAGE_TEMPLATE", "WELCOME_MESSAGE_TEMPLATE", "WELCOME_FINAL_TEMPLATE", "WELCOME_ENABLED", "WELCOME_STAFF_NAMES", "WELCOME_DURATION_SECONDS", "WELCOME_INTERVAL_SECONDS", "SUPPORT_INBOX_MODE"]);
   const storedToken = settings.get("BOT_TOKEN")?.value || "";
   const storedTokens = settings.get("BOT_TOKENS")?.value || "";
   const storedManagerGroupId = settings.get("MANAGER_GROUP_ID")?.value || "";
@@ -275,6 +476,7 @@ app.get("/admin-api/settings", async (request, reply) => {
   const storedWelcomeDurationSeconds = settings.get("WELCOME_DURATION_SECONDS")?.value || "";
   const storedWelcomeIntervalSeconds = settings.get("WELCOME_INTERVAL_SECONDS")?.value || "";
   const storedWelcomeFinalTemplate = settings.get("WELCOME_FINAL_TEMPLATE")?.value || "";
+  const storedSupportInboxMode = settings.get("SUPPORT_INBOX_MODE")?.value || "";
   const welcomeStaffNames = storedWelcomeStaffNames || DEFAULT_WELCOME_STAFF_NAMES;
   return {
     ok: true,
@@ -289,6 +491,7 @@ app.get("/admin-api/settings", async (request, reply) => {
       welcomeStaffNames,
       welcomeDurationSeconds: storedWelcomeDurationSeconds || DEFAULT_WELCOME_DURATION_SECONDS,
       welcomeIntervalSeconds: storedWelcomeIntervalSeconds || DEFAULT_WELCOME_INTERVAL_SECONDS,
+      supportInboxMode: storedSupportInboxMode || DEFAULT_SUPPORT_INBOX_MODE,
       publicBaseUrl: env.PUBLIC_BASE_URL
     }
   };
@@ -307,6 +510,7 @@ app.post("/admin-api/settings", async (request, reply) => {
   const welcomeStaffNames = typeof body?.welcomeStaffNames === "string" ? String(body.welcomeStaffNames).trim() : "";
   const welcomeDurationSeconds = typeof body?.welcomeDurationSeconds === "string" ? String(body.welcomeDurationSeconds).trim() : "";
   const welcomeIntervalSeconds = typeof body?.welcomeIntervalSeconds === "string" ? String(body.welcomeIntervalSeconds).trim() : "";
+  const supportInboxMode = typeof body?.supportInboxMode === "string" ? String(body.supportInboxMode).trim().toLowerCase() : "";
   if (botToken) {
     await setSetting("BOT_TOKEN", botToken);
   }
@@ -343,7 +547,11 @@ app.post("/admin-api/settings", async (request, reply) => {
     if (!Number.isFinite(parsed) || parsed < 1) return reply.code(400).send({ ok: false, error: "WELCOME_INTERVAL_SECONDS must be a positive number" });
     await setSetting("WELCOME_INTERVAL_SECONDS", String(Math.floor(parsed)));
   }
-  await recordEvent({ eventType: "settings_updated", payload: { changed: { botToken: Boolean(botToken), botTokens: Boolean(botTokens), managerGroupId: Boolean(managerGroupId), managerMessageTemplate: Boolean(managerMessageTemplate), welcomeMessageTemplate: Boolean(welcomeMessageTemplate), welcomeFinalTemplate: Boolean(welcomeFinalTemplate), welcomeEnabled: typeof welcomeEnabled === "boolean", welcomeStaffNames: Boolean(welcomeStaffNames), welcomeDurationSeconds: Boolean(welcomeDurationSeconds), welcomeIntervalSeconds: Boolean(welcomeIntervalSeconds) } } });
+  if (supportInboxMode) {
+    if (!["group", "forum"].includes(supportInboxMode)) return reply.code(400).send({ ok: false, error: "SUPPORT_INBOX_MODE must be group or forum" });
+    await setSetting("SUPPORT_INBOX_MODE", supportInboxMode);
+  }
+  await recordEvent({ eventType: "settings_updated", payload: { changed: { botToken: Boolean(botToken), botTokens: Boolean(botTokens), managerGroupId: Boolean(managerGroupId), managerMessageTemplate: Boolean(managerMessageTemplate), welcomeMessageTemplate: Boolean(welcomeMessageTemplate), welcomeFinalTemplate: Boolean(welcomeFinalTemplate), welcomeEnabled: typeof welcomeEnabled === "boolean", welcomeStaffNames: Boolean(welcomeStaffNames), welcomeDurationSeconds: Boolean(welcomeDurationSeconds), welcomeIntervalSeconds: Boolean(welcomeIntervalSeconds), supportInboxMode: Boolean(supportInboxMode) } } });
   return { ok: true };
 });
 
@@ -433,7 +641,7 @@ app.get("/admin-api/connection-check", async (request, reply) => {
       message: `Kết nối OK. Bot @${bot.username ?? bot.first_name ?? "bot"} và admin secret hợp lệ.`,
       backend: env.PUBLIC_BASE_URL,
       bot: { id: bot.id, username: bot.username ?? null },
-      ticketCount: 0
+      ticketCount: await countTickets()
     }
   };
 });
@@ -456,6 +664,78 @@ app.post("/admin-api/settings/test-group", async (request, reply) => {
   );
   await recordEvent({ eventType: "ticket_group_test_sent", payload: { manager_group_id: runtime.managerGroupId, message_id: sent.message_id } });
   return { ok: true, data: { messageId: sent.message_id } };
+});
+
+app.post("/admin-api/settings/test-forum-topic", async (request, reply) => {
+  if (!requireAdmin(request, reply)) return;
+  const runtime = await getRuntimeConfig();
+  try {
+    const topic = await import("./lib/telegram.js").then((m) => m.createForumTopic(runtime.botToken, runtime.managerGroupId, `Tele Support test ${new Date().toISOString()}`, { iconColor: 0x6FB9F0 }));
+    await recordEvent({
+      eventType: "forum_topic_test_sent",
+      payload: { manager_group_id: runtime.managerGroupId, message_thread_id: topic.message_thread_id, topic_name: topic.name }
+    });
+    return { ok: true, data: { messageThreadId: topic.message_thread_id, name: topic.name } };
+  } catch (error) {
+    await recordEvent({
+      level: "error",
+      eventType: "forum_topic_test_failed",
+      message: error instanceof Error ? error.message : String(error),
+      payload: { manager_group_id: runtime.managerGroupId }
+    });
+    throw error;
+  }
+});
+
+app.get("/admin-api/summary", async (request, reply) => {
+  if (!requireAdmin(request, reply)) return;
+  const [total, open, closed, errors] = await Promise.all([
+    countTickets(),
+    countTickets("open"),
+    countTickets("closed"),
+    countEvents("error")
+  ]);
+  return { ok: true, data: { total, open, closed, errors } };
+});
+
+app.get("/admin-api/tickets", async (request, reply) => {
+  if (!requireAdmin(request, reply)) return;
+  const query = request.query as any;
+  const status = String(query.status || "open");
+  return { ok: true, data: await listTickets(50, status === "all" ? undefined : status) };
+});
+
+app.get("/admin-api/tickets/:id", async (request, reply) => {
+  if (!requireAdmin(request, reply)) return;
+  const params = request.params as any;
+  const ticketId = String(params.id);
+  return { ok: true, data: { ticket: await getTicketById(ticketId), messages: await listMessages(ticketId, 20), events: await listEvents(ticketId, 20) } };
+});
+
+app.post("/admin-api/tickets/:id/action", async (request, reply) => {
+  if (!requireAdmin(request, reply)) return;
+  const { action } = request.body as any;
+  const params = request.params as any;
+  const ticketId = String(params.id);
+  if (action === "close") await closeTicket(ticketId);
+  else if (action === "reopen") await reopenTicket(ticketId);
+  await recordEvent({ eventType: action === "close" ? "ticket_closed" : "ticket_reopened", ticketId, payload: { source: "admin_panel" } });
+  return { ok: true };
+});
+
+app.post("/admin-api/tickets/:id/reply", async (request, reply) => {
+  if (!requireAdmin(request, reply)) return;
+  const { text } = request.body as any;
+  const params = request.params as any;
+  const ticketId = String(params.id);
+  const ticket = await getTicketById(ticketId);
+  if (text) {
+    const runtime = await getRuntimeConfig();
+    await sendMessage(runtime.botToken, Number(ticket.telegram_user_id), String(text));
+    await recordEvent({ eventType: "admin_reply_delivered", ticketId, payload: { source: "admin_panel" } });
+    return { ok: true };
+  }
+  return { ok: false, error: "text is required" };
 });
 
 app.get("/admin-api/telegram/webhook-info", async (request, reply) => {
