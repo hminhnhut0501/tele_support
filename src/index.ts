@@ -529,11 +529,12 @@ app.get("/admin", async (_request, reply) => {
 
 app.get("/admin-api/settings", async (request, reply) => {
   if (!requireAdmin(request, reply)) return;
-  const settings = await getSettings(["BOT_TOKEN", "BOT_TOKENS", "MANAGER_GROUP_ID", "MANAGER_MESSAGE_TEMPLATE", "WELCOME_MESSAGE_TEMPLATE", "WELCOME_FINAL_TEMPLATE", "WELCOME_ENABLED", "WELCOME_STAFF_NAMES", "WELCOME_DURATION_SECONDS", "WELCOME_INTERVAL_SECONDS", "SUPPORT_INBOX_MODE", "AUTO_CLEANUP_TOPIC_DAYS"]);
+  const settings = await getSettings(["BOT_TOKEN", "BOT_TOKENS", "MANAGER_GROUP_ID", "MANAGER_MESSAGE_TEMPLATE", "SUPPORT_REPLY_TEMPLATE", "WELCOME_MESSAGE_TEMPLATE", "WELCOME_FINAL_TEMPLATE", "WELCOME_ENABLED", "WELCOME_STAFF_NAMES", "WELCOME_DURATION_SECONDS", "WELCOME_INTERVAL_SECONDS", "SUPPORT_INBOX_MODE", "AUTO_CLEANUP_TOPIC_DAYS"]);
   const storedToken = settings.get("BOT_TOKEN")?.value || "";
   const storedTokens = settings.get("BOT_TOKENS")?.value || "";
   const storedManagerGroupId = settings.get("MANAGER_GROUP_ID")?.value || "";
   const storedMessageTemplate = settings.get("MANAGER_MESSAGE_TEMPLATE")?.value || "";
+  const storedSupportReplyTemplate = settings.get("SUPPORT_REPLY_TEMPLATE")?.value || "";
   const storedWelcomeTemplate = settings.get("WELCOME_MESSAGE_TEMPLATE")?.value || "";
   const storedWelcomeEnabled = settings.get("WELCOME_ENABLED")?.value || "";
   const storedWelcomeStaffNames = settings.get("WELCOME_STAFF_NAMES")?.value || "";
@@ -550,6 +551,7 @@ app.get("/admin-api/settings", async (request, reply) => {
       botTokens: storedTokens || storedToken || env.BOT_TOKEN,
       managerGroupId: storedManagerGroupId || String(env.MANAGER_GROUP_ID),
       managerMessageTemplate: storedMessageTemplate || DEFAULT_MANAGER_MESSAGE_TEMPLATE,
+      supportReplyTemplate: storedSupportReplyTemplate || "👤 {staff_name}\n\nSupport reply:\n{text}",
       welcomeMessageTemplate: storedWelcomeTemplate || DEFAULT_WELCOME_MESSAGE_TEMPLATE,
       welcomeFinalTemplate: storedWelcomeFinalTemplate || "✅Đã kết nối với nhân viên hỗ trợ.\n👤 Nhân viên: {staff_name}\n💬 Nhân viên sẽ phản hồi ngay khi sẵn sàng.",
       welcomeEnabled: storedWelcomeEnabled ? storedWelcomeEnabled === "true" : true,
@@ -570,6 +572,7 @@ app.post("/admin-api/settings", async (request, reply) => {
   const botTokens = String(body?.botTokens || "").trim();
   const managerGroupId = String(body?.managerGroupId || "").trim();
   const managerMessageTemplate = typeof body?.managerMessageTemplate === "string" ? String(body.managerMessageTemplate).trim() : "";
+  const supportReplyTemplate = typeof body?.supportReplyTemplate === "string" ? String(body.supportReplyTemplate).trim() : "";
   const welcomeMessageTemplate = typeof body?.welcomeMessageTemplate === "string" ? String(body.welcomeMessageTemplate).trim() : "";
   const welcomeFinalTemplate = typeof body?.welcomeFinalTemplate === "string" ? String(body.welcomeFinalTemplate).trim() : "";
   const welcomeEnabled = typeof body?.welcomeEnabled === "boolean" ? body.welcomeEnabled : undefined;
@@ -591,6 +594,9 @@ app.post("/admin-api/settings", async (request, reply) => {
   }
   if (managerMessageTemplate) {
     await setSetting("MANAGER_MESSAGE_TEMPLATE", managerMessageTemplate);
+  }
+  if (supportReplyTemplate) {
+    await setSetting("SUPPORT_REPLY_TEMPLATE", supportReplyTemplate);
   }
   if (welcomeMessageTemplate) {
     await setSetting("WELCOME_MESSAGE_TEMPLATE", welcomeMessageTemplate);
@@ -623,7 +629,7 @@ app.post("/admin-api/settings", async (request, reply) => {
     if (!Number.isFinite(parsed) || parsed < 1) return reply.code(400).send({ ok: false, error: "AUTO_CLEANUP_TOPIC_DAYS must be a positive number" });
     await setSetting("AUTO_CLEANUP_TOPIC_DAYS", String(Math.floor(parsed)));
   }
-  await recordEvent({ eventType: "settings_updated", payload: { changed: { botToken: Boolean(botToken), botTokens: Boolean(botTokens), managerGroupId: Boolean(managerGroupId), managerMessageTemplate: Boolean(managerMessageTemplate), welcomeMessageTemplate: Boolean(welcomeMessageTemplate), welcomeFinalTemplate: Boolean(welcomeFinalTemplate), welcomeEnabled: typeof welcomeEnabled === "boolean", welcomeStaffNames: Boolean(welcomeStaffNames), welcomeDurationSeconds: Boolean(welcomeDurationSeconds), welcomeIntervalSeconds: Boolean(welcomeIntervalSeconds), supportInboxMode: Boolean(supportInboxMode), autoCleanupTopicDays: Boolean(autoCleanupTopicDays) } } });
+  await recordEvent({ eventType: "settings_updated", payload: { changed: { botToken: Boolean(botToken), botTokens: Boolean(botTokens), managerGroupId: Boolean(managerGroupId), managerMessageTemplate: Boolean(managerMessageTemplate), supportReplyTemplate: Boolean(supportReplyTemplate), welcomeMessageTemplate: Boolean(welcomeMessageTemplate), welcomeFinalTemplate: Boolean(welcomeFinalTemplate), welcomeEnabled: typeof welcomeEnabled === "boolean", welcomeStaffNames: Boolean(welcomeStaffNames), welcomeDurationSeconds: Boolean(welcomeDurationSeconds), welcomeIntervalSeconds: Boolean(welcomeIntervalSeconds), supportInboxMode: Boolean(supportInboxMode), autoCleanupTopicDays: Boolean(autoCleanupTopicDays) } } });
   return { ok: true };
 });
 

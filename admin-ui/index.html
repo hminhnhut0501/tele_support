@@ -522,7 +522,9 @@ async function loadSettings(){
   }
   if($('supportReplyTemplate')){
     const currentReply=$('supportReplyTemplate').value.trim();
-    $('supportReplyTemplate').value=data.data.supportReplyTemplate || currentReply || '👤 {staff_name}\n\nSupport reply:\n{text}';
+    $('supportReplyTemplate').value=(typeof data.data.supportReplyTemplate === 'string' && data.data.supportReplyTemplate.length)
+      ? data.data.supportReplyTemplate
+      : (currentReply || '👤 {staff_name}\n\nSupport reply:\n{text}');
   }
   if($('welcomeMessageTemplate')){
     const currentWelcome=$('welcomeMessageTemplate').value.trim();
