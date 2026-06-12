@@ -5,7 +5,7 @@ import rateLimit from "@fastify/rate-limit";
 import { env } from "./config.js";
 import { handleTelegramUpdate } from "./handlers.js";
 import { closeTicket, countEvents, countTickets, getSettings, getTicketById, listEvents, listMessages, listTickets, reopenTicket, recordEvent, setSetting } from "./repositories.js";
-import { getMe, getWebhookInfo, sendMessage, setWebhook } from "./lib/telegram.js";
+import { getChat, getMe, getWebhookInfo, sendMessage, setWebhook } from "./lib/telegram.js";
 import { getRuntimeConfig } from "./runtime-config.js";
 import { getTelegramWebhookSecret } from "./webhook-secret.js";
 import { DEFAULT_MANAGER_MESSAGE_TEMPLATE, renderManagerMessageTemplate } from "./message-template.js";
@@ -674,6 +674,20 @@ app.post("/admin-api/settings/test-forum-topic", async (request, reply) => {
   if (!requireAdmin(request, reply)) return;
   const runtime = await getRuntimeConfig();
   try {
+    const chat = await getChat(runtime.botToken, runtime.managerGroupId);
+    if (!chat.is_forum) {
+      await recordEvent({
+        level: "error",
+        eventType: "forum_topic_test_failed",
+        message: "Selected group is not a forum supergroup",
+        payload: { manager_group_id: runtime.managerGroupId, chat_type: chat.type, is_forum: chat.is_forum === true }
+      });
+      return reply.code(400).send({
+        ok: false,
+        error: "Nhóm đích chưa bật Topics. Hãy bật Topics cho group này trước khi test forum topic.",
+        data: { chatType: chat.type, isForum: chat.is_forum === true, title: chat.title || null }
+      });
+    }
     const topic = await import("./lib/telegram.js").then((m) => m.createForumTopic(runtime.botToken, runtime.managerGroupId, `Tele Support test ${new Date().toISOString()}`, { iconColor: 0x6FB9F0 }));
     await recordEvent({
       eventType: "forum_topic_test_sent",

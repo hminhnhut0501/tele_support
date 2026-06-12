@@ -52,6 +52,16 @@ export function getWebhookInfo(token: string) {
   }>(token, "getWebhookInfo", {});
 }
 
+export function getChat(token: string, chatId: number) {
+  return telegramFetch<{
+    id: number;
+    type: "private" | "group" | "supergroup" | "channel";
+    title?: string;
+    username?: string;
+    is_forum?: boolean;
+  }>(token, "getChat", { chat_id: chatId });
+}
+
 export function sendMessage(
   token: string,
   chatId: number,
