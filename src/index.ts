@@ -60,6 +60,8 @@ const DEFAULT_WELCOME_MESSAGE_TEMPLATE = "⏳Đang kết nối với nhân viên
 const DEFAULT_WELCOME_STAFF_NAMES = ["Minh Nhựt", "Cún Support", "An Nhiên", "Hà My", "Khải Hoàn"].join("\n");
 const DEFAULT_SUPPORT_REPLY_TEMPLATE = "👤 {staff_name}\n\nSupport reply:\n{text}";
 const DEFAULT_SUPPORT_STAFF_NAME = "Support";
+const DEFAULT_WELCOME_DURATION_SECONDS = "15";
+const DEFAULT_WELCOME_INTERVAL_SECONDS = "5";
 
 await app.register(helmet, {
   contentSecurityPolicy: {
@@ -458,7 +460,7 @@ app.get("/admin-api/summary", async (request, reply) => {
 
 app.get("/admin-api/settings", async (request, reply) => {
   if (!requireAdmin(request, reply)) return;
-  const settings = await getSettings(["BOT_TOKEN", "BOT_TOKENS", "MANAGER_GROUP_ID", "MANAGER_MESSAGE_TEMPLATE", "WELCOME_MESSAGE_TEMPLATE", "WELCOME_ENABLED", "WELCOME_STAFF_NAMES", "SUPPORT_REPLY_TEMPLATE", "SUPPORT_STAFF_NAME"]);
+  const settings = await getSettings(["BOT_TOKEN", "BOT_TOKENS", "MANAGER_GROUP_ID", "MANAGER_MESSAGE_TEMPLATE", "WELCOME_MESSAGE_TEMPLATE", "WELCOME_ENABLED", "WELCOME_STAFF_NAMES", "WELCOME_DURATION_SECONDS", "WELCOME_INTERVAL_SECONDS", "SUPPORT_REPLY_TEMPLATE", "SUPPORT_STAFF_NAME"]);
   const storedToken = settings.get("BOT_TOKEN")?.value || "";
   const storedTokens = settings.get("BOT_TOKENS")?.value || "";
   const storedManagerGroupId = settings.get("MANAGER_GROUP_ID")?.value || "";
@@ -466,6 +468,8 @@ app.get("/admin-api/settings", async (request, reply) => {
   const storedWelcomeTemplate = settings.get("WELCOME_MESSAGE_TEMPLATE")?.value || "";
   const storedWelcomeEnabled = settings.get("WELCOME_ENABLED")?.value || "";
   const storedWelcomeStaffNames = settings.get("WELCOME_STAFF_NAMES")?.value || "";
+  const storedWelcomeDurationSeconds = settings.get("WELCOME_DURATION_SECONDS")?.value || "";
+  const storedWelcomeIntervalSeconds = settings.get("WELCOME_INTERVAL_SECONDS")?.value || "";
   const storedSupportReplyTemplate = settings.get("SUPPORT_REPLY_TEMPLATE")?.value || "";
   const storedSupportStaffName = settings.get("SUPPORT_STAFF_NAME")?.value || "";
   const welcomeStaffNames = storedWelcomeStaffNames || DEFAULT_WELCOME_STAFF_NAMES;
@@ -480,6 +484,8 @@ app.get("/admin-api/settings", async (request, reply) => {
       welcomeMessageTemplate: storedWelcomeTemplate || DEFAULT_WELCOME_MESSAGE_TEMPLATE,
       welcomeEnabled: storedWelcomeEnabled ? storedWelcomeEnabled === "true" : true,
       welcomeStaffNames,
+      welcomeDurationSeconds: storedWelcomeDurationSeconds || DEFAULT_WELCOME_DURATION_SECONDS,
+      welcomeIntervalSeconds: storedWelcomeIntervalSeconds || DEFAULT_WELCOME_INTERVAL_SECONDS,
       supportReplyTemplate: storedSupportReplyTemplate || DEFAULT_SUPPORT_REPLY_TEMPLATE,
       supportStaffName,
       publicBaseUrl: env.PUBLIC_BASE_URL
@@ -496,6 +502,8 @@ app.post("/admin-api/settings", async (request, reply) => {
   const managerMessageTemplate = typeof body?.managerMessageTemplate === "string" ? String(body.managerMessageTemplate).trim() : "";
   const welcomeMessageTemplate = typeof body?.welcomeMessageTemplate === "string" ? String(body.welcomeMessageTemplate).trim() : "";
   const welcomeEnabled = typeof body?.welcomeEnabled === "boolean" ? body.welcomeEnabled : undefined;
+  const welcomeDurationSeconds = typeof body?.welcomeDurationSeconds === "string" ? String(body.welcomeDurationSeconds).trim() : "";
+  const welcomeIntervalSeconds = typeof body?.welcomeIntervalSeconds === "string" ? String(body.welcomeIntervalSeconds).trim() : "";
   const supportReplyTemplate = typeof body?.supportReplyTemplate === "string" ? String(body.supportReplyTemplate).trim() : "";
   const supportStaffName = typeof body?.supportStaffName === "string" ? String(body.supportStaffName).trim() : "";
 
@@ -519,14 +527,34 @@ app.post("/admin-api/settings", async (request, reply) => {
   if (typeof welcomeEnabled === "boolean") {
     await setSetting("WELCOME_ENABLED", String(welcomeEnabled));
   }
+  if (welcomeDurationSeconds) {
+    const parsed = Number(welcomeDurationSeconds);
+    if (!Number.isFinite(parsed) || parsed < 1) return reply.code(400).send({ ok: false, error: "WELCOME_DURATION_SECONDS must be a positive number" });
+    await setSetting("WELCOME_DURATION_SECONDS", String(Math.floor(parsed)));
+  }
+  if (welcomeIntervalSeconds) {
+    const parsed = Number(welcomeIntervalSeconds);
+    if (!Number.isFinite(parsed) || parsed < 1) return reply.code(400).send({ ok: false, error: "WELCOME_INTERVAL_SECONDS must be a positive number" });
+    await setSetting("WELCOME_INTERVAL_SECONDS", String(Math.floor(parsed)));
+  }
   if (supportReplyTemplate) {
     await setSetting("SUPPORT_REPLY_TEMPLATE", supportReplyTemplate);
   }
   if (supportStaffName) {
     await setSetting("SUPPORT_STAFF_NAME", supportStaffName);
   }
+  if (welcomeDurationSeconds) {
+    const parsed = Number(welcomeDurationSeconds);
+    if (!Number.isFinite(parsed) || parsed < 1) return reply.code(400).send({ ok: false, error: "WELCOME_DURATION_SECONDS must be a positive number" });
+    await setSetting("WELCOME_DURATION_SECONDS", String(Math.floor(parsed)));
+  }
+  if (welcomeIntervalSeconds) {
+    const parsed = Number(welcomeIntervalSeconds);
+    if (!Number.isFinite(parsed) || parsed < 1) return reply.code(400).send({ ok: false, error: "WELCOME_INTERVAL_SECONDS must be a positive number" });
+    await setSetting("WELCOME_INTERVAL_SECONDS", String(Math.floor(parsed)));
+  }
 
-  await recordEvent({ eventType: "settings_updated", payload: { changed: { botToken: Boolean(botToken), botTokens: Boolean(botTokens), managerGroupId: Boolean(managerGroupId), managerMessageTemplate: Boolean(managerMessageTemplate), welcomeMessageTemplate: Boolean(welcomeMessageTemplate), welcomeEnabled: typeof welcomeEnabled === "boolean", supportReplyTemplate: Boolean(supportReplyTemplate), supportStaffName: Boolean(supportStaffName) } } });
+  await recordEvent({ eventType: "settings_updated", payload: { changed: { botToken: Boolean(botToken), botTokens: Boolean(botTokens), managerGroupId: Boolean(managerGroupId), managerMessageTemplate: Boolean(managerMessageTemplate), welcomeMessageTemplate: Boolean(welcomeMessageTemplate), welcomeEnabled: typeof welcomeEnabled === "boolean", welcomeDurationSeconds: Boolean(welcomeDurationSeconds), welcomeIntervalSeconds: Boolean(welcomeIntervalSeconds), supportReplyTemplate: Boolean(supportReplyTemplate), supportStaffName: Boolean(supportStaffName) } } });
   return { ok: true };
 });
 
@@ -551,12 +579,22 @@ app.post("/admin-api/settings/welcome-staff/reset", async (request, reply) => {
   return { ok: true, data: { welcomeStaffNames: DEFAULT_WELCOME_STAFF_NAMES } };
 });
 
+app.post("/admin-api/settings/welcome-timing/reset", async (request, reply) => {
+  if (!requireAdmin(request, reply)) return;
+  await setSetting("WELCOME_DURATION_SECONDS", DEFAULT_WELCOME_DURATION_SECONDS);
+  await setSetting("WELCOME_INTERVAL_SECONDS", DEFAULT_WELCOME_INTERVAL_SECONDS);
+  await recordEvent({ eventType: "welcome_timing_reset", payload: { source: "admin_panel" } });
+  return { ok: true, data: { welcomeDurationSeconds: DEFAULT_WELCOME_DURATION_SECONDS, welcomeIntervalSeconds: DEFAULT_WELCOME_INTERVAL_SECONDS } };
+});
+
 app.post("/admin-api/settings/welcome-template/preview", async (request, reply) => {
   if (!requireAdmin(request, reply)) return;
   const body = request.body as any;
   const welcomeEnabled = typeof body?.welcomeEnabled === "boolean" ? body.welcomeEnabled : true;
   const welcomeMessageTemplate = String(body?.welcomeMessageTemplate || DEFAULT_WELCOME_MESSAGE_TEMPLATE).trim();
   const supportStaffName = String(body?.supportStaffName || "").trim();
+  const welcomeDurationSeconds = String(body?.welcomeDurationSeconds || DEFAULT_WELCOME_DURATION_SECONDS).trim();
+  const welcomeIntervalSeconds = String(body?.welcomeIntervalSeconds || DEFAULT_WELCOME_INTERVAL_SECONDS).trim();
   const welcomeStaffNames = String(body?.welcomeStaffNames || DEFAULT_WELCOME_STAFF_NAMES)
     .split(/\n+/)
     .map((item: string) => item.trim())
@@ -575,6 +613,8 @@ app.post("/admin-api/settings/welcome-template/preview", async (request, reply) 
     ok: true,
     data: {
       enabled: welcomeEnabled,
+      durationSeconds: Number(welcomeDurationSeconds) || Number(DEFAULT_WELCOME_DURATION_SECONDS),
+      intervalSeconds: Number(welcomeIntervalSeconds) || Number(DEFAULT_WELCOME_INTERVAL_SECONDS),
       frames
     }
   };

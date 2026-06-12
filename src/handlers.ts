@@ -24,11 +24,13 @@ type InlineButton = { text: string; callback_data?: string; url?: string };
 const WELCOME_MESSAGE_KEY = "WELCOME_MESSAGE_TEMPLATE";
 const WELCOME_ENABLED_KEY = "WELCOME_ENABLED";
 const WELCOME_STAFF_NAMES_KEY = "WELCOME_STAFF_NAMES";
+const WELCOME_DURATION_KEY = "WELCOME_DURATION_SECONDS";
+const WELCOME_INTERVAL_KEY = "WELCOME_INTERVAL_SECONDS";
 const DEFAULT_WELCOME_MESSAGE_TEMPLATE = "⏳Đang kết nối với nhân viên hổ trợ...";
 const DEFAULT_WELCOME_STAFF_NAMES = ["Minh Nhựt", "Cún Support", "An Nhiên", "Hà My", "Khải Hoàn"];
 const DEFAULT_SUPPORT_REPLY_TEMPLATE = "👤 {staff_name}\n\nSupport reply:\n{text}";
-const WELCOME_MESSAGE_INTERVAL_MS = 5000;
-const WELCOME_MESSAGE_DURATION_MS = 15000;
+const DEFAULT_WELCOME_DURATION_SECONDS = 15;
+const DEFAULT_WELCOME_INTERVAL_SECONDS = 5;
 const WELCOME_MESSAGE_DONE_TEXT = "✅Đã kết nối với nhân viên hỗ trợ.\n👤 Nhân viên: {staff_name}\n💬 Nhân viên sẽ phản hồi ngay khi sẵn sàng.";
 const activeWelcomeTimers = new Map<string, { timeoutIds: NodeJS.Timeout[]; messageId?: number; chatId: number }>();
 
@@ -294,6 +296,8 @@ async function startWelcomeLoop(chatId: number, runtime: RuntimeConfig, ticketId
   const enabled = String(await getSetting(WELCOME_ENABLED_KEY) || "true").toLowerCase() !== "false";
   if (!enabled) return;
   const template = (await getSetting(WELCOME_MESSAGE_KEY)) || DEFAULT_WELCOME_MESSAGE_TEMPLATE;
+  const durationSeconds = Math.max(1, Number(await getSetting(WELCOME_DURATION_KEY)) || DEFAULT_WELCOME_DURATION_SECONDS);
+  const intervalSeconds = Math.max(1, Number(await getSetting(WELCOME_INTERVAL_KEY)) || DEFAULT_WELCOME_INTERVAL_SECONDS);
   const staffNamesRaw = (await getSetting(WELCOME_STAFF_NAMES_KEY)) || DEFAULT_WELCOME_STAFF_NAMES.join("\n");
   const staffNames = staffNamesRaw.split(/\n+/).map((item: string) => item.trim()).filter(Boolean);
   const configuredStaffName = (await getSetting("SUPPORT_STAFF_NAME")).trim();
@@ -323,7 +327,7 @@ async function startWelcomeLoop(chatId: number, runtime: RuntimeConfig, ticketId
       void editMessageText(runtime.botToken, chatId, state.messageId, frames[i]).catch((error) => {
         console.error("failed to edit welcome message", error);
       });
-    }, i * WELCOME_MESSAGE_INTERVAL_MS);
+    }, i * intervalSeconds * 1000);
     state.timeoutIds.push(timeoutId);
   }
 
@@ -333,7 +337,7 @@ async function startWelcomeLoop(chatId: number, runtime: RuntimeConfig, ticketId
       for (const timeoutId of current.timeoutIds) clearTimeout(timeoutId);
       activeWelcomeTimers.delete(ticketId);
     }
-  }, WELCOME_MESSAGE_DURATION_MS + 1000);
+  }, durationSeconds * 1000 + 1000);
   state.timeoutIds.push(cleanupId);
 }
 

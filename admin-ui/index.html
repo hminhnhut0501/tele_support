@@ -252,23 +252,38 @@
             <div class="settings-field wide">
               <label>Tin nhắn chào mừng</label>
               <textarea id="welcomeMessageTemplate" placeholder="⏳Đang kết nối với nhân viên hổ trợ..."></textarea>
-              <small>Được gửi vào chat user ngay khi ticket mới tạo. Bot sẽ live edit trong 15 giây để tạo cảm giác đang kết nối.</small>
+              <small>Được gửi vào chat user ngay khi ticket mới tạo. Thời gian live edit có thể chỉnh ngay bên dưới.</small>
             </div>
             <div class="settings-field wide">
               <label>Danh sách nhân viên giả lập</label>
               <textarea id="welcomeStaffNames" placeholder="Minh Nhựt&#10;Cún Support&#10;An Nhiên"></textarea>
               <small>Mỗi dòng một tên. Preview sẽ lấy ngẫu nhiên 1 tên từ danh sách này.</small>
             </div>
+            <div class="settings-grid">
+              <div class="settings-field">
+                <label>Thời gian hiệu ứng (giây)</label>
+                <input id="welcomeDurationSeconds" type="number" min="1" step="1" placeholder="15" />
+                <small>Tổng thời gian welcome sẽ tự chạy trước khi dừng.</small>
+              </div>
+              <div class="settings-field">
+                <label>Khoảng cách giữa các lần edit (giây)</label>
+                <input id="welcomeIntervalSeconds" type="number" min="1" step="1" placeholder="5" />
+                <small>Mỗi bao lâu bot sẽ sửa lại tin nhắn để tạo cảm giác đang kết nối.</small>
+              </div>
+            </div>
             <div class="actions">
               <button class="btn" onclick="saveWelcomeTemplate()">Lưu chào mừng</button>
               <button class="btn secondary" onclick="previewWelcomeTemplate()">Preview</button>
               <button class="btn secondary" onclick="resetWelcomeTemplate()">Khôi phục mặc định</button>
               <button class="btn secondary" onclick="resetWelcomeStaff()">Reset nhân viên</button>
+              <button class="btn secondary" onclick="resetWelcomeTiming()">Reset thời gian</button>
             </div>
             <div class="settings-checklist">
               <div class="check-row"><span><span class="dot warn" id="welcomeEnabledDot"></span>Hiệu ứng</span><b class="check-state warn" id="welcomeEnabledState">Chờ</b></div>
               <div class="check-row"><span><span class="dot warn" id="welcomeDot"></span>Welcome text</span><b class="check-state warn" id="welcomeState">Chờ</b></div>
               <div class="check-row"><span><span class="dot warn" id="welcomeStaffDot"></span>Danh sách nhân viên</span><b class="check-state warn" id="welcomeStaffState">Chờ</b></div>
+              <div class="check-row"><span><span class="dot warn" id="welcomeDurationDot"></span>Thời gian</span><b class="check-state warn" id="welcomeDurationState">Chờ</b></div>
+              <div class="check-row"><span><span class="dot warn" id="welcomeIntervalDot"></span>Khoảng cách edit</span><b class="check-state warn" id="welcomeIntervalState">Chờ</b></div>
             </div>
             <p class="muted" id="welcomeDetail">Chưa có cấu hình chào mừng.</p>
           </div>
@@ -448,6 +463,8 @@ async function loadSettings(){
     const currentStaff=$('welcomeStaffNames').value.trim();
     $('welcomeStaffNames').value=data.data.welcomeStaffNames || currentStaff || 'Minh Nhựt\nCún Support\nAn Nhiên\nHà My\nKhải Hoàn';
   }
+  if($('welcomeDurationSeconds')) $('welcomeDurationSeconds').value = data.data.welcomeDurationSeconds || '15';
+  if($('welcomeIntervalSeconds')) $('welcomeIntervalSeconds').value = data.data.welcomeIntervalSeconds || '5';
   if($('welcomeEnabled')) $('welcomeEnabled').checked = data.data.welcomeEnabled !== false;
   $('botToken').placeholder=data.data.hasBotToken?'Token đã lưu, nhập mới nếu muốn đổi':'Token mới nếu muốn đổi';
   setDot('botTokenDot',data.data.hasBotToken?'ok':'bad');
@@ -472,6 +489,16 @@ async function loadSettings(){
     const staffCount=$('welcomeStaffNames').value.split(/\n+/).map(item => item.trim()).filter(Boolean).length;
     setDot('welcomeStaffDot', staffCount ? 'ok' : 'bad');
     setCheck('welcomeStaffState', staffCount ? 'ok' : 'bad', staffCount ? `${staffCount} names` : 'Thiếu');
+  }
+  if($('welcomeDurationSeconds')){
+    const durationOk = Number($('welcomeDurationSeconds').value) >= 1;
+    setDot('welcomeDurationDot', durationOk ? 'ok' : 'bad');
+    setCheck('welcomeDurationState', durationOk ? 'ok' : 'bad', durationOk ? `${$('welcomeDurationSeconds').value}s` : 'Thiếu');
+  }
+  if($('welcomeIntervalSeconds')){
+    const intervalOk = Number($('welcomeIntervalSeconds').value) >= 1;
+    setDot('welcomeIntervalDot', intervalOk ? 'ok' : 'bad');
+    setCheck('welcomeIntervalState', intervalOk ? 'ok' : 'bad', intervalOk ? `${$('welcomeIntervalSeconds').value}s` : 'Thiếu');
   }
   if($('welcomeEnabled')){
     const enabled=$('welcomeEnabled').checked;
@@ -519,7 +546,9 @@ async function saveWelcomeTemplate(){
   await api('/admin-api/settings',{method:'POST',body:JSON.stringify({
     welcomeMessageTemplate,
     welcomeEnabled:$('welcomeEnabled').checked,
-    welcomeStaffNames:$('welcomeStaffNames').value.trim()
+    welcomeStaffNames:$('welcomeStaffNames').value.trim(),
+    welcomeDurationSeconds:$('welcomeDurationSeconds')?.value.trim() || '',
+    welcomeIntervalSeconds:$('welcomeIntervalSeconds')?.value.trim() || ''
   })});
   toast('Đã lưu chào mừng');
   await loadSettings();
@@ -536,7 +565,9 @@ async function previewWelcomeTemplate(){
       welcomeMessageTemplate,
       welcomeEnabled,
       welcomeStaffNames,
-      supportStaffName:$('supportStaffName')?.value.trim() || ''
+      supportStaffName:$('supportStaffName')?.value.trim() || '',
+      welcomeDurationSeconds:$('welcomeDurationSeconds')?.value.trim() || '',
+      welcomeIntervalSeconds:$('welcomeIntervalSeconds')?.value.trim() || ''
     })});
     const frames = data.data?.frames || [];
     previewBox.innerHTML = '<strong>Preview:</strong><pre style="white-space:pre-wrap;margin:8px 0 0">'+esc(frames.join('\n\n---\n\n'))+'</pre>';
@@ -556,6 +587,13 @@ async function resetWelcomeStaff(){
   const data=await api('/admin-api/settings/welcome-staff/reset',{method:'POST',body:'{}'});
   $('welcomeStaffNames').value=data.data.welcomeStaffNames;
   toast('Đã khôi phục danh sách nhân viên');
+  await loadSettings();
+}
+async function resetWelcomeTiming(){
+  const data=await api('/admin-api/settings/welcome-timing/reset',{method:'POST',body:'{}'});
+  $('welcomeDurationSeconds').value=data.data.welcomeDurationSeconds;
+  $('welcomeIntervalSeconds').value=data.data.welcomeIntervalSeconds;
+  toast('Đã khôi phục thời gian mặc định');
   await loadSettings();
 }
 async function loadWebhookInfo(){
