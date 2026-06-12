@@ -21,11 +21,12 @@ import { DEFAULT_MANAGER_MESSAGE_TEMPLATE, renderManagerMessageTemplate } from "
 
 type InlineButton = { text: string; callback_data?: string; url?: string };
 const WELCOME_MESSAGE_KEY = "WELCOME_MESSAGE_TEMPLATE";
+const WELCOME_ENABLED_KEY = "WELCOME_ENABLED";
 const DEFAULT_WELCOME_MESSAGE_TEMPLATE = "⏳Đang kết nối với nhân viên hổ trợ...";
 const WELCOME_MESSAGE_INTERVAL_MS = 5000;
 const WELCOME_MESSAGE_DURATION_MS = 15000;
 const WELCOME_MESSAGE_DONE_TEXT = "✅Đã kết nối với nhân viên hỗ trợ. Nhân viên sẽ phản hồi ngay khi sẵn sàng.";
-const activeWelcomeTimers = new Map<string, { timeoutIds: NodeJS.Timeout[]; messageId?: number }>();
+const activeWelcomeTimers = new Map<string, { timeoutIds: NodeJS.Timeout[]; messageId?: number; chatId: number }>();
 
 function ticketKeyboard(ticketId: string, status: string, userId: string): { inline_keyboard: InlineButton[][] } {
   const rows: InlineButton[][] = [];
@@ -145,6 +146,7 @@ async function handleManagerGroupMessage(message: any, runtime: RuntimeConfig) {
 
   const sent = await relayManagerReplyToUser(message, Number(userRow.chat_id), runtime);
   const replyText = message.text ?? message.caption ?? "";
+  await stopWelcomeLoop(original.ticket_id, runtime, Number(userRow.chat_id));
 
   await insertMessage({
     ticket_id: original.ticket_id,
@@ -271,13 +273,15 @@ async function relayUserMessageToManagerGroup(message: any, ticket: any, runtime
 }
 
 async function startWelcomeLoop(chatId: number, runtime: RuntimeConfig, ticketId: string) {
+  const enabled = String(await getSetting(WELCOME_ENABLED_KEY) || "true").toLowerCase() !== "false";
+  if (!enabled) return;
   const template = (await getSetting(WELCOME_MESSAGE_KEY)) || DEFAULT_WELCOME_MESSAGE_TEMPLATE;
   const existing = activeWelcomeTimers.get(ticketId);
   if (existing) {
     for (const timeoutId of existing.timeoutIds) clearTimeout(timeoutId);
   }
 
-  const state = { timeoutIds: [] as NodeJS.Timeout[], messageId: undefined as number | undefined };
+  const state = { timeoutIds: [] as NodeJS.Timeout[], messageId: undefined as number | undefined, chatId };
   activeWelcomeTimers.set(ticketId, state);
 
   const sendOnce = async () => {
@@ -306,6 +310,21 @@ async function startWelcomeLoop(chatId: number, runtime: RuntimeConfig, ticketId
     }
   }, WELCOME_MESSAGE_DURATION_MS + 1000);
   state.timeoutIds.push(cleanupId);
+}
+
+async function stopWelcomeLoop(ticketId: string, runtime: RuntimeConfig, userChatId?: number) {
+  const state = activeWelcomeTimers.get(ticketId);
+  if (!state) return;
+  for (const timeoutId of state.timeoutIds) clearTimeout(timeoutId);
+  activeWelcomeTimers.delete(ticketId);
+  const finalChatId = userChatId ?? state.chatId;
+  if (state.messageId && Number.isFinite(finalChatId)) {
+    try {
+      await editMessageText(runtime.botToken, finalChatId, state.messageId, WELCOME_MESSAGE_DONE_TEXT);
+    } catch (error) {
+      console.error("failed to finalize welcome message", error);
+    }
+  }
 }
 
 async function relayManagerReplyToUser(message: any, userChatId: number, runtime: RuntimeConfig) {
