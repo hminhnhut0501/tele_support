@@ -26,12 +26,13 @@ const WELCOME_ENABLED_KEY = "WELCOME_ENABLED";
 const WELCOME_STAFF_NAMES_KEY = "WELCOME_STAFF_NAMES";
 const WELCOME_DURATION_KEY = "WELCOME_DURATION_SECONDS";
 const WELCOME_INTERVAL_KEY = "WELCOME_INTERVAL_SECONDS";
+const WELCOME_FINAL_TEMPLATE_KEY = "WELCOME_FINAL_TEMPLATE";
 const DEFAULT_WELCOME_MESSAGE_TEMPLATE = "⏳Đang kết nối với nhân viên hổ trợ...";
 const DEFAULT_WELCOME_STAFF_NAMES = ["Minh Nhựt", "Cún Support", "An Nhiên", "Hà My", "Khải Hoàn"];
 const DEFAULT_SUPPORT_REPLY_TEMPLATE = "👤 {staff_name}\n\nSupport reply:\n{text}";
 const DEFAULT_WELCOME_DURATION_SECONDS = 15;
 const DEFAULT_WELCOME_INTERVAL_SECONDS = 5;
-const WELCOME_MESSAGE_DONE_TEXT = "✅Đã kết nối với nhân viên hỗ trợ.\n👤 Nhân viên: {staff_name}\n💬 Nhân viên sẽ phản hồi ngay khi sẵn sàng.";
+const DEFAULT_WELCOME_FINAL_TEMPLATE = "✅Đã kết nối với nhân viên hỗ trợ.\n👤 Nhân viên: {staff_name}\n💬 Nhân viên sẽ phản hồi ngay khi sẵn sàng.";
 const activeWelcomeTimers = new Map<string, { timeoutIds: NodeJS.Timeout[]; messageId?: number; chatId: number }>();
 
 function ticketKeyboard(ticketId: string, status: string, userId: string): { inline_keyboard: InlineButton[][] } {
@@ -298,6 +299,7 @@ async function startWelcomeLoop(chatId: number, runtime: RuntimeConfig, ticketId
   const template = (await getSetting(WELCOME_MESSAGE_KEY)) || DEFAULT_WELCOME_MESSAGE_TEMPLATE;
   const durationSeconds = Math.max(1, Number(await getSetting(WELCOME_DURATION_KEY)) || DEFAULT_WELCOME_DURATION_SECONDS);
   const intervalSeconds = Math.max(1, Number(await getSetting(WELCOME_INTERVAL_KEY)) || DEFAULT_WELCOME_INTERVAL_SECONDS);
+  const finalTemplate = (await getSetting(WELCOME_FINAL_TEMPLATE_KEY)) || DEFAULT_WELCOME_FINAL_TEMPLATE;
   const staffNamesRaw = (await getSetting(WELCOME_STAFF_NAMES_KEY)) || DEFAULT_WELCOME_STAFF_NAMES.join("\n");
   const staffNames = staffNamesRaw.split(/\n+/).map((item: string) => item.trim()).filter(Boolean);
   const configuredStaffName = (await getSetting("SUPPORT_STAFF_NAME")).trim();
@@ -318,7 +320,7 @@ async function startWelcomeLoop(chatId: number, runtime: RuntimeConfig, ticketId
 
   await sendOnce();
 
-  const finalText = WELCOME_MESSAGE_DONE_TEXT.replace("{staff_name}", staffName);
+  const finalText = finalTemplate.replace(/\{staff_name\}/g, staffName);
   await recordEvent({ eventType: "welcome_started", ticketId, payload: { staff_name: staffName } });
   const frames = [template, `${template} ·`, `${template} ··`, finalText];
   for (let i = 1; i < frames.length; i += 1) {
@@ -349,7 +351,8 @@ async function stopWelcomeLoop(ticketId: string, runtime: RuntimeConfig, userCha
   const finalChatId = userChatId ?? state.chatId;
   if (state.messageId && Number.isFinite(finalChatId)) {
     try {
-      await editMessageText(runtime.botToken, finalChatId, state.messageId, WELCOME_MESSAGE_DONE_TEXT);
+      const finalTemplate = (await getSetting(WELCOME_FINAL_TEMPLATE_KEY)) || DEFAULT_WELCOME_FINAL_TEMPLATE;
+      await editMessageText(runtime.botToken, finalChatId, state.messageId, finalTemplate.replace(/\{staff_name\}/g, String((await getSetting("SUPPORT_STAFF_NAME")).trim() || "Support")));
     } catch (error) {
       console.error("failed to finalize welcome message", error);
     }

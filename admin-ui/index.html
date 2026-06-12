@@ -255,6 +255,11 @@
               <small>Được gửi vào chat user ngay khi ticket mới tạo. Thời gian live edit có thể chỉnh ngay bên dưới.</small>
             </div>
             <div class="settings-field wide">
+              <label>Format chốt chào mừng</label>
+              <textarea id="welcomeFinalTemplate" placeholder="✅Đã kết nối với nhân viên hỗ trợ.&#10;👤 Nhân viên: {staff_name}&#10;💬 Nhân viên sẽ phản hồi ngay khi sẵn sàng."></textarea>
+              <small>Biến hỗ trợ: {staff_name}. Dùng để set đúng format cuối như trong ảnh.</small>
+            </div>
+            <div class="settings-field wide">
               <label>Danh sách nhân viên giả lập</label>
               <textarea id="welcomeStaffNames" placeholder="Minh Nhựt&#10;Cún Support&#10;An Nhiên"></textarea>
               <small>Mỗi dòng một tên. Preview sẽ lấy ngẫu nhiên 1 tên từ danh sách này.</small>
@@ -275,12 +280,14 @@
               <button class="btn" onclick="saveWelcomeTemplate()">Lưu chào mừng</button>
               <button class="btn secondary" onclick="previewWelcomeTemplate()">Preview</button>
               <button class="btn secondary" onclick="resetWelcomeTemplate()">Khôi phục mặc định</button>
+              <button class="btn secondary" onclick="resetWelcomeFinal()">Reset format chốt</button>
               <button class="btn secondary" onclick="resetWelcomeStaff()">Reset nhân viên</button>
               <button class="btn secondary" onclick="resetWelcomeTiming()">Reset thời gian</button>
             </div>
             <div class="settings-checklist">
               <div class="check-row"><span><span class="dot warn" id="welcomeEnabledDot"></span>Hiệu ứng</span><b class="check-state warn" id="welcomeEnabledState">Chờ</b></div>
               <div class="check-row"><span><span class="dot warn" id="welcomeDot"></span>Welcome text</span><b class="check-state warn" id="welcomeState">Chờ</b></div>
+              <div class="check-row"><span><span class="dot warn" id="welcomeFinalDot"></span>Format chốt</span><b class="check-state warn" id="welcomeFinalState">Chờ</b></div>
               <div class="check-row"><span><span class="dot warn" id="welcomeStaffDot"></span>Danh sách nhân viên</span><b class="check-state warn" id="welcomeStaffState">Chờ</b></div>
               <div class="check-row"><span><span class="dot warn" id="welcomeDurationDot"></span>Thời gian</span><b class="check-state warn" id="welcomeDurationState">Chờ</b></div>
               <div class="check-row"><span><span class="dot warn" id="welcomeIntervalDot"></span>Khoảng cách edit</span><b class="check-state warn" id="welcomeIntervalState">Chờ</b></div>
@@ -303,6 +310,8 @@ const esc = (v) => String(v ?? '').replaceAll('&','&amp;').replaceAll('<','&lt;'
 const backend = () => (($('backendUrl')?.value || configuredBackendUrl || localStorage.getItem('teleSupportBackendUrl') || '').trim().replace(/\/$/, ''));
 const secret = () => (($('adminSecret')?.value || localStorage.getItem('teleSupportAdminSecret') || '').trim());
 const configuredBackendUrl = String(window.__TELE_SUPPORT_CONFIG__?.backendUrl || '').trim().replace(/\/$/, '');
+const AUTO_REFRESH_MS = 180000;
+let refreshInFlight = false;
 const defaultManagerMessageTemplate = `{ticket_no}
 New support message
 From: {full_name}
@@ -459,6 +468,14 @@ async function loadSettings(){
     const currentWelcome=$('welcomeMessageTemplate').value.trim();
     $('welcomeMessageTemplate').value=data.data.welcomeMessageTemplate || currentWelcome || '⏳Đang kết nối với nhân viên hổ trợ...';
   }
+  if($('welcomeFinalTemplate')){
+    const currentFinal=$('welcomeFinalTemplate').value.trim();
+    $('welcomeFinalTemplate').value=data.data.welcomeFinalTemplate || currentFinal || '✅Đã kết nối với nhân viên hỗ trợ.\n👤 Nhân viên: {staff_name}\n💬 Nhân viên sẽ phản hồi ngay khi sẵn sàng.';
+  }
+  if($('welcomeFinalTemplate')){
+    const currentFinal=$('welcomeFinalTemplate').value.trim();
+    $('welcomeFinalTemplate').value=data.data.welcomeFinalTemplate || currentFinal || '✅Đã kết nối với nhân viên hỗ trợ.\n👤 Nhân viên: {staff_name}\n💬 Nhân viên sẽ phản hồi ngay khi sẵn sàng.';
+  }
   if($('welcomeStaffNames')){
     const currentStaff=$('welcomeStaffNames').value.trim();
     $('welcomeStaffNames').value=data.data.welcomeStaffNames || currentStaff || 'Minh Nhựt\nCún Support\nAn Nhiên\nHà My\nKhải Hoàn';
@@ -476,6 +493,11 @@ async function loadSettings(){
     $('welcomeDetail').textContent='Welcome đang dùng: '+$('welcomeMessageTemplate').value;
     setDot('welcomeDot', $('welcomeMessageTemplate').value ? 'ok' : 'bad');
     setCheck('welcomeState', $('welcomeMessageTemplate').value ? 'ok' : 'bad', $('welcomeMessageTemplate').value ? 'OK' : 'Thiếu');
+  }
+  if($('welcomeFinalTemplate')){
+    const finalOk = $('welcomeFinalTemplate').value.trim().length > 0;
+    setDot('welcomeFinalDot', finalOk ? 'ok' : 'bad');
+    setCheck('welcomeFinalState', finalOk ? 'ok' : 'bad', finalOk ? 'OK' : 'Thiếu');
   }
   if($('supportReplyTemplate')){
     const replyOk = $('supportReplyTemplate').value.trim().length > 0;
@@ -545,6 +567,7 @@ async function saveWelcomeTemplate(){
   if(!welcomeMessageTemplate){toast('Welcome text không được để trống');return}
   await api('/admin-api/settings',{method:'POST',body:JSON.stringify({
     welcomeMessageTemplate,
+    welcomeFinalTemplate:$('welcomeFinalTemplate')?.value.trim() || '',
     welcomeEnabled:$('welcomeEnabled').checked,
     welcomeStaffNames:$('welcomeStaffNames').value.trim(),
     welcomeDurationSeconds:$('welcomeDurationSeconds')?.value.trim() || '',
@@ -556,6 +579,7 @@ async function saveWelcomeTemplate(){
 async function previewWelcomeTemplate(){
   const welcomeEnabled = $('welcomeEnabled') ? $('welcomeEnabled').checked : true;
   const welcomeMessageTemplate = $('welcomeMessageTemplate').value.trim() || '⏳Đang kết nối với nhân viên hổ trợ...';
+  const welcomeFinalTemplate = $('welcomeFinalTemplate')?.value.trim() || '✅Đã kết nối với nhân viên hỗ trợ.\n👤 Nhân viên: {staff_name}\n💬 Nhân viên sẽ phản hồi ngay khi sẵn sàng.';
   const welcomeStaffNames = $('welcomeStaffNames').value.trim() || 'Minh Nhựt\nCún Support\nAn Nhiên\nHà My\nKhải Hoàn';
   const previewBox = $('welcomeDetail');
   if (!previewBox) return;
@@ -563,6 +587,7 @@ async function previewWelcomeTemplate(){
   try{
     const data = await api('/admin-api/settings/welcome-template/preview',{method:'POST',body:JSON.stringify({
       welcomeMessageTemplate,
+      welcomeFinalTemplate,
       welcomeEnabled,
       welcomeStaffNames,
       supportStaffName:$('supportStaffName')?.value.trim() || '',
@@ -581,6 +606,12 @@ async function resetWelcomeTemplate(){
   const data=await api('/admin-api/settings/welcome-template/reset',{method:'POST',body:'{}'});
   $('welcomeMessageTemplate').value=data.data.welcomeMessageTemplate;
   toast('Đã khôi phục chào mừng mặc định');
+  await loadSettings();
+}
+async function resetWelcomeFinal(){
+  const data=await api('/admin-api/settings/welcome-final/reset',{method:'POST',body:'{}'});
+  $('welcomeFinalTemplate').value=data.data.welcomeFinalTemplate;
+  toast('Đã khôi phục format chốt mặc định');
   await loadSettings();
 }
 async function resetWelcomeStaff(){
@@ -737,6 +768,8 @@ async function testBot(){const data=await api('/admin-api/settings/test-bot',{me
 async function testGroup(){await api('/admin-api/settings/test-group',{method:'POST',body:'{}'});setDot('ticketGroupDot','ok');setCheck('ticketGroupState','ok','OK');toast('Đã gửi tin test vào nhóm')}
 async function setTelegramWebhook(){await api('/admin-api/telegram/set-webhook',{method:'POST',body:'{}'});toast('Đã set webhook Telegram');await loadWebhookInfo()}
 async function refreshTickets(){
+  if(refreshInFlight || document.visibilityState !== 'visible' || !backend() || !secret()) return;
+  refreshInFlight = true;
   try{
     await loadSummary();
     await loadTickets();
@@ -746,6 +779,8 @@ async function refreshTickets(){
     status(e.message);
     setBackendConnected(false,'Backend mất kết nối');
     toast(e.message);
+  }finally{
+    refreshInFlight = false;
   }
 }
 async function loadInitial(){
@@ -765,7 +800,8 @@ $('backendUrl').value=configuredBackendUrl || localStorage.getItem('teleSupportB
 $('adminSecret').value=localStorage.getItem('teleSupportAdminSecret')||'';
 toggleConnectionReadonly(Boolean(backend() && secret()));
 if(backend()&&secret()) loadInitial();
-setInterval(()=>{if(backend()&&secret()) refreshTickets()},60000);
+setInterval(refreshTickets,AUTO_REFRESH_MS);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible') refreshTickets()});
 </script>
 </body>
 </html>
