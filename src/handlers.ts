@@ -23,9 +23,10 @@ type InlineButton = { text: string; callback_data?: string; url?: string };
 const WELCOME_MESSAGE_KEY = "WELCOME_MESSAGE_TEMPLATE";
 const WELCOME_ENABLED_KEY = "WELCOME_ENABLED";
 const DEFAULT_WELCOME_MESSAGE_TEMPLATE = "⏳Đang kết nối với nhân viên hổ trợ...";
+const WELCOME_STAFF_NAMES = ["Minh Nhựt", "Cún Support", "An Nhiên", "Hà My", "Khải Hoàn"];
 const WELCOME_MESSAGE_INTERVAL_MS = 5000;
 const WELCOME_MESSAGE_DURATION_MS = 15000;
-const WELCOME_MESSAGE_DONE_TEXT = "✅Đã kết nối với nhân viên hỗ trợ. Nhân viên sẽ phản hồi ngay khi sẵn sàng.";
+const WELCOME_MESSAGE_DONE_TEXT = "✅Đã kết nối với nhân viên hỗ trợ.\n👤 Nhân viên: {staff_name}\n💬 Nhân viên sẽ phản hồi ngay khi sẵn sàng.";
 const activeWelcomeTimers = new Map<string, { timeoutIds: NodeJS.Timeout[]; messageId?: number; chatId: number }>();
 
 function ticketKeyboard(ticketId: string, status: string, userId: string): { inline_keyboard: InlineButton[][] } {
@@ -276,6 +277,7 @@ async function startWelcomeLoop(chatId: number, runtime: RuntimeConfig, ticketId
   const enabled = String(await getSetting(WELCOME_ENABLED_KEY) || "true").toLowerCase() !== "false";
   if (!enabled) return;
   const template = (await getSetting(WELCOME_MESSAGE_KEY)) || DEFAULT_WELCOME_MESSAGE_TEMPLATE;
+  const staffName = WELCOME_STAFF_NAMES[Math.floor(Math.random() * WELCOME_STAFF_NAMES.length)] || "Nhân viên";
   const existing = activeWelcomeTimers.get(ticketId);
   if (existing) {
     for (const timeoutId of existing.timeoutIds) clearTimeout(timeoutId);
@@ -291,7 +293,8 @@ async function startWelcomeLoop(chatId: number, runtime: RuntimeConfig, ticketId
 
   await sendOnce();
 
-  const frames = [template, `${template} ·`, `${template} ··`, WELCOME_MESSAGE_DONE_TEXT];
+  const finalText = WELCOME_MESSAGE_DONE_TEXT.replace("{staff_name}", staffName);
+  const frames = [template, `${template} ·`, `${template} ··`, finalText];
   for (let i = 1; i < frames.length; i += 1) {
     const timeoutId = setTimeout(() => {
       if (!state.messageId) return;

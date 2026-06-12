@@ -235,6 +235,7 @@
             </div>
             <div class="actions">
               <button class="btn" onclick="saveWelcomeTemplate()">Lưu chào mừng</button>
+              <button class="btn secondary" onclick="previewWelcomeTemplate()">Preview</button>
               <button class="btn secondary" onclick="resetWelcomeTemplate()">Khôi phục mặc định</button>
             </div>
             <div class="settings-checklist">
@@ -442,6 +443,22 @@ async function saveWelcomeTemplate(){
   await api('/admin-api/settings',{method:'POST',body:JSON.stringify({welcomeMessageTemplate,welcomeEnabled:$('welcomeEnabled').checked})});
   toast('Đã lưu chào mừng');
   await loadSettings();
+}
+async function previewWelcomeTemplate(){
+  const welcomeEnabled = $('welcomeEnabled') ? $('welcomeEnabled').checked : true;
+  const welcomeMessageTemplate = $('welcomeMessageTemplate').value.trim() || '⏳Đang kết nối với nhân viên hổ trợ...';
+  const previewBox = $('welcomeDetail');
+  if (!previewBox) return;
+  previewBox.textContent = 'Đang preview...';
+  try{
+    const data = await api('/admin-api/settings/welcome-template/preview',{method:'POST',body:JSON.stringify({welcomeMessageTemplate,welcomeEnabled})});
+    const frames = data.data?.frames || [];
+    previewBox.innerHTML = '<strong>Preview:</strong><pre style="white-space:pre-wrap;margin:8px 0 0">'+esc(frames.join('\n\n---\n\n'))+'</pre>';
+    setDot('welcomeEnabledDot', welcomeEnabled ? 'ok' : 'bad');
+    setCheck('welcomeEnabledState', welcomeEnabled ? 'ok' : 'bad', welcomeEnabled ? 'ON' : 'OFF');
+  }catch(error){
+    previewBox.textContent = error.message || 'Không preview được welcome flow.';
+  }
 }
 async function resetWelcomeTemplate(){
   const data=await api('/admin-api/settings/welcome-template/reset',{method:'POST',body:'{}'});

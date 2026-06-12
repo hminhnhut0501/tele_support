@@ -518,6 +518,26 @@ app.post("/admin-api/settings/welcome-template/reset", async (request, reply) =>
   return { ok: true, data: { welcomeMessageTemplate: DEFAULT_WELCOME_MESSAGE_TEMPLATE } };
 });
 
+app.post("/admin-api/settings/welcome-template/preview", async (request, reply) => {
+  if (!requireAdmin(request, reply)) return;
+  const body = request.body as any;
+  const welcomeEnabled = typeof body?.welcomeEnabled === "boolean" ? body.welcomeEnabled : true;
+  const welcomeMessageTemplate = String(body?.welcomeMessageTemplate || DEFAULT_WELCOME_MESSAGE_TEMPLATE).trim();
+  const frames = [
+    welcomeMessageTemplate,
+    `${welcomeMessageTemplate} ·`,
+    `${welcomeMessageTemplate} ··`,
+    `✅Đã kết nối với nhân viên hỗ trợ.\n👤 Nhân viên: Minh Nhựt\n💬 Nhân viên sẽ phản hồi ngay khi sẵn sàng.`
+  ];
+  return {
+    ok: true,
+    data: {
+      enabled: welcomeEnabled,
+      frames
+    }
+  };
+});
+
 app.post("/admin-api/settings/message-template/preview", async (request, reply) => {
   if (!requireAdmin(request, reply)) return;
   const body = request.body as any;
