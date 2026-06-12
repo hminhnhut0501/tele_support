@@ -1,1 +1,1 @@
-window.__TELE_SUPPORT_CONFIG__ = { "backendUrl": "" };
+window.__TELE_SUPPORT_CONFIG__ = {"backendUrl":""};
