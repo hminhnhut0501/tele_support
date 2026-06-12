@@ -262,6 +262,14 @@
               <button class="btn" onclick="saveSettings()">Lưu chế độ inbox</button>
               <button class="btn secondary" onclick="testForumTopic()">Test forum topic</button>
             </div>
+            <div class="settings-field wide">
+              <label>Số ngày giữ topic đã đóng</label>
+              <input id="autoCleanupTopicDays" type="number" min="1" step="1" placeholder="30" />
+              <small>Topic đóng quá số ngày này sẽ được dọn tự động bằng job nền. Đặt 0 hoặc để trống nếu không muốn tự động dọn.</small>
+            </div>
+            <div class="actions">
+              <button class="btn danger" onclick="cleanupForumTopics()">Dọn topic cũ ngay</button>
+            </div>
             <div class="composer-card">
               <strong>Quy ước topic</strong>
               <p class="muted">Trong topic bạn chỉ cần reply bình thường. `/close` đóng ticket và topic, `/reopen` mở lại, `/delete` xóa topic kèm đóng ticket.</p>
@@ -486,6 +494,7 @@ async function loadSettings(){
   const data = await api('/admin-api/settings');
   $('managerGroupId').value=data.data.managerGroupId || '';
   if($('supportInboxMode')) $('supportInboxMode').value=data.data.supportInboxMode || 'group';
+  if($('autoCleanupTopicDays')) $('autoCleanupTopicDays').value=data.data.autoCleanupTopicDays || '30';
   const modeBadge = $('inboxModeBadge');
   if (modeBadge) {
     const mode = String(data.data.supportInboxMode || 'group').toUpperCase();
@@ -769,6 +778,7 @@ async function saveSettings(){
       botTokens:$('botTokens')?.value.trim() || '',
       managerGroupId:$('managerGroupId').value.trim(),
       supportInboxMode:$('supportInboxMode')?.value || 'group',
+      autoCleanupTopicDays:$('autoCleanupTopicDays')?.value || '',
       supportStaffName:$('supportStaffName')?.value.trim() || '',
       supportReplyTemplate:$('supportReplyTemplate')?.value.trim() || '',
       welcomeMessageTemplate:$('welcomeMessageTemplate')?.value.trim() || '',
@@ -865,6 +875,21 @@ async function testForumTopic(){
       forumCardState.className = 'pill bad';
     }
     toast(message);
+  }
+}
+async function cleanupForumTopics(){
+  const days = $('autoCleanupTopicDays')?.value || '30';
+  try{
+    const data = await api('/admin-api/settings/cleanup-forum-topics',{method:'POST',body:JSON.stringify({days})});
+    const result = data.data || {};
+    const msg = `Cleanup done: deleted=${result.deleted || 0}, scanned=${result.scanned || 0}, skipped=${result.skipped || 0}`;
+    const forumCardText = $('forumTopicCardText');
+    if (forumCardText) forumCardText.textContent = msg;
+    toast(msg);
+  }catch(error){
+    toast(error.message || 'Không dọn được topic');
+    const forumCardText = $('forumTopicCardText');
+    if (forumCardText) forumCardText.textContent = error.message || 'Không dọn được topic';
   }
 }
 async function setTelegramWebhook(){await api('/admin-api/telegram/set-webhook',{method:'POST',body:'{}'});toast('Đã set webhook Telegram');await loadWebhookInfo()}

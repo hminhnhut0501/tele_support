@@ -40,6 +40,8 @@ const DEFAULT_WELCOME_STAFF_NAMES = ["Minh Nhựt", "Cún Support", "An Nhiên",
 const DEFAULT_WELCOME_DURATION_SECONDS = "15";
 const DEFAULT_WELCOME_INTERVAL_SECONDS = "5";
 const DEFAULT_SUPPORT_INBOX_MODE = "group";
+const DEFAULT_AUTO_CLEANUP_TOPIC_DAYS = "30";
+const CLEANUP_TOPIC_INTERVAL_MS = 24 * 60 * 60 * 1000;
 
 await app.register(helmet, {
   contentSecurityPolicy: {
@@ -66,6 +68,26 @@ await app.register(cors, {
   methods: ["GET", "POST", "OPTIONS"]
 });
 
+let forumCleanupTimer: NodeJS.Timeout | null = null;
+async function scheduleForumCleanupJob() {
+  if (forumCleanupTimer) return;
+  forumCleanupTimer = setInterval(async () => {
+    try {
+      const settings = await getSettings(["AUTO_CLEANUP_TOPIC_DAYS"]);
+      const days = Number(settings.get("AUTO_CLEANUP_TOPIC_DAYS")?.value || DEFAULT_AUTO_CLEANUP_TOPIC_DAYS);
+      if (!Number.isFinite(days) || days < 1) return;
+      await cleanupClosedForumTopics(Math.floor(days));
+    } catch (error) {
+      await recordEvent({
+        level: "error",
+        eventType: "forum_topic_cleanup_job_failed",
+        message: error instanceof Error ? error.message : String(error)
+      });
+    }
+  }, CLEANUP_TOPIC_INTERVAL_MS);
+  forumCleanupTimer.unref?.();
+}
+
 function requireAdmin(request: any, reply: any) {
   if (!env.ADMIN_SECRET) return true;
   const provided = request.headers["x-admin-secret"] || request.query.secret || request.body?.secret;
@@ -74,6 +96,44 @@ function requireAdmin(request: any, reply: any) {
     return false;
   }
   return true;
+}
+
+async function cleanupClosedForumTopics(olderThanDays: number) {
+  const runtime = await getRuntimeConfig();
+  const cutoff = new Date(Date.now() - olderThanDays * 24 * 60 * 60 * 1000).toISOString();
+  const closedTickets = await listTickets(500, "closed");
+  const staleTickets = closedTickets.filter((ticket) => {
+    const closedAt = ticket.closed_at || ticket.updated_at || ticket.created_at;
+    return closedAt && new Date(closedAt).toISOString() <= cutoff;
+  });
+  let deleted = 0;
+  let skipped = 0;
+  for (const ticket of staleTickets) {
+    const threadId = ticket.manager_topic_thread_id;
+    if (!threadId || runtime.managerGroupId == null) {
+      skipped += 1;
+      continue;
+    }
+    try {
+      await import("./lib/telegram.js").then((m) => m.deleteForumTopic(runtime.botToken, runtime.managerGroupId, Number(threadId)));
+      deleted += 1;
+      await recordEvent({
+        eventType: "forum_topic_auto_deleted",
+        ticketId: ticket.id,
+        payload: { manager_group_id: runtime.managerGroupId, message_thread_id: threadId, closed_at: ticket.closed_at }
+      });
+    } catch (error) {
+      skipped += 1;
+      await recordEvent({
+        level: "error",
+        eventType: "forum_topic_auto_delete_failed",
+        ticketId: ticket.id,
+        message: error instanceof Error ? error.message : String(error),
+        payload: { manager_group_id: runtime.managerGroupId, message_thread_id: threadId }
+      });
+    }
+  }
+  return { cutoff, olderThanDays, scanned: staleTickets.length, deleted, skipped };
 }
 
 function adminPageHtml() {
@@ -469,7 +529,7 @@ app.get("/admin", async (_request, reply) => {
 
 app.get("/admin-api/settings", async (request, reply) => {
   if (!requireAdmin(request, reply)) return;
-  const settings = await getSettings(["BOT_TOKEN", "BOT_TOKENS", "MANAGER_GROUP_ID", "MANAGER_MESSAGE_TEMPLATE", "WELCOME_MESSAGE_TEMPLATE", "WELCOME_FINAL_TEMPLATE", "WELCOME_ENABLED", "WELCOME_STAFF_NAMES", "WELCOME_DURATION_SECONDS", "WELCOME_INTERVAL_SECONDS", "SUPPORT_INBOX_MODE"]);
+  const settings = await getSettings(["BOT_TOKEN", "BOT_TOKENS", "MANAGER_GROUP_ID", "MANAGER_MESSAGE_TEMPLATE", "WELCOME_MESSAGE_TEMPLATE", "WELCOME_FINAL_TEMPLATE", "WELCOME_ENABLED", "WELCOME_STAFF_NAMES", "WELCOME_DURATION_SECONDS", "WELCOME_INTERVAL_SECONDS", "SUPPORT_INBOX_MODE", "AUTO_CLEANUP_TOPIC_DAYS"]);
   const storedToken = settings.get("BOT_TOKEN")?.value || "";
   const storedTokens = settings.get("BOT_TOKENS")?.value || "";
   const storedManagerGroupId = settings.get("MANAGER_GROUP_ID")?.value || "";
@@ -481,6 +541,7 @@ app.get("/admin-api/settings", async (request, reply) => {
   const storedWelcomeIntervalSeconds = settings.get("WELCOME_INTERVAL_SECONDS")?.value || "";
   const storedWelcomeFinalTemplate = settings.get("WELCOME_FINAL_TEMPLATE")?.value || "";
   const storedSupportInboxMode = settings.get("SUPPORT_INBOX_MODE")?.value || "";
+  const storedAutoCleanupTopicDays = settings.get("AUTO_CLEANUP_TOPIC_DAYS")?.value || "";
   const welcomeStaffNames = storedWelcomeStaffNames || DEFAULT_WELCOME_STAFF_NAMES;
   return {
     ok: true,
@@ -496,6 +557,7 @@ app.get("/admin-api/settings", async (request, reply) => {
       welcomeDurationSeconds: storedWelcomeDurationSeconds || DEFAULT_WELCOME_DURATION_SECONDS,
       welcomeIntervalSeconds: storedWelcomeIntervalSeconds || DEFAULT_WELCOME_INTERVAL_SECONDS,
       supportInboxMode: storedSupportInboxMode || DEFAULT_SUPPORT_INBOX_MODE,
+      autoCleanupTopicDays: storedAutoCleanupTopicDays || DEFAULT_AUTO_CLEANUP_TOPIC_DAYS,
       publicBaseUrl: env.PUBLIC_BASE_URL
     }
   };
@@ -515,6 +577,7 @@ app.post("/admin-api/settings", async (request, reply) => {
   const welcomeDurationSeconds = typeof body?.welcomeDurationSeconds === "string" ? String(body.welcomeDurationSeconds).trim() : "";
   const welcomeIntervalSeconds = typeof body?.welcomeIntervalSeconds === "string" ? String(body.welcomeIntervalSeconds).trim() : "";
   const supportInboxMode = typeof body?.supportInboxMode === "string" ? String(body.supportInboxMode).trim().toLowerCase() : "";
+  const autoCleanupTopicDays = typeof body?.autoCleanupTopicDays === "string" ? String(body.autoCleanupTopicDays).trim() : "";
   if (botToken) {
     await setSetting("BOT_TOKEN", botToken);
   }
@@ -555,7 +618,12 @@ app.post("/admin-api/settings", async (request, reply) => {
     if (!["group", "forum"].includes(supportInboxMode)) return reply.code(400).send({ ok: false, error: "SUPPORT_INBOX_MODE must be group or forum" });
     await setSetting("SUPPORT_INBOX_MODE", supportInboxMode);
   }
-  await recordEvent({ eventType: "settings_updated", payload: { changed: { botToken: Boolean(botToken), botTokens: Boolean(botTokens), managerGroupId: Boolean(managerGroupId), managerMessageTemplate: Boolean(managerMessageTemplate), welcomeMessageTemplate: Boolean(welcomeMessageTemplate), welcomeFinalTemplate: Boolean(welcomeFinalTemplate), welcomeEnabled: typeof welcomeEnabled === "boolean", welcomeStaffNames: Boolean(welcomeStaffNames), welcomeDurationSeconds: Boolean(welcomeDurationSeconds), welcomeIntervalSeconds: Boolean(welcomeIntervalSeconds), supportInboxMode: Boolean(supportInboxMode) } } });
+  if (autoCleanupTopicDays) {
+    const parsed = Number(autoCleanupTopicDays);
+    if (!Number.isFinite(parsed) || parsed < 1) return reply.code(400).send({ ok: false, error: "AUTO_CLEANUP_TOPIC_DAYS must be a positive number" });
+    await setSetting("AUTO_CLEANUP_TOPIC_DAYS", String(Math.floor(parsed)));
+  }
+  await recordEvent({ eventType: "settings_updated", payload: { changed: { botToken: Boolean(botToken), botTokens: Boolean(botTokens), managerGroupId: Boolean(managerGroupId), managerMessageTemplate: Boolean(managerMessageTemplate), welcomeMessageTemplate: Boolean(welcomeMessageTemplate), welcomeFinalTemplate: Boolean(welcomeFinalTemplate), welcomeEnabled: typeof welcomeEnabled === "boolean", welcomeStaffNames: Boolean(welcomeStaffNames), welcomeDurationSeconds: Boolean(welcomeDurationSeconds), welcomeIntervalSeconds: Boolean(welcomeIntervalSeconds), supportInboxMode: Boolean(supportInboxMode), autoCleanupTopicDays: Boolean(autoCleanupTopicDays) } } });
   return { ok: true };
 });
 
@@ -751,6 +819,24 @@ app.post("/admin-api/settings/test-forum-topic", async (request, reply) => {
   }
 });
 
+app.post("/admin-api/settings/cleanup-forum-topics", async (request, reply) => {
+  if (!requireAdmin(request, reply)) return;
+  const runtime = await getRuntimeConfig();
+  const settings = await getSettings(["AUTO_CLEANUP_TOPIC_DAYS"]);
+  const body = request.body as any;
+  const daysValue = String(body?.days || settings.get("AUTO_CLEANUP_TOPIC_DAYS")?.value || DEFAULT_AUTO_CLEANUP_TOPIC_DAYS).trim();
+  const parsedDays = Number(daysValue);
+  if (!Number.isFinite(parsedDays) || parsedDays < 1) {
+    return reply.code(400).send({ ok: false, error: "days must be a positive number" });
+  }
+  const result = await cleanupClosedForumTopics(Math.floor(parsedDays));
+  await recordEvent({
+    eventType: "forum_topic_cleanup_run",
+    payload: { manager_group_id: runtime.managerGroupId, ...result }
+  });
+  return { ok: true, data: result };
+});
+
 app.get("/admin-api/summary", async (request, reply) => {
   if (!requireAdmin(request, reply)) return;
   const [total, open, closed, errors] = await Promise.all([
@@ -857,3 +943,4 @@ app.post("/telegram/set-webhook", async (_request, reply) => {
 });
 
 await app.listen({ port: env.PORT, host: "0.0.0.0" });
+void scheduleForumCleanupJob();
