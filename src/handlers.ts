@@ -15,7 +15,7 @@ import {
   upsertUser
 } from "./repositories.js";
 import { formatAdminReplyText, formatTicketCard } from "./telegram-format.js";
-import { answerCallbackQuery, copyMessage, deleteMessage, sendMessage } from "./lib/telegram.js";
+import { answerCallbackQuery, copyMessage, editMessageText, sendMessage } from "./lib/telegram.js";
 import { getRuntimeConfig, type RuntimeConfig } from "./runtime-config.js";
 import { DEFAULT_MANAGER_MESSAGE_TEMPLATE, renderManagerMessageTemplate } from "./message-template.js";
 
@@ -24,6 +24,7 @@ const WELCOME_MESSAGE_KEY = "WELCOME_MESSAGE_TEMPLATE";
 const DEFAULT_WELCOME_MESSAGE_TEMPLATE = "⏳Đang kết nối với nhân viên hổ trợ...";
 const WELCOME_MESSAGE_INTERVAL_MS = 5000;
 const WELCOME_MESSAGE_DURATION_MS = 15000;
+const WELCOME_MESSAGE_DONE_TEXT = "✅Đã kết nối với nhân viên hỗ trợ. Nhân viên sẽ phản hồi ngay khi sẵn sàng.";
 const activeWelcomeTimers = new Map<string, { timeoutIds: NodeJS.Timeout[]; messageId?: number }>();
 
 function ticketKeyboard(ticketId: string, status: string, userId: string): { inline_keyboard: InlineButton[][] } {
@@ -280,23 +281,19 @@ async function startWelcomeLoop(chatId: number, runtime: RuntimeConfig, ticketId
   activeWelcomeTimers.set(ticketId, state);
 
   const sendOnce = async () => {
-    if (state.messageId) {
-      try {
-        await deleteMessage(runtime.botToken, chatId, state.messageId);
-      } catch (error) {
-        console.error("failed to delete welcome message", error);
-      }
-    }
     const sent = await sendMessage(runtime.botToken, chatId, template);
     state.messageId = sent.message_id;
   };
 
   await sendOnce();
 
-  const repeatCount = Math.max(1, Math.floor(WELCOME_MESSAGE_DURATION_MS / WELCOME_MESSAGE_INTERVAL_MS));
-  for (let i = 1; i < repeatCount; i += 1) {
+  const frames = [template, `${template} ·`, `${template} ··`, WELCOME_MESSAGE_DONE_TEXT];
+  for (let i = 1; i < frames.length; i += 1) {
     const timeoutId = setTimeout(() => {
-      void sendOnce().catch((error) => console.error("failed to send welcome message", error));
+      if (!state.messageId) return;
+      void editMessageText(runtime.botToken, chatId, state.messageId, frames[i]).catch((error) => {
+        console.error("failed to edit welcome message", error);
+      });
     }, i * WELCOME_MESSAGE_INTERVAL_MS);
     state.timeoutIds.push(timeoutId);
   }
@@ -307,7 +304,7 @@ async function startWelcomeLoop(chatId: number, runtime: RuntimeConfig, ticketId
       for (const timeoutId of current.timeoutIds) clearTimeout(timeoutId);
       activeWelcomeTimers.delete(ticketId);
     }
-  }, WELCOME_MESSAGE_DURATION_MS);
+  }, WELCOME_MESSAGE_DURATION_MS + 1000);
   state.timeoutIds.push(cleanupId);
 }
 

@@ -79,6 +79,23 @@ export function deleteMessage(token: string, chatId: number, messageId: number) 
   });
 }
 
+export function editMessageText(
+  token: string,
+  chatId: number,
+  messageId: number,
+  text: string,
+  options?: { replyMarkup?: unknown }
+) {
+  return telegramFetch<boolean>(token, "editMessageText", {
+    chat_id: chatId,
+    message_id: messageId,
+    text,
+    parse_mode: "HTML",
+    disable_web_page_preview: true,
+    ...(options?.replyMarkup ? { reply_markup: options.replyMarkup } : {})
+  });
+}
+
 export function setWebhook(token: string, url: string, secretToken: string) {
   return telegramFetch<boolean>(token, "setWebhook", {
     url,
