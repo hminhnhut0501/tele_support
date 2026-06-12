@@ -472,10 +472,6 @@ async function loadSettings(){
     const currentFinal=$('welcomeFinalTemplate').value.trim();
     $('welcomeFinalTemplate').value=data.data.welcomeFinalTemplate || currentFinal || '✅Đã kết nối với nhân viên hỗ trợ.\n👤 Nhân viên: {staff_name}\n💬 Nhân viên sẽ phản hồi ngay khi sẵn sàng.';
   }
-  if($('welcomeFinalTemplate')){
-    const currentFinal=$('welcomeFinalTemplate').value.trim();
-    $('welcomeFinalTemplate').value=data.data.welcomeFinalTemplate || currentFinal || '✅Đã kết nối với nhân viên hỗ trợ.\n👤 Nhân viên: {staff_name}\n💬 Nhân viên sẽ phản hồi ngay khi sẵn sàng.';
-  }
   if($('welcomeStaffNames')){
     const currentStaff=$('welcomeStaffNames').value.trim();
     $('welcomeStaffNames').value=data.data.welcomeStaffNames || currentStaff || 'Minh Nhựt\nCún Support\nAn Nhiên\nHà My\nKhải Hoàn';
