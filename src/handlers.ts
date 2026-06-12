@@ -22,8 +22,9 @@ import { DEFAULT_MANAGER_MESSAGE_TEMPLATE, renderManagerMessageTemplate } from "
 type InlineButton = { text: string; callback_data?: string; url?: string };
 const WELCOME_MESSAGE_KEY = "WELCOME_MESSAGE_TEMPLATE";
 const WELCOME_ENABLED_KEY = "WELCOME_ENABLED";
+const WELCOME_STAFF_NAMES_KEY = "WELCOME_STAFF_NAMES";
 const DEFAULT_WELCOME_MESSAGE_TEMPLATE = "⏳Đang kết nối với nhân viên hổ trợ...";
-const WELCOME_STAFF_NAMES = ["Minh Nhựt", "Cún Support", "An Nhiên", "Hà My", "Khải Hoàn"];
+const DEFAULT_WELCOME_STAFF_NAMES = ["Minh Nhựt", "Cún Support", "An Nhiên", "Hà My", "Khải Hoàn"];
 const WELCOME_MESSAGE_INTERVAL_MS = 5000;
 const WELCOME_MESSAGE_DURATION_MS = 15000;
 const WELCOME_MESSAGE_DONE_TEXT = "✅Đã kết nối với nhân viên hỗ trợ.\n👤 Nhân viên: {staff_name}\n💬 Nhân viên sẽ phản hồi ngay khi sẵn sàng.";
@@ -277,7 +278,9 @@ async function startWelcomeLoop(chatId: number, runtime: RuntimeConfig, ticketId
   const enabled = String(await getSetting(WELCOME_ENABLED_KEY) || "true").toLowerCase() !== "false";
   if (!enabled) return;
   const template = (await getSetting(WELCOME_MESSAGE_KEY)) || DEFAULT_WELCOME_MESSAGE_TEMPLATE;
-  const staffName = WELCOME_STAFF_NAMES[Math.floor(Math.random() * WELCOME_STAFF_NAMES.length)] || "Nhân viên";
+  const staffNamesRaw = (await getSetting(WELCOME_STAFF_NAMES_KEY)) || DEFAULT_WELCOME_STAFF_NAMES.join("\n");
+  const staffNames = staffNamesRaw.split(/\n+/).map((item: string) => item.trim()).filter(Boolean);
+  const staffName = staffNames[Math.floor(Math.random() * staffNames.length)] || "Nhân viên";
   const existing = activeWelcomeTimers.get(ticketId);
   if (existing) {
     for (const timeoutId of existing.timeoutIds) clearTimeout(timeoutId);

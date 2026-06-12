@@ -7,12 +7,13 @@ export type RuntimeConfig = {
 };
 
 export async function getRuntimeConfig(): Promise<RuntimeConfig> {
-  const [storedToken, storedManagerGroupId] = await Promise.all([
+  const [storedToken, storedTokens, storedManagerGroupId] = await Promise.all([
     getSetting("BOT_TOKEN"),
+    getSetting("BOT_TOKENS"),
     getSetting("MANAGER_GROUP_ID")
   ]);
 
-  const botToken = storedToken || env.BOT_TOKEN;
+  const botToken = storedToken || storedTokens.split(/\n+/).map((item: string) => item.trim()).find(Boolean) || env.BOT_TOKEN;
   const managerGroupId = Number(storedManagerGroupId || env.MANAGER_GROUP_ID);
 
   if (!botToken) throw new Error("BOT_TOKEN is not configured");

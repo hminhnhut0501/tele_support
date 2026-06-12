@@ -177,6 +177,11 @@
                 <small>Token được lưu server-side, không bao giờ render ngược lại UI.</small>
               </div>
               <div class="settings-field wide">
+                <label>Danh sách BOT_TOKENS</label>
+                <textarea id="botTokens" placeholder="Mỗi dòng một token bot"></textarea>
+                <small>Có thể lưu nhiều token để quản lý. Hệ thống hiện dùng token đầu tiên làm token chạy chính.</small>
+              </div>
+              <div class="settings-field wide">
                 <label>ID nhóm nhận ticket</label>
                 <input id="managerGroupId" placeholder="Ví dụ -1003942912314" />
                 <small>Bot cần có quyền gửi tin nhắn/media trong nhóm này.</small>
@@ -233,10 +238,16 @@
               <textarea id="welcomeMessageTemplate" placeholder="⏳Đang kết nối với nhân viên hổ trợ..."></textarea>
               <small>Được gửi vào chat user ngay khi ticket mới tạo. Bot sẽ live edit trong 15 giây để tạo cảm giác đang kết nối.</small>
             </div>
+            <div class="settings-field wide">
+              <label>Danh sách nhân viên giả lập</label>
+              <textarea id="welcomeStaffNames" placeholder="Minh Nhựt&#10;Cún Support&#10;An Nhiên"></textarea>
+              <small>Mỗi dòng một tên. Preview sẽ lấy ngẫu nhiên 1 tên từ danh sách này.</small>
+            </div>
             <div class="actions">
               <button class="btn" onclick="saveWelcomeTemplate()">Lưu chào mừng</button>
               <button class="btn secondary" onclick="previewWelcomeTemplate()">Preview</button>
               <button class="btn secondary" onclick="resetWelcomeTemplate()">Khôi phục mặc định</button>
+              <button class="btn secondary" onclick="resetWelcomeStaff()">Reset nhân viên</button>
             </div>
             <div class="settings-checklist">
               <div class="check-row"><span><span class="dot warn" id="welcomeEnabledDot"></span>Hiệu ứng</span><b class="check-state warn" id="welcomeEnabledState">Chờ</b></div>
@@ -377,6 +388,7 @@ async function loadSummary(){
 async function loadSettings(){
   const data = await api('/admin-api/settings');
   $('managerGroupId').value=data.data.managerGroupId || '';
+  if($('botTokens')) $('botTokens').value=data.data.botTokens || '';
   if($('managerMessageTemplate')){
     const currentTemplate=$('managerMessageTemplate').value.trim();
     $('managerMessageTemplate').value=data.data.managerMessageTemplate || currentTemplate || defaultManagerMessageTemplate;
@@ -384,6 +396,10 @@ async function loadSettings(){
   if($('welcomeMessageTemplate')){
     const currentWelcome=$('welcomeMessageTemplate').value.trim();
     $('welcomeMessageTemplate').value=data.data.welcomeMessageTemplate || currentWelcome || '⏳Đang kết nối với nhân viên hổ trợ...';
+  }
+  if($('welcomeStaffNames')){
+    const currentStaff=$('welcomeStaffNames').value.trim();
+    $('welcomeStaffNames').value=data.data.welcomeStaffNames || currentStaff || 'Minh Nhựt\nCún Support\nAn Nhiên\nHà My\nKhải Hoàn';
   }
   if($('welcomeEnabled')) $('welcomeEnabled').checked = data.data.welcomeEnabled !== false;
   $('botToken').placeholder=data.data.hasBotToken?'Token đã lưu, nhập mới nếu muốn đổi':'Token mới nếu muốn đổi';
@@ -440,18 +456,23 @@ async function checkConnection(){
 async function saveWelcomeTemplate(){
   const welcomeMessageTemplate=$('welcomeMessageTemplate').value.trim();
   if(!welcomeMessageTemplate){toast('Welcome text không được để trống');return}
-  await api('/admin-api/settings',{method:'POST',body:JSON.stringify({welcomeMessageTemplate,welcomeEnabled:$('welcomeEnabled').checked})});
+  await api('/admin-api/settings',{method:'POST',body:JSON.stringify({
+    welcomeMessageTemplate,
+    welcomeEnabled:$('welcomeEnabled').checked,
+    welcomeStaffNames:$('welcomeStaffNames').value.trim()
+  })});
   toast('Đã lưu chào mừng');
   await loadSettings();
 }
 async function previewWelcomeTemplate(){
   const welcomeEnabled = $('welcomeEnabled') ? $('welcomeEnabled').checked : true;
   const welcomeMessageTemplate = $('welcomeMessageTemplate').value.trim() || '⏳Đang kết nối với nhân viên hổ trợ...';
+  const welcomeStaffNames = $('welcomeStaffNames').value.trim() || 'Minh Nhựt\nCún Support\nAn Nhiên';
   const previewBox = $('welcomeDetail');
   if (!previewBox) return;
   previewBox.textContent = 'Đang preview...';
   try{
-    const data = await api('/admin-api/settings/welcome-template/preview',{method:'POST',body:JSON.stringify({welcomeMessageTemplate,welcomeEnabled})});
+    const data = await api('/admin-api/settings/welcome-template/preview',{method:'POST',body:JSON.stringify({welcomeMessageTemplate,welcomeEnabled,welcomeStaffNames})});
     const frames = data.data?.frames || [];
     previewBox.innerHTML = '<strong>Preview:</strong><pre style="white-space:pre-wrap;margin:8px 0 0">'+esc(frames.join('\n\n---\n\n'))+'</pre>';
     setDot('welcomeEnabledDot', welcomeEnabled ? 'ok' : 'bad');
@@ -464,6 +485,12 @@ async function resetWelcomeTemplate(){
   const data=await api('/admin-api/settings/welcome-template/reset',{method:'POST',body:'{}'});
   $('welcomeMessageTemplate').value=data.data.welcomeMessageTemplate;
   toast('Đã khôi phục chào mừng mặc định');
+  await loadSettings();
+}
+async function resetWelcomeStaff(){
+  const data=await api('/admin-api/settings/welcome-staff/reset',{method:'POST',body:'{}'});
+  $('welcomeStaffNames').value=data.data.welcomeStaffNames;
+  toast('Đã khôi phục danh sách nhân viên');
   await loadSettings();
 }
 async function loadWebhookInfo(){
@@ -544,7 +571,19 @@ function templateReply(){const t=selected;$('replyText').value='Xin chào '+(t?.
 async function act(id,action){await api('/admin-api/tickets/'+encodeURIComponent(id)+'/action',{method:'POST',body:JSON.stringify({action})});toast('Đã cập nhật ticket');await loadDetail(id);await loadTickets()}
 async function reply(id){const text=$('replyText').value.trim();if(!text)return;await api('/admin-api/tickets/'+encodeURIComponent(id)+'/reply',{method:'POST',body:JSON.stringify({text})});toast('Đã gửi trả lời');await loadDetail(id)}
 async function copyText(text){await navigator.clipboard.writeText(String(text));toast('Đã copy')}
-async function saveSettings(){await api('/admin-api/settings',{method:'POST',body:JSON.stringify({botToken:$('botToken').value.trim(),managerGroupId:$('managerGroupId').value.trim()})});$('botToken').value='';toast('Đã lưu cấu hình bot');await loadSettings()}
+async function saveSettings(){
+  await api('/admin-api/settings',{
+    method:'POST',
+    body:JSON.stringify({
+      botToken:$('botToken').value.trim(),
+      botTokens:$('botTokens')?.value.trim() || '',
+      managerGroupId:$('managerGroupId').value.trim()
+    })
+  });
+  $('botToken').value='';
+  toast('Đã lưu cấu hình bot');
+  await loadSettings();
+}
 async function saveMessageTemplate(){
   const template=$('managerMessageTemplate').value.trim();
   if(!template){toast('Template không được để trống');return}
