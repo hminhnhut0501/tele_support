@@ -561,14 +561,31 @@ async function checkConnection(){
 async function saveWelcomeTemplate(){
   const welcomeMessageTemplate=$('welcomeMessageTemplate').value.trim();
   if(!welcomeMessageTemplate){toast('Welcome text không được để trống');return}
-  await api('/admin-api/settings',{method:'POST',body:JSON.stringify({
+  const payload = {
     welcomeMessageTemplate,
     welcomeFinalTemplate:$('welcomeFinalTemplate')?.value.trim() || '',
     welcomeEnabled:$('welcomeEnabled').checked,
     welcomeStaffNames:$('welcomeStaffNames').value.trim(),
     welcomeDurationSeconds:$('welcomeDurationSeconds')?.value.trim() || '',
     welcomeIntervalSeconds:$('welcomeIntervalSeconds')?.value.trim() || ''
-  })});
+  };
+  await api('/admin-api/settings',{method:'POST',body:JSON.stringify(payload)});
+  const verify = await api('/admin-api/settings');
+  const mismatch =
+    String(verify.data?.welcomeMessageTemplate || '').trim() !== String(payload.welcomeMessageTemplate).trim() ||
+    String(verify.data?.welcomeFinalTemplate || '').trim() !== String(payload.welcomeFinalTemplate).trim() ||
+    String(verify.data?.welcomeStaffNames || '').trim() !== String(payload.welcomeStaffNames).trim() ||
+    String(verify.data?.welcomeDurationSeconds || '').trim() !== String(payload.welcomeDurationSeconds).trim() ||
+    String(verify.data?.welcomeIntervalSeconds || '').trim() !== String(payload.welcomeIntervalSeconds).trim();
+  if(mismatch){
+    $('welcomeMessageTemplate').value = verify.data?.welcomeMessageTemplate || payload.welcomeMessageTemplate;
+    $('welcomeFinalTemplate').value = verify.data?.welcomeFinalTemplate || payload.welcomeFinalTemplate;
+    $('welcomeStaffNames').value = verify.data?.welcomeStaffNames || payload.welcomeStaffNames;
+    $('welcomeDurationSeconds').value = verify.data?.welcomeDurationSeconds || payload.welcomeDurationSeconds;
+    $('welcomeIntervalSeconds').value = verify.data?.welcomeIntervalSeconds || payload.welcomeIntervalSeconds;
+    toast('Lưu chưa khớp, giữ giá trị hiện tại trên UI.');
+    return;
+  }
   toast('Đã lưu chào mừng');
   await loadSettings();
 }
@@ -709,7 +726,13 @@ async function saveSettings(){
       botTokens:$('botTokens')?.value.trim() || '',
       managerGroupId:$('managerGroupId').value.trim(),
       supportStaffName:$('supportStaffName')?.value.trim() || '',
-      supportReplyTemplate:$('supportReplyTemplate')?.value.trim() || ''
+      supportReplyTemplate:$('supportReplyTemplate')?.value.trim() || '',
+      welcomeMessageTemplate:$('welcomeMessageTemplate')?.value.trim() || '',
+      welcomeFinalTemplate:$('welcomeFinalTemplate')?.value.trim() || '',
+      welcomeEnabled:$('welcomeEnabled')?.checked ?? true,
+      welcomeStaffNames:$('welcomeStaffNames')?.value.trim() || '',
+      welcomeDurationSeconds:$('welcomeDurationSeconds')?.value.trim() || '',
+      welcomeIntervalSeconds:$('welcomeIntervalSeconds')?.value.trim() || ''
     })
   });
   $('botToken').value='';
