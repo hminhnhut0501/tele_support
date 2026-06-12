@@ -353,7 +353,8 @@ async function relayUserMessageToManagerGroup(message: any, ticket: any, runtime
   const fullName = [from.first_name, from.last_name].filter(Boolean).join(" ") || from.username || "Unknown";
   let threadId = ticket.manager_topic_thread_id ? Number(ticket.manager_topic_thread_id) : null;
   if (inboxMode === SUPPORT_INBOX_MODE_FORUM && !threadId) {
-    const topicName = ticket.manager_topic_name || `${String(ticket.ticket_no || "TICKET")} - ${fullName}`.slice(0, 128);
+    const topicIdLabel = String(ticket.ticket_no || ticket.id || "TICKET");
+    const topicName = ticket.manager_topic_name || `${fullName} - ${topicIdLabel}`.slice(0, 128);
     try {
       const created = await createForumTopic(runtime.botToken, runtime.managerGroupId, topicName, { iconColor: DEFAULT_FORUM_TOPIC_COLOR });
       threadId = Number(created.message_thread_id);
