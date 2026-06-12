@@ -532,7 +532,12 @@ async function previewWelcomeTemplate(){
   if (!previewBox) return;
   previewBox.textContent = 'Đang preview...';
   try{
-    const data = await api('/admin-api/settings/welcome-template/preview',{method:'POST',body:JSON.stringify({welcomeMessageTemplate,welcomeEnabled,welcomeStaffNames})});
+    const data = await api('/admin-api/settings/welcome-template/preview',{method:'POST',body:JSON.stringify({
+      welcomeMessageTemplate,
+      welcomeEnabled,
+      welcomeStaffNames,
+      supportStaffName:$('supportStaffName')?.value.trim() || ''
+    })});
     const frames = data.data?.frames || [];
     previewBox.innerHTML = '<strong>Preview:</strong><pre style="white-space:pre-wrap;margin:8px 0 0">'+esc(frames.join('\n\n---\n\n'))+'</pre>';
     setDot('welcomeEnabledDot', welcomeEnabled ? 'ok' : 'bad');

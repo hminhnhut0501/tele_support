@@ -467,6 +467,8 @@ app.get("/admin-api/settings", async (request, reply) => {
   const storedWelcomeStaffNames = settings.get("WELCOME_STAFF_NAMES")?.value || "";
   const storedSupportReplyTemplate = settings.get("SUPPORT_REPLY_TEMPLATE")?.value || "";
   const storedSupportStaffName = settings.get("SUPPORT_STAFF_NAME")?.value || "";
+  const welcomeStaffNames = storedWelcomeStaffNames || DEFAULT_WELCOME_STAFF_NAMES;
+  const supportStaffName = storedSupportStaffName || "";
   return {
     ok: true,
     data: {
@@ -476,9 +478,11 @@ app.get("/admin-api/settings", async (request, reply) => {
       managerMessageTemplate: storedMessageTemplate || DEFAULT_MANAGER_MESSAGE_TEMPLATE,
       welcomeMessageTemplate: storedWelcomeTemplate || DEFAULT_WELCOME_MESSAGE_TEMPLATE,
       welcomeEnabled: storedWelcomeEnabled ? storedWelcomeEnabled === "true" : true,
-      welcomeStaffNames: storedWelcomeStaffNames || DEFAULT_WELCOME_STAFF_NAMES,
+      welcomeStaffNames: supportStaffName
+        ? [supportStaffName, ...welcomeStaffNames.split(/\n+/).map((item: string) => item.trim()).filter(Boolean).filter((item: string) => item !== supportStaffName)].join("\n")
+        : welcomeStaffNames,
       supportReplyTemplate: storedSupportReplyTemplate || DEFAULT_SUPPORT_REPLY_TEMPLATE,
-      supportStaffName: storedSupportStaffName || "",
+      supportStaffName,
       publicBaseUrl: env.PUBLIC_BASE_URL
     }
   };
@@ -521,6 +525,9 @@ app.post("/admin-api/settings", async (request, reply) => {
   }
   if (supportStaffName) {
     await setSetting("SUPPORT_STAFF_NAME", supportStaffName);
+    const currentWelcomeStaff = (await getSettings(["WELCOME_STAFF_NAMES"])).get("WELCOME_STAFF_NAMES")?.value || DEFAULT_WELCOME_STAFF_NAMES;
+    const syncedWelcomeStaffNames = [supportStaffName, ...currentWelcomeStaff.split(/\n+/).map((item: string) => item.trim()).filter(Boolean).filter((item: string) => item !== supportStaffName)].join("\n");
+    await setSetting("WELCOME_STAFF_NAMES", syncedWelcomeStaffNames);
   }
 
   await recordEvent({ eventType: "settings_updated", payload: { changed: { botToken: Boolean(botToken), botTokens: Boolean(botTokens), managerGroupId: Boolean(managerGroupId), managerMessageTemplate: Boolean(managerMessageTemplate), welcomeMessageTemplate: Boolean(welcomeMessageTemplate), welcomeEnabled: typeof welcomeEnabled === "boolean", supportReplyTemplate: Boolean(supportReplyTemplate), supportStaffName: Boolean(supportStaffName) } } });
@@ -553,7 +560,14 @@ app.post("/admin-api/settings/welcome-template/preview", async (request, reply) 
   const body = request.body as any;
   const welcomeEnabled = typeof body?.welcomeEnabled === "boolean" ? body.welcomeEnabled : true;
   const welcomeMessageTemplate = String(body?.welcomeMessageTemplate || DEFAULT_WELCOME_MESSAGE_TEMPLATE).trim();
-  const welcomeStaffNames = String(body?.welcomeStaffNames || DEFAULT_WELCOME_STAFF_NAMES).split(/\n+/).map((item: string) => item.trim()).filter(Boolean);
+  const supportStaffName = String(body?.supportStaffName || "").trim();
+  const welcomeStaffNames = String(body?.welcomeStaffNames || DEFAULT_WELCOME_STAFF_NAMES)
+    .split(/\n+/)
+    .map((item: string) => item.trim())
+    .filter(Boolean);
+  if (supportStaffName && !welcomeStaffNames.includes(supportStaffName)) {
+    welcomeStaffNames.unshift(supportStaffName);
+  }
   const staffName = welcomeStaffNames[Math.floor(Math.random() * welcomeStaffNames.length)] || "Nhân viên";
   const frames = [
     welcomeMessageTemplate,
