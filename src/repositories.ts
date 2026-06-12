@@ -48,6 +48,8 @@ export async function createTicket(
     chatId?: number;
     username?: string | null;
     fullName?: string | null;
+    managerTopicThreadId?: number | null;
+    managerTopicName?: string | null;
   }
 ) {
   const ticketNo = `T${new Date().toISOString().replace(/\D/g, "").slice(0, 14)}`;
@@ -60,6 +62,8 @@ export async function createTicket(
       chat_id: snapshot?.chatId ?? null,
       username: snapshot?.username ?? null,
       full_name: snapshot?.fullName ?? null,
+      manager_topic_thread_id: snapshot?.managerTopicThreadId ?? null,
+      manager_topic_name: snapshot?.managerTopicName ?? null,
       subject: subject ?? null,
       status: "open"
     })
@@ -131,6 +135,49 @@ export async function findMessageByManagerReplyMessageId(managerReplyMessageId: 
     .order("created_at", { ascending: false })
     .limit(1)
     .maybeSingle();
+  if (error) throw error;
+  return data;
+}
+
+export async function findTicketByManagerTopicThreadId(managerTopicThreadId: number) {
+  const { data, error } = await supabase
+    .from("tickets")
+    .select("*")
+    .eq("manager_topic_thread_id", managerTopicThreadId)
+    .maybeSingle();
+  if (error) throw error;
+  return data;
+}
+
+export async function updateTicketTopic(
+  ticketId: string,
+  input: { managerTopicThreadId?: number | null; managerTopicName?: string | null; managerTopicMessageId?: number | null }
+) {
+  const { data, error } = await supabase
+    .from("tickets")
+    .update({
+      ...(typeof input.managerTopicThreadId !== "undefined" ? { manager_topic_thread_id: input.managerTopicThreadId } : {}),
+      ...(typeof input.managerTopicName !== "undefined" ? { manager_topic_name: input.managerTopicName } : {}),
+      ...(typeof input.managerTopicMessageId !== "undefined" ? { manager_topic_message_id: input.managerTopicMessageId } : {}),
+      updated_at: new Date().toISOString()
+    })
+    .eq("id", ticketId)
+    .select("*")
+    .single();
+  if (error) throw error;
+  return data;
+}
+
+export async function updateTicketNo(ticketId: string, ticketNo: string) {
+  const { data, error } = await supabase
+    .from("tickets")
+    .update({
+      ticket_no: ticketNo,
+      updated_at: new Date().toISOString()
+    })
+    .eq("id", ticketId)
+    .select("*")
+    .single();
   if (error) throw error;
   return data;
 }

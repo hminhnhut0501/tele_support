@@ -135,10 +135,12 @@ If Vercel shows `Failed to fetch`:
 ## MVP behavior
 
 - User messages in private chat create or reuse an open ticket
-- Bot forwards each message to the manager group
-- Manager replies in the group, bot forwards the reply back to the user
+- Bot can operate in classic group mode or forum topic mode
+- In forum mode, each new ticket creates a dedicated topic in the manager group
+- Manager replies inside the topic, bot forwards the reply back to the user
+- /close closes the ticket and topic, /delete deletes the topic and closes the ticket
 - Media relay uses Telegram `copyMessage`
-- `/ticket`, `/close`, and `/reopen` work in the manager group
+- `/ticket`, `/close`, `/reopen`, and `/delete` work in the manager group
 - Inline buttons support close, reopen, reply template, copy user id, and jump to user
 - Telegram update ids are stored in `processed_updates` to reduce duplicate processing
 - Operational events are stored in `events`

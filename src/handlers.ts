@@ -3,6 +3,7 @@ import {
   closeTicket,
   createTicket,
   findMessageByManagerReplyMessageId,
+  findTicketByManagerTopicThreadId,
   getOpenTicketByUserId,
   getSetting,
   getTicketById,
@@ -13,10 +14,12 @@ import {
   listEvents,
   recordProcessedUpdate,
   reopenTicket,
+  updateTicketTopic,
+  updateTicketNo,
   upsertUser
 } from "./repositories.js";
 import { formatTicketCard, renderSupportReplyTemplate } from "./telegram-format.js";
-import { answerCallbackQuery, copyMessage, editMessageText, sendMessage } from "./lib/telegram.js";
+import { answerCallbackQuery, closeForumTopic, copyMessage, createForumTopic, deleteForumTopic, editForumTopic, editMessageText, reopenForumTopic, sendMessage } from "./lib/telegram.js";
 import { getRuntimeConfig, type RuntimeConfig } from "./runtime-config.js";
 import { DEFAULT_MANAGER_MESSAGE_TEMPLATE, renderManagerMessageTemplate } from "./message-template.js";
 
@@ -34,6 +37,10 @@ const DEFAULT_WELCOME_DURATION_SECONDS = 15;
 const DEFAULT_WELCOME_INTERVAL_SECONDS = 5;
 const DEFAULT_WELCOME_FINAL_TEMPLATE = "✅Đã kết nối với nhân viên hỗ trợ.\n👤 Nhân viên: {staff_name}\n💬 Nhân viên sẽ phản hồi ngay khi sẵn sàng.";
 const activeWelcomeTimers = new Map<string, { timeoutIds: NodeJS.Timeout[]; messageId?: number; chatId: number }>();
+const DEFAULT_FORUM_TOPIC_COLOR = 0x6FB9F0;
+const SUPPORT_INBOX_MODE_KEY = "SUPPORT_INBOX_MODE";
+const SUPPORT_INBOX_MODE_GROUP = "group";
+const SUPPORT_INBOX_MODE_FORUM = "forum";
 
 function ticketKeyboard(ticketId: string, status: string, userId: string): { inline_keyboard: InlineButton[][] } {
   const rows: InlineButton[][] = [];
@@ -140,7 +147,16 @@ async function handlePrivateMessage(message: any, runtime: RuntimeConfig) {
 async function handleManagerGroupMessage(message: any, runtime: RuntimeConfig) {
   if (message.text?.startsWith("/close")) return handleCloseCommand(message);
   if (message.text?.startsWith("/reopen")) return handleReopenCommand(message);
+  if (message.text?.startsWith("/delete")) return handleDeleteCommand(message, runtime);
   if (message.text?.startsWith("/ticket")) return handleTicketCommand(message, runtime);
+
+  const threadId = typeof message.message_thread_id === "number" ? message.message_thread_id : null;
+  if (threadId) {
+    const topicTicket = await findTicketByManagerTopicThreadId(threadId);
+    if (topicTicket) {
+      return handleTopicReply(message, runtime, topicTicket);
+    }
+  }
 
   if (!message.reply_to_message?.message_id) {
     return { ok: true, ignored: true };
@@ -182,9 +198,43 @@ async function handleManagerGroupMessage(message: any, runtime: RuntimeConfig) {
   return { ok: true, sent_message_id: sent.message_id };
 }
 
+async function handleTopicReply(message: any, runtime: RuntimeConfig, ticketRow: any) {
+  const { data: userRow, error: userError } = await supabase
+    .from("users")
+    .select("chat_id")
+    .eq("id", ticketRow.user_id)
+    .single();
+  if (userError) throw userError;
+
+  const sent = await relayManagerReplyToUser(message, Number(userRow.chat_id), runtime, ticketRow.id);
+  const replyText = message.text ?? message.caption ?? "";
+  await stopWelcomeLoop(ticketRow.id, runtime, Number(userRow.chat_id));
+
+  await insertMessage({
+    ticket_id: ticketRow.id,
+    direction: "admin_to_user",
+    telegram_message_id: message.message_id,
+    manager_topic_message_id: message.message_id,
+    text: replyText,
+    payload: message
+  });
+  await recordEvent({ eventType: "admin_reply_delivered", ticketId: ticketRow.id, payload: { sent_message_id: sent.message_id, source: "forum_topic" } });
+  return { ok: true, sent_message_id: sent.message_id, ticket_id: ticketRow.id };
+}
+
 async function handleCloseCommand(message: any) {
   const replyId = message.reply_to_message?.message_id;
-  if (!replyId) return { ok: false, error: "Use /close as a reply to a ticket message." };
+  const threadId = typeof message.message_thread_id === "number" ? message.message_thread_id : null;
+  if (!replyId && !threadId) return { ok: false, error: "Use /close as a reply or inside a ticket topic." };
+  if (threadId) {
+    const ticket = await findTicketByManagerTopicThreadId(threadId);
+    if (!ticket) return { ok: false, error: "No ticket found for this topic." };
+    const runtime = await getRuntimeConfig();
+    await closeTicket(ticket.id);
+    await closeForumTopic(runtime.botToken, runtime.managerGroupId, threadId);
+    await recordEvent({ eventType: "ticket_closed", ticketId: ticket.id, payload: { source: "telegram_command", mode: "forum_topic" } });
+    return { ok: true, closed_ticket_id: ticket.id };
+  }
   const original = await findMessageByManagerReplyMessageId(replyId);
   if (!original) return { ok: false, error: "No ticket found for this reply." };
   await closeTicket(original.ticket_id);
@@ -194,12 +244,33 @@ async function handleCloseCommand(message: any) {
 
 async function handleReopenCommand(message: any) {
   const replyId = message.reply_to_message?.message_id;
-  if (!replyId) return { ok: false, error: "Use /reopen as a reply to a ticket message." };
+  const threadId = typeof message.message_thread_id === "number" ? message.message_thread_id : null;
+  if (!replyId && !threadId) return { ok: false, error: "Use /reopen as a reply or inside a ticket topic." };
+  if (threadId) {
+    const ticket = await findTicketByManagerTopicThreadId(threadId);
+    if (!ticket) return { ok: false, error: "No ticket found for this topic." };
+    const runtime = await getRuntimeConfig();
+    await reopenTicket(ticket.id);
+    await reopenForumTopic(runtime.botToken, runtime.managerGroupId, threadId);
+    await recordEvent({ eventType: "ticket_reopened", ticketId: ticket.id, payload: { source: "telegram_command", mode: "forum_topic" } });
+    return { ok: true, reopened_ticket_id: ticket.id };
+  }
   const original = await findMessageByManagerReplyMessageId(replyId);
   if (!original) return { ok: false, error: "No ticket found for this reply." };
   await reopenTicket(original.ticket_id);
   await recordEvent({ eventType: "ticket_reopened", ticketId: original.ticket_id, payload: { source: "telegram_command" } });
   return { ok: true, reopened_ticket_id: original.ticket_id };
+}
+
+async function handleDeleteCommand(message: any, runtime: RuntimeConfig) {
+  const threadId = typeof message.message_thread_id === "number" ? message.message_thread_id : null;
+  if (!threadId) return { ok: false, error: "Use /delete inside a ticket topic." };
+  const ticket = await findTicketByManagerTopicThreadId(threadId);
+  if (!ticket) return { ok: false, error: "No ticket found for this topic." };
+  await deleteForumTopic(runtime.botToken, runtime.managerGroupId, threadId);
+  await closeTicket(ticket.id);
+  await recordEvent({ eventType: "ticket_deleted", ticketId: ticket.id, payload: { source: "telegram_command", mode: "forum_topic" } });
+  return { ok: true, deleted_ticket_id: ticket.id };
 }
 
 async function handleTicketCommand(message: any, runtime: RuntimeConfig) {
@@ -219,7 +290,8 @@ async function handleTicketCommand(message: any, runtime: RuntimeConfig) {
   }
   const messages = await listMessages(ticket.id, 8);
   await sendMessage(runtime.botToken, runtime.managerGroupId, formatTicketCard(ticket, messages), {
-    replyMarkup: ticketKeyboard(ticket.id, ticket.status, String(ticket.telegram_user_id))
+    replyMarkup: ticketKeyboard(ticket.id, ticket.status, String(ticket.telegram_user_id)),
+    messageThreadId: ticket.manager_topic_thread_id ? Number(ticket.manager_topic_thread_id) : undefined
   });
   return { ok: true, ticket_id: ticket.id };
 }
@@ -236,12 +308,15 @@ async function handleCallbackQuery(callbackQuery: any, runtime: RuntimeConfig) {
 
   const ticket = await getTicketById(ticketId);
   const messages = await listMessages(ticketId, 8);
+  const threadId = ticket.manager_topic_thread_id ? Number(ticket.manager_topic_thread_id) : undefined;
 
   if (action === "close") {
     await closeTicket(ticketId);
+    if (threadId) await closeForumTopic(runtime.botToken, runtime.managerGroupId, threadId);
     await recordEvent({ eventType: "ticket_closed", ticketId, payload: { source: "inline_button" } });
   } else if (action === "reopen") {
     await reopenTicket(ticketId);
+    if (threadId) await reopenForumTopic(runtime.botToken, runtime.managerGroupId, threadId);
     await recordEvent({ eventType: "ticket_reopened", ticketId, payload: { source: "inline_button" } });
   } else if (action === "copyuid") {
     await sendMessage(runtime.botToken, chatId, `<code>${ticket.telegram_user_id}</code>`);
@@ -264,7 +339,8 @@ async function handleCallbackQuery(callbackQuery: any, runtime: RuntimeConfig) {
 
   const updatedTicket = await getTicketById(ticketId);
   await sendMessage(runtime.botToken, chatId, formatTicketCard(updatedTicket, messages), {
-    replyMarkup: ticketKeyboard(updatedTicket.id, updatedTicket.status, String(updatedTicket.telegram_user_id))
+    replyMarkup: ticketKeyboard(updatedTicket.id, updatedTicket.status, String(updatedTicket.telegram_user_id)),
+    messageThreadId: updatedTicket.manager_topic_thread_id ? Number(updatedTicket.manager_topic_thread_id) : undefined
   });
   if (callbackQuery.id) await answerCallbackQuery(runtime.botToken, callbackQuery.id, "Updated");
   return { ok: true };
@@ -272,8 +348,18 @@ async function handleCallbackQuery(callbackQuery: any, runtime: RuntimeConfig) {
 
 async function relayUserMessageToManagerGroup(message: any, ticket: any, runtime: RuntimeConfig) {
   const template = (await getSetting("MANAGER_MESSAGE_TEMPLATE")) || DEFAULT_MANAGER_MESSAGE_TEMPLATE;
+  const inboxMode = String((await getSetting(SUPPORT_INBOX_MODE_KEY)) || SUPPORT_INBOX_MODE_GROUP).toLowerCase();
   const from = message.from ?? {};
   const fullName = [from.first_name, from.last_name].filter(Boolean).join(" ") || from.username || "Unknown";
+  let threadId = ticket.manager_topic_thread_id ? Number(ticket.manager_topic_thread_id) : null;
+  if (inboxMode === SUPPORT_INBOX_MODE_FORUM && !threadId) {
+    const topicName = ticket.manager_topic_name || `${String(ticket.ticket_no || "TICKET")} - ${fullName}`.slice(0, 128);
+    const created = await createForumTopic(runtime.botToken, runtime.managerGroupId, topicName, { iconColor: DEFAULT_FORUM_TOPIC_COLOR });
+    threadId = Number(created.message_thread_id);
+    await updateTicketTopic(ticket.id, { managerTopicThreadId: threadId, managerTopicName: created.name || topicName });
+    await updateTicketNo(ticket.id, String(threadId));
+    await recordEvent({ eventType: "forum_topic_created", ticketId: ticket.id, payload: { message_thread_id: threadId, topic_name: created.name || topicName } });
+  }
   const caption = escapeHtml(
     renderManagerMessageTemplate(template, {
       ticket_no: String(ticket.ticket_no || "TICKET"),
@@ -287,8 +373,8 @@ async function relayUserMessageToManagerGroup(message: any, ticket: any, runtime
   );
   const sent =
     message.text
-      ? await sendMessage(runtime.botToken, runtime.managerGroupId, caption)
-      : await copyMessage(runtime.botToken, runtime.managerGroupId, message.chat.id, message.message_id, { caption });
+      ? await sendMessage(runtime.botToken, runtime.managerGroupId, caption, { messageThreadId: threadId ?? undefined })
+      : await copyMessage(runtime.botToken, runtime.managerGroupId, message.chat.id, message.message_id, { caption, messageThreadId: threadId ?? undefined });
 
   return sent;
 }

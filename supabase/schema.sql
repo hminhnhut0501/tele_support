@@ -19,6 +19,9 @@ create table if not exists public.tickets (
   chat_id bigint,
   username text,
   full_name text,
+  manager_topic_thread_id bigint,
+  manager_topic_name text,
+  manager_topic_message_id bigint,
   status text not null default 'open',
   subject text,
   created_at timestamptz not null default now(),
@@ -31,6 +34,9 @@ alter table public.tickets add column if not exists telegram_user_id bigint;
 alter table public.tickets add column if not exists chat_id bigint;
 alter table public.tickets add column if not exists username text;
 alter table public.tickets add column if not exists full_name text;
+alter table public.tickets add column if not exists manager_topic_thread_id bigint;
+alter table public.tickets add column if not exists manager_topic_name text;
+alter table public.tickets add column if not exists manager_topic_message_id bigint;
 alter table public.tickets add column if not exists updated_at timestamptz not null default now();
 
 create table if not exists public.messages (
@@ -39,6 +45,7 @@ create table if not exists public.messages (
   direction text not null,
   telegram_message_id bigint,
   manager_group_message_id bigint,
+  manager_topic_message_id bigint,
   reply_to_manager_message_id bigint,
   text text,
   payload jsonb not null default '{}'::jsonb,

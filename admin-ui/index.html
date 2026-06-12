@@ -137,6 +137,7 @@
           <button id="settingsTabConnection" class="active" onclick="setSettingsTab('connection')">Kết nối</button>
           <button id="settingsTabBot" onclick="setSettingsTab('bot')">Bot</button>
           <button id="settingsTabMessages" onclick="setSettingsTab('messages')">Hiển thị tin nhắn</button>
+          <button id="settingsTabForum" onclick="setSettingsTab('forum')">Forum topics</button>
           <button id="settingsTabWelcome" onclick="setSettingsTab('welcome')">Chào mừng</button>
         </div>
         <div id="settingsPanelConnection" class="panel">
@@ -239,6 +240,23 @@
             <div class="composer-card">
               <strong>Ví dụ media</strong>
               <p class="muted">Ảnh/video/file sẽ được copy sang group bằng Telegram copyMessage. Caption sẽ chứa header ticket, caption gốc nếu có, và hướng dẫn reply.</p>
+            </div>
+          </div>
+        </div>
+        <div id="settingsPanelForum" class="panel hidden">
+          <div class="panel-head"><h2>Forum topics</h2><span class="muted">Mỗi ticket một topic</span></div>
+          <div class="panel-body settings-card">
+            <div class="settings-field wide">
+              <label>Chế độ inbox support</label>
+              <select id="supportInboxMode">
+                <option value="group">Group cũ - reply theo message</option>
+                <option value="forum">Forum topic - mỗi ticket một topic</option>
+              </select>
+              <small>Chọn forum khi group manager đã bật Topics và bot có quyền manage topics. Ticket mới sẽ tự tạo topic riêng.</small>
+            </div>
+            <div class="composer-card">
+              <strong>Quy ước topic</strong>
+              <p class="muted">Trong topic bạn chỉ cần reply bình thường. `/close` đóng ticket và topic, `/reopen` mở lại, `/delete` xóa topic kèm đóng ticket.</p>
             </div>
           </div>
         </div>
@@ -351,12 +369,14 @@ function setSettingsTab(tab){
   $('settingsTabConnection').classList.toggle('active',tab==='connection');
   $('settingsTabBot').classList.toggle('active',tab==='bot');
   $('settingsTabMessages').classList.toggle('active',tab==='messages');
+  if($('settingsTabForum')) $('settingsTabForum').classList.toggle('active',tab==='forum');
   if($('settingsTabWelcome')) $('settingsTabWelcome').classList.toggle('active',tab==='welcome');
   $('settingsPanelConnection').classList.toggle('hidden',tab!=='connection');
   $('settingsPanelBot').classList.toggle('hidden',tab!=='bot');
   $('settingsPanelMessages').classList.toggle('hidden',tab!=='messages');
+  if($('settingsPanelForum')) $('settingsPanelForum').classList.toggle('hidden',tab!=='forum');
   if($('settingsPanelWelcome')) $('settingsPanelWelcome').classList.toggle('hidden',tab!=='welcome');
-  ['settingsPanelConnection','settingsPanelBot','settingsPanelMessages','settingsPanelWelcome'].forEach(id=>{
+  ['settingsPanelConnection','settingsPanelBot','settingsPanelMessages','settingsPanelForum','settingsPanelWelcome'].forEach(id=>{
     const node=$(id);
     if(node && !node.classList.contains('hidden')){
       node.classList.remove('entering');
@@ -452,6 +472,7 @@ async function loadSummary(){
 async function loadSettings(){
   const data = await api('/admin-api/settings');
   $('managerGroupId').value=data.data.managerGroupId || '';
+  if($('supportInboxMode')) $('supportInboxMode').value=data.data.supportInboxMode || 'group';
   if($('botTokens')) $('botTokens').value=data.data.botTokens || '';
   if($('managerMessageTemplate')){
     const currentTemplate=$('managerMessageTemplate').value.trim();
@@ -717,6 +738,7 @@ async function saveSettings(){
       botToken:$('botToken').value.trim(),
       botTokens:$('botTokens')?.value.trim() || '',
       managerGroupId:$('managerGroupId').value.trim(),
+      supportInboxMode:$('supportInboxMode')?.value || 'group',
       supportStaffName:$('supportStaffName')?.value.trim() || '',
       supportReplyTemplate:$('supportReplyTemplate')?.value.trim() || '',
       welcomeMessageTemplate:$('welcomeMessageTemplate')?.value.trim() || '',

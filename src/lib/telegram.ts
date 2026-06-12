@@ -43,7 +43,7 @@ export function sendMessage(
   token: string,
   chatId: number,
   text: string,
-  options?: { replyToMessageId?: number; replyMarkup?: unknown }
+  options?: { replyToMessageId?: number; replyMarkup?: unknown; messageThreadId?: number }
 ) {
   return telegramFetch<{ message_id: number }>(token, "sendMessage", {
     chat_id: chatId,
@@ -51,6 +51,7 @@ export function sendMessage(
     parse_mode: "HTML",
     disable_web_page_preview: true,
     ...(options?.replyToMessageId ? { reply_to_message_id: options.replyToMessageId } : {}),
+    ...(options?.messageThreadId ? { message_thread_id: options.messageThreadId } : {}),
     ...(options?.replyMarkup ? { reply_markup: options.replyMarkup } : {})
   });
 }
@@ -60,7 +61,7 @@ export function copyMessage(
   chatId: number,
   fromChatId: number,
   messageId: number,
-  options?: { caption?: string; replyToMessageId?: number; replyMarkup?: unknown }
+  options?: { caption?: string; replyToMessageId?: number; replyMarkup?: unknown; messageThreadId?: number }
 ) {
   return telegramFetch<{ message_id: number }>(token, "copyMessage", {
     chat_id: chatId,
@@ -68,6 +69,7 @@ export function copyMessage(
     message_id: messageId,
     ...(options?.caption ? { caption: options.caption, parse_mode: "HTML" } : {}),
     ...(options?.replyToMessageId ? { reply_to_message_id: options.replyToMessageId } : {}),
+    ...(options?.messageThreadId ? { message_thread_id: options.messageThreadId } : {}),
     ...(options?.replyMarkup ? { reply_markup: options.replyMarkup } : {})
   });
 }
@@ -93,6 +95,50 @@ export function editMessageText(
     parse_mode: "HTML",
     disable_web_page_preview: true,
     ...(options?.replyMarkup ? { reply_markup: options.replyMarkup } : {})
+  });
+}
+
+export function createForumTopic(
+  token: string,
+  chatId: number,
+  name: string,
+  options?: { iconColor?: number; iconCustomEmojiId?: string }
+) {
+  return telegramFetch<{ message_thread_id: number; name: string; icon_color?: number; icon_custom_emoji_id?: string }>(
+    token,
+    "createForumTopic",
+    {
+      chat_id: chatId,
+      name,
+      ...(options?.iconColor ? { icon_color: options.iconColor } : {}),
+      ...(options?.iconCustomEmojiId ? { icon_custom_emoji_id: options.iconCustomEmojiId } : {})
+    }
+  );
+}
+
+export function closeForumTopic(token: string, chatId: number, messageThreadId: number) {
+  return telegramFetch<boolean>(token, "closeForumTopic", { chat_id: chatId, message_thread_id: messageThreadId });
+}
+
+export function reopenForumTopic(token: string, chatId: number, messageThreadId: number) {
+  return telegramFetch<boolean>(token, "reopenForumTopic", { chat_id: chatId, message_thread_id: messageThreadId });
+}
+
+export function deleteForumTopic(token: string, chatId: number, messageThreadId: number) {
+  return telegramFetch<boolean>(token, "deleteForumTopic", { chat_id: chatId, message_thread_id: messageThreadId });
+}
+
+export function editForumTopic(
+  token: string,
+  chatId: number,
+  messageThreadId: number,
+  options?: { name?: string; iconCustomEmojiId?: string }
+) {
+  return telegramFetch<boolean>(token, "editForumTopic", {
+    chat_id: chatId,
+    message_thread_id: messageThreadId,
+    ...(typeof options?.name === "string" ? { name: options.name } : {}),
+    ...(typeof options?.iconCustomEmojiId === "string" ? { icon_custom_emoji_id: options.iconCustomEmojiId } : {})
   });
 }
 
