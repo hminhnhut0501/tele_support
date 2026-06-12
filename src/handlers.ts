@@ -84,6 +84,7 @@ export async function handleTelegramUpdate(update: any) {
 }
 
 async function handlePrivateMessage(message: any, runtime: RuntimeConfig) {
+  const isStartCommand = String(message.text || "").trim().startsWith("/start");
   const user = await upsertUser({
     telegramUserId: message.from.id,
     chatId: message.chat.id,
@@ -93,6 +94,19 @@ async function handlePrivateMessage(message: any, runtime: RuntimeConfig) {
   });
 
   const existingOpenTicket = await getOpenTicketByUserId(user.id);
+  if (isStartCommand) {
+    const ticket =
+      existingOpenTicket ??
+      (await createTicket(user.id, "Start conversation", {
+        telegramUserId: message.from.id,
+        chatId: message.chat.id,
+        username: message.from.username ?? null,
+        fullName: [message.from.first_name, message.from.last_name].filter(Boolean).join(" ") || null
+      }));
+    void startWelcomeLoop(message.chat.id, runtime, ticket.id);
+    return { ok: true, start_command: true, ticket_id: ticket.id };
+  }
+
   const ticket =
     existingOpenTicket ??
     (await createTicket(user.id, message.text ?? message.caption ?? "", {
