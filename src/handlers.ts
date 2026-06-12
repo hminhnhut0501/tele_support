@@ -10,6 +10,7 @@ import {
   listMessages,
   listTickets,
   recordEvent,
+  listEvents,
   recordProcessedUpdate,
   reopenTicket,
   upsertUser
@@ -147,7 +148,7 @@ async function handleManagerGroupMessage(message: any, runtime: RuntimeConfig) {
     .single();
   if (userError) throw userError;
 
-  const sent = await relayManagerReplyToUser(message, Number(userRow.chat_id), runtime);
+  const sent = await relayManagerReplyToUser(message, Number(userRow.chat_id), runtime, original.ticket_id);
   const replyText = message.text ?? message.caption ?? "";
   await stopWelcomeLoop(original.ticket_id, runtime, Number(userRow.chat_id));
 
@@ -300,6 +301,7 @@ async function startWelcomeLoop(chatId: number, runtime: RuntimeConfig, ticketId
   await sendOnce();
 
   const finalText = WELCOME_MESSAGE_DONE_TEXT.replace("{staff_name}", staffName);
+  await recordEvent({ eventType: "welcome_started", ticketId, payload: { staff_name: staffName } });
   const frames = [template, `${template} ·`, `${template} ··`, finalText];
   for (let i = 1; i < frames.length; i += 1) {
     const timeoutId = setTimeout(() => {
@@ -336,10 +338,11 @@ async function stopWelcomeLoop(ticketId: string, runtime: RuntimeConfig, userCha
   }
 }
 
-async function relayManagerReplyToUser(message: any, userChatId: number, runtime: RuntimeConfig) {
+async function relayManagerReplyToUser(message: any, userChatId: number, runtime: RuntimeConfig, ticketId?: string) {
   const replyText = message.text ?? message.caption ?? "";
   const supportReplyTemplate = (await getSetting("SUPPORT_REPLY_TEMPLATE")) || DEFAULT_SUPPORT_REPLY_TEMPLATE;
-  const supportStaffName = (await getSetting("SUPPORT_STAFF_NAME")) || message.from?.first_name || message.from?.username || "Support";
+  const supportStaffName =
+    (await resolveSupportStaffName(ticketId)) || (await getSetting("SUPPORT_STAFF_NAME")) || message.from?.first_name || message.from?.username || "Support";
   const formattedReply = renderSupportReplyTemplate(supportReplyTemplate, {
     staff_name: String(supportStaffName),
     text: String(replyText)
@@ -350,6 +353,16 @@ async function relayManagerReplyToUser(message: any, userChatId: number, runtime
   return copyMessage(runtime.botToken, Number(userChatId), message.chat.id, message.message_id, {
     caption: formattedReply
   });
+}
+
+async function resolveSupportStaffName(ticketId?: string) {
+  if (!ticketId) return "";
+  const events = await listEvents(ticketId, 20);
+  const welcomeEvent = events.find((event) => {
+    const payload = event.payload as any;
+    return event.event_type === "welcome_started" && payload && typeof payload.staff_name === "string";
+  });
+  return String((welcomeEvent?.payload as any)?.staff_name || "");
 }
 
 function escapeHtml(value: string) {

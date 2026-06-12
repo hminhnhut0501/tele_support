@@ -59,6 +59,7 @@ const TEST_GROUP_SENT_TEXT = "Đã gửi test message vào group.";
 const DEFAULT_WELCOME_MESSAGE_TEMPLATE = "⏳Đang kết nối với nhân viên hổ trợ...\n👤 Nhân viên: Minh Nhựt\n⏱️ Vui lòng chờ trong giây lát...";
 const DEFAULT_WELCOME_STAFF_NAMES = ["Minh Nhựt", "Cún Support", "An Nhiên", "Hà My", "Khải Hoàn"].join("\n");
 const DEFAULT_SUPPORT_REPLY_TEMPLATE = "👤 {staff_name}\n\nSupport reply:\n{text}";
+const DEFAULT_SUPPORT_STAFF_NAME = "Support";
 
 await app.register(helmet, {
   contentSecurityPolicy: {
@@ -690,7 +691,13 @@ app.post("/admin-api/tickets/:id/reply", async (request, reply) => {
     const runtime = await getRuntimeConfig();
     const supportReplyTemplate = (await getSettings(["SUPPORT_REPLY_TEMPLATE", "SUPPORT_STAFF_NAME"]));
     const replyTemplate = supportReplyTemplate.get("SUPPORT_REPLY_TEMPLATE")?.value || DEFAULT_SUPPORT_REPLY_TEMPLATE;
-    const staffName = supportReplyTemplate.get("SUPPORT_STAFF_NAME")?.value || "Support";
+    const supportStaffName = supportReplyTemplate.get("SUPPORT_STAFF_NAME")?.value || DEFAULT_SUPPORT_STAFF_NAME;
+    const events = await listEvents(ticketId, 20);
+    const welcomeEvent = events.find((event) => {
+      const payload = event.payload as any;
+      return event.event_type === "welcome_started" && payload && typeof payload.staff_name === "string";
+    });
+    const staffName = String((welcomeEvent?.payload as any)?.staff_name || supportStaffName);
     await sendMessage(runtime.botToken, Number(userRow.chat_id), renderSupportReplyTemplate(replyTemplate, { staff_name: staffName, text: String(text) }));
     await supabase.from("messages").insert({
       ticket_id: ticketId,
