@@ -153,6 +153,14 @@ export async function listTickets(limit = 50, status?: string) {
   return data ?? [];
 }
 
+export async function countTickets(status?: string) {
+  let query = supabase.from("tickets").select("id", { count: "exact", head: true });
+  if (status) query = query.eq("status", status);
+  const { count, error } = await query;
+  if (error) throw error;
+  return count ?? 0;
+}
+
 export async function listMessages(ticketId: string, limit = 20) {
   const { data, error } = await supabase
     .from("messages")
@@ -170,6 +178,14 @@ export async function listEvents(ticketId?: string, limit = 50) {
   const { data, error } = await query;
   if (error) throw error;
   return data ?? [];
+}
+
+export async function countEvents(level?: string) {
+  let query = supabase.from("events").select("id", { count: "exact", head: true });
+  if (level) query = query.eq("level", level);
+  const { count, error } = await query;
+  if (error) throw error;
+  return count ?? 0;
 }
 
 export async function getSetting(key: string) {
