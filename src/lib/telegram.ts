@@ -72,6 +72,13 @@ export function copyMessage(
   });
 }
 
+export function deleteMessage(token: string, chatId: number, messageId: number) {
+  return telegramFetch<boolean>(token, "deleteMessage", {
+    chat_id: chatId,
+    message_id: messageId
+  });
+}
+
 export function setWebhook(token: string, url: string, secretToken: string) {
   return telegramFetch<boolean>(token, "setWebhook", {
     url,

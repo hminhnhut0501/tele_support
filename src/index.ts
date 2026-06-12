@@ -55,6 +55,7 @@ const TEMPLATE_BUTTON_LABEL = "Mẫu nhanh";
 const TICKET_META_UNKNOWN = UNKNOWN_USER_TEXT;
 const TICKET_MESSAGE_UNKNOWN = "";
 const TEST_GROUP_SENT_TEXT = "Đã gửi test message vào group.";
+const DEFAULT_WELCOME_MESSAGE_TEMPLATE = "⏳Đang kết nối với nhân viên hổ trợ...";
 
 await app.register(helmet, {
   contentSecurityPolicy: {
@@ -453,16 +454,18 @@ app.get("/admin-api/summary", async (request, reply) => {
 
 app.get("/admin-api/settings", async (request, reply) => {
   if (!requireAdmin(request, reply)) return;
-  const settings = await getSettings(["BOT_TOKEN", "MANAGER_GROUP_ID", "MANAGER_MESSAGE_TEMPLATE"]);
+  const settings = await getSettings(["BOT_TOKEN", "MANAGER_GROUP_ID", "MANAGER_MESSAGE_TEMPLATE", "WELCOME_MESSAGE_TEMPLATE"]);
   const storedToken = settings.get("BOT_TOKEN")?.value || "";
   const storedManagerGroupId = settings.get("MANAGER_GROUP_ID")?.value || "";
   const storedMessageTemplate = settings.get("MANAGER_MESSAGE_TEMPLATE")?.value || "";
+  const storedWelcomeTemplate = settings.get("WELCOME_MESSAGE_TEMPLATE")?.value || "";
   return {
     ok: true,
     data: {
       hasBotToken: Boolean(storedToken || env.BOT_TOKEN),
       managerGroupId: storedManagerGroupId || String(env.MANAGER_GROUP_ID),
       managerMessageTemplate: storedMessageTemplate || DEFAULT_MANAGER_MESSAGE_TEMPLATE,
+      welcomeMessageTemplate: storedWelcomeTemplate || DEFAULT_WELCOME_MESSAGE_TEMPLATE,
       publicBaseUrl: env.PUBLIC_BASE_URL
     }
   };
@@ -474,6 +477,7 @@ app.post("/admin-api/settings", async (request, reply) => {
   const botToken = String(body?.botToken || "").trim();
   const managerGroupId = String(body?.managerGroupId || "").trim();
   const managerMessageTemplate = typeof body?.managerMessageTemplate === "string" ? String(body.managerMessageTemplate).trim() : "";
+  const welcomeMessageTemplate = typeof body?.welcomeMessageTemplate === "string" ? String(body.welcomeMessageTemplate).trim() : "";
 
   if (botToken) {
     await setSetting("BOT_TOKEN", botToken);
@@ -486,8 +490,11 @@ app.post("/admin-api/settings", async (request, reply) => {
   if (managerMessageTemplate) {
     await setSetting("MANAGER_MESSAGE_TEMPLATE", managerMessageTemplate);
   }
+  if (welcomeMessageTemplate) {
+    await setSetting("WELCOME_MESSAGE_TEMPLATE", welcomeMessageTemplate);
+  }
 
-  await recordEvent({ eventType: "settings_updated", payload: { changed: { botToken: Boolean(botToken), managerGroupId: Boolean(managerGroupId), managerMessageTemplate: Boolean(managerMessageTemplate) } } });
+  await recordEvent({ eventType: "settings_updated", payload: { changed: { botToken: Boolean(botToken), managerGroupId: Boolean(managerGroupId), managerMessageTemplate: Boolean(managerMessageTemplate), welcomeMessageTemplate: Boolean(welcomeMessageTemplate) } } });
   return { ok: true };
 });
 
@@ -496,6 +503,13 @@ app.post("/admin-api/settings/message-template/reset", async (request, reply) =>
   await setSetting("MANAGER_MESSAGE_TEMPLATE", DEFAULT_MANAGER_MESSAGE_TEMPLATE);
   await recordEvent({ eventType: "message_template_reset", payload: { source: "admin_panel" } });
   return { ok: true, data: { managerMessageTemplate: DEFAULT_MANAGER_MESSAGE_TEMPLATE } };
+});
+
+app.post("/admin-api/settings/welcome-template/reset", async (request, reply) => {
+  if (!requireAdmin(request, reply)) return;
+  await setSetting("WELCOME_MESSAGE_TEMPLATE", DEFAULT_WELCOME_MESSAGE_TEMPLATE);
+  await recordEvent({ eventType: "welcome_message_template_reset", payload: { source: "admin_panel" } });
+  return { ok: true, data: { welcomeMessageTemplate: DEFAULT_WELCOME_MESSAGE_TEMPLATE } };
 });
 
 app.post("/admin-api/settings/message-template/preview", async (request, reply) => {

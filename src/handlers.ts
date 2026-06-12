@@ -15,11 +15,16 @@ import {
   upsertUser
 } from "./repositories.js";
 import { formatAdminReplyText, formatTicketCard } from "./telegram-format.js";
-import { answerCallbackQuery, copyMessage, sendMessage } from "./lib/telegram.js";
+import { answerCallbackQuery, copyMessage, deleteMessage, sendMessage } from "./lib/telegram.js";
 import { getRuntimeConfig, type RuntimeConfig } from "./runtime-config.js";
 import { DEFAULT_MANAGER_MESSAGE_TEMPLATE, renderManagerMessageTemplate } from "./message-template.js";
 
 type InlineButton = { text: string; callback_data?: string; url?: string };
+const WELCOME_MESSAGE_KEY = "WELCOME_MESSAGE_TEMPLATE";
+const DEFAULT_WELCOME_MESSAGE_TEMPLATE = "⏳Đang kết nối với nhân viên hổ trợ...";
+const WELCOME_MESSAGE_INTERVAL_MS = 5000;
+const WELCOME_MESSAGE_DURATION_MS = 15000;
+const activeWelcomeTimers = new Map<string, { timeoutIds: NodeJS.Timeout[]; messageId?: number }>();
 
 function ticketKeyboard(ticketId: string, status: string, userId: string): { inline_keyboard: InlineButton[][] } {
   const rows: InlineButton[][] = [];
@@ -81,15 +86,20 @@ async function handlePrivateMessage(message: any, runtime: RuntimeConfig) {
     lastName: message.from.last_name
   });
 
+  const existingOpenTicket = await getOpenTicketByUserId(user.id);
   const ticket =
-    (await getOpenTicketByUserId(user.id)) ??
+    existingOpenTicket ??
     (await createTicket(user.id, message.text ?? message.caption ?? "", {
       telegramUserId: message.from.id,
       chatId: message.chat.id,
       username: message.from.username ?? null,
       fullName: [message.from.first_name, message.from.last_name].filter(Boolean).join(" ") || null
     }));
+  const isNewTicket = !existingOpenTicket;
   const managerMessage = await relayUserMessageToManagerGroup(message, ticket, runtime);
+  if (isNewTicket) {
+    void startWelcomeLoop(message.chat.id, runtime, ticket.id);
+  }
 
   await insertMessage({
     ticket_id: ticket.id,
@@ -257,6 +267,48 @@ async function relayUserMessageToManagerGroup(message: any, ticket: any, runtime
       : await copyMessage(runtime.botToken, runtime.managerGroupId, message.chat.id, message.message_id, { caption });
 
   return sent;
+}
+
+async function startWelcomeLoop(chatId: number, runtime: RuntimeConfig, ticketId: string) {
+  const template = (await getSetting(WELCOME_MESSAGE_KEY)) || DEFAULT_WELCOME_MESSAGE_TEMPLATE;
+  const existing = activeWelcomeTimers.get(ticketId);
+  if (existing) {
+    for (const timeoutId of existing.timeoutIds) clearTimeout(timeoutId);
+  }
+
+  const state = { timeoutIds: [] as NodeJS.Timeout[], messageId: undefined as number | undefined };
+  activeWelcomeTimers.set(ticketId, state);
+
+  const sendOnce = async () => {
+    if (state.messageId) {
+      try {
+        await deleteMessage(runtime.botToken, chatId, state.messageId);
+      } catch (error) {
+        console.error("failed to delete welcome message", error);
+      }
+    }
+    const sent = await sendMessage(runtime.botToken, chatId, template);
+    state.messageId = sent.message_id;
+  };
+
+  await sendOnce();
+
+  const repeatCount = Math.max(1, Math.floor(WELCOME_MESSAGE_DURATION_MS / WELCOME_MESSAGE_INTERVAL_MS));
+  for (let i = 1; i < repeatCount; i += 1) {
+    const timeoutId = setTimeout(() => {
+      void sendOnce().catch((error) => console.error("failed to send welcome message", error));
+    }, i * WELCOME_MESSAGE_INTERVAL_MS);
+    state.timeoutIds.push(timeoutId);
+  }
+
+  const cleanupId = setTimeout(() => {
+    const current = activeWelcomeTimers.get(ticketId);
+    if (current) {
+      for (const timeoutId of current.timeoutIds) clearTimeout(timeoutId);
+      activeWelcomeTimers.delete(ticketId);
+    }
+  }, WELCOME_MESSAGE_DURATION_MS);
+  state.timeoutIds.push(cleanupId);
 }
 
 async function relayManagerReplyToUser(message: any, userChatId: number, runtime: RuntimeConfig) {
