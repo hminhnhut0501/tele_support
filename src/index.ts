@@ -203,14 +203,14 @@ a{color:var(--accent-2);text-decoration:none}
         <button class="btn secondary" onclick="loadDashboard()">Làm mới</button>
       </div>
     </div>
-    <section id="ticketsScreen" class="screen">
-    <section class="metrics">
+    <div id="ticketsScreen" class="screen">
+    <div class="metrics">
       <div class="metric"><span>Total tickets</span><strong id="mTotal">-</strong></div>
       <div class="metric"><span>Open</span><strong id="mOpen">-</strong></div>
       <div class="metric"><span>Closed</span><strong id="mClosed">-</strong></div>
       <div class="metric"><span>Recent errors</span><strong id="mErrors">-</strong></div>
-    </section>
-    <section class="workspace">
+    </div>
+    <div class="workspace">
       <div class="panel">
         <div class="panel-head">
           <h2>Ticket Queue</h2>
@@ -233,9 +233,9 @@ a{color:var(--accent-2);text-decoration:none}
         </div>
         <div id="detail" class="panel-body"><div class="empty"><strong>Chọn một ticket để bắt đầu.</strong>Bạn sẽ thấy thông tin user, khung trả lời nhanh, lịch sử hội thoại và nhật ký xử lý tại đây.</div></div>
       </div>
-    </section>
-    </section>
-    <section id="settingsScreen" class="screen hidden">
+    </div>
+    </div>
+    <div id="settingsScreen" class="screen hidden">
       <div class="panel">
         <div class="panel-head">
           <h2>Bot status</h2>
@@ -253,7 +253,7 @@ a{color:var(--accent-2);text-decoration:none}
           </div>
         </div>
       </div>
-    </section>
+    </div>
   </main>
 </div>
 <script>
@@ -448,6 +448,7 @@ async function loadSummary(){
   } catch (error) { setStatus(error.message); }
 }
 async function loadDashboard(){
+  setScreen('tickets');
   await loadSettings();
   await loadSummary();
   await loadTickets(currentFilter);
@@ -680,13 +681,30 @@ app.post("/admin-api/settings/test-forum-topic", async (request, reply) => {
     });
     return { ok: true, data: { messageThreadId: topic.message_thread_id, name: topic.name } };
   } catch (error) {
+    const isTelegramError = error instanceof Error && "description" in error && "method" in error;
+    const telegramError = isTelegramError
+      ? {
+          method: (error as { method?: string }).method || "createForumTopic",
+          description: (error as { description?: string }).description || error.message,
+          status: (error as { status?: number }).status
+        }
+      : null;
     await recordEvent({
       level: "error",
       eventType: "forum_topic_test_failed",
       message: error instanceof Error ? error.message : String(error),
-      payload: { manager_group_id: runtime.managerGroupId }
+      payload: {
+        manager_group_id: runtime.managerGroupId,
+        ...(telegramError ? { telegram_error: telegramError } : {})
+      }
     });
-    throw error;
+    return reply.code(502).send({
+      ok: false,
+      error: telegramError
+        ? `${telegramError.method}: ${telegramError.description}`
+        : (error instanceof Error ? error.message : String(error)),
+      data: telegramError
+    });
   }
 });
 
