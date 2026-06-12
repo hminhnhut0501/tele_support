@@ -282,9 +282,7 @@ async function startWelcomeLoop(chatId: number, runtime: RuntimeConfig, ticketId
   const staffNamesRaw = (await getSetting(WELCOME_STAFF_NAMES_KEY)) || DEFAULT_WELCOME_STAFF_NAMES.join("\n");
   const staffNames = staffNamesRaw.split(/\n+/).map((item: string) => item.trim()).filter(Boolean);
   const configuredStaffName = (await getSetting("SUPPORT_STAFF_NAME")).trim();
-  if (configuredStaffName && !staffNames.includes(configuredStaffName)) {
-    staffNames.unshift(configuredStaffName);
-  }
+  if (configuredStaffName && !staffNames.includes(configuredStaffName)) staffNames.unshift(configuredStaffName);
   const staffName = staffNames[Math.floor(Math.random() * staffNames.length)] || "Nhân viên";
   const existing = activeWelcomeTimers.get(ticketId);
   if (existing) {

@@ -478,9 +478,7 @@ app.get("/admin-api/settings", async (request, reply) => {
       managerMessageTemplate: storedMessageTemplate || DEFAULT_MANAGER_MESSAGE_TEMPLATE,
       welcomeMessageTemplate: storedWelcomeTemplate || DEFAULT_WELCOME_MESSAGE_TEMPLATE,
       welcomeEnabled: storedWelcomeEnabled ? storedWelcomeEnabled === "true" : true,
-      welcomeStaffNames: supportStaffName
-        ? [supportStaffName, ...welcomeStaffNames.split(/\n+/).map((item: string) => item.trim()).filter(Boolean).filter((item: string) => item !== supportStaffName)].join("\n")
-        : welcomeStaffNames,
+      welcomeStaffNames,
       supportReplyTemplate: storedSupportReplyTemplate || DEFAULT_SUPPORT_REPLY_TEMPLATE,
       supportStaffName,
       publicBaseUrl: env.PUBLIC_BASE_URL
@@ -525,9 +523,6 @@ app.post("/admin-api/settings", async (request, reply) => {
   }
   if (supportStaffName) {
     await setSetting("SUPPORT_STAFF_NAME", supportStaffName);
-    const currentWelcomeStaff = (await getSettings(["WELCOME_STAFF_NAMES"])).get("WELCOME_STAFF_NAMES")?.value || DEFAULT_WELCOME_STAFF_NAMES;
-    const syncedWelcomeStaffNames = [supportStaffName, ...currentWelcomeStaff.split(/\n+/).map((item: string) => item.trim()).filter(Boolean).filter((item: string) => item !== supportStaffName)].join("\n");
-    await setSetting("WELCOME_STAFF_NAMES", syncedWelcomeStaffNames);
   }
 
   await recordEvent({ eventType: "settings_updated", payload: { changed: { botToken: Boolean(botToken), botTokens: Boolean(botTokens), managerGroupId: Boolean(managerGroupId), managerMessageTemplate: Boolean(managerMessageTemplate), welcomeMessageTemplate: Boolean(welcomeMessageTemplate), welcomeEnabled: typeof welcomeEnabled === "boolean", supportReplyTemplate: Boolean(supportReplyTemplate), supportStaffName: Boolean(supportStaffName) } } });
