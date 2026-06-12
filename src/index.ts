@@ -272,7 +272,7 @@ async function api(path, options={}) {
   if (!res.ok || data.ok === false) throw new Error(data.error || REQUEST_FAILED_TEXT);
   return data;
 }
-function setStatus(text){ el('status').textContent = text; }
+function setStatus(text){ const node = el('status'); if (node) node.textContent = text; }
 function setScreen(screen){
   currentScreen = screen;
   el('ticketsScreen')?.classList.toggle('hidden', screen !== 'tickets');
@@ -304,7 +304,7 @@ function renderTickets(){
   const visible = allTickets.filter(t => !q || [t.ticket_no, t.full_name, t.username, t.telegram_user_id, t.status, t.subject].join(' ').toLowerCase().includes(q));
   visible.forEach(t => box.appendChild(ticketItem(t)));
   if (!visible.length) box.innerHTML = '<div class="empty">Không có ticket phù hợp.</div>';
-  el('queueCount').textContent = String(visible.length);
+  const queueCount = el('queueCount'); if (queueCount) queueCount.textContent = String(visible.length);
 }
 async function loadTickets(filter='open') {
   try {
@@ -328,7 +328,7 @@ async function loadDetail(id) {
     const ticketNo = String(d.ticket.ticket_no || '');
     const ticketId = String(d.ticket.id || '');
     const userId = String(d.ticket.telegram_user_id || '');
-    el('detailStatus').textContent = d.ticket.status || 'Selected';
+    const detailStatus = el('detailStatus'); if (detailStatus) detailStatus.textContent = d.ticket.status || 'Selected';
     el('detail').innerHTML = [
       '<div class="detail-grid">',
       '<div class="profile">',
@@ -380,8 +380,11 @@ async function loadSettings(){
     el('managerGroupId').value = s.managerGroupId || '';
     if (el('supportInboxMode')) el('supportInboxMode').value = s.supportInboxMode || DEFAULT_SUPPORT_INBOX_MODE;
     const mode = String(s.supportInboxMode || DEFAULT_SUPPORT_INBOX_MODE).toUpperCase();
-    el('inboxModeBadge').textContent = mode;
-    el('inboxModeBadge').className = 'pill ' + (mode === 'FORUM' ? 'good' : '');
+    const badge = el('inboxModeBadge');
+    if (badge) {
+      badge.textContent = mode;
+      badge.className = 'pill ' + (mode === 'FORUM' ? 'good' : '');
+    }
     el('botToken').placeholder = s.hasBotToken ? BOT_TOKEN_SAVED_PLACEHOLDER : BOT_TOKEN_DEFAULT_PLACEHOLDER;
     el('botConfigStatus').innerHTML = '<span class="'+(s.hasBotToken ? 'good' : 'bad')+'">'+(s.hasBotToken ? BOT_CONFIG_SAVED_TEXT : BOT_CONFIG_MISSING_TEXT)+'</span>';
   } catch (error) {
@@ -438,10 +441,10 @@ async function testForumTopic(){
 async function loadSummary(){
   try {
     const data = await api('/admin-api/summary');
-    el('mTotal').textContent = data.data.total;
-    el('mOpen').textContent = data.data.open;
-    el('mClosed').textContent = data.data.closed;
-    el('mErrors').textContent = data.data.errors;
+    const total = el('mTotal'); if (total) total.textContent = data.data.total;
+    const open = el('mOpen'); if (open) open.textContent = data.data.open;
+    const closed = el('mClosed'); if (closed) closed.textContent = data.data.closed;
+    const errors = el('mErrors'); if (errors) errors.textContent = data.data.errors;
   } catch (error) { setStatus(error.message); }
 }
 async function loadDashboard(){
