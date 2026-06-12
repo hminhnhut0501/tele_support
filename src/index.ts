@@ -6,7 +6,7 @@ import { env } from "./config.js";
 import { handleTelegramUpdate } from "./handlers.js";
 import { closeTicket, getSettings, getTicketById, listEvents, listMessages, listTickets, reopenTicket, recordEvent, setSetting } from "./repositories.js";
 import { getMe, getWebhookInfo, sendMessage, setWebhook } from "./lib/telegram.js";
-import { formatAdminReplyText } from "./telegram-format.js";
+import { renderSupportReplyTemplate } from "./telegram-format.js";
 import { supabase } from "./lib/supabase.js";
 import { getRuntimeConfig } from "./runtime-config.js";
 import { getTelegramWebhookSecret } from "./webhook-secret.js";
@@ -58,6 +58,7 @@ const TICKET_MESSAGE_UNKNOWN = "";
 const TEST_GROUP_SENT_TEXT = "Đã gửi test message vào group.";
 const DEFAULT_WELCOME_MESSAGE_TEMPLATE = "⏳Đang kết nối với nhân viên hổ trợ...\n👤 Nhân viên: Minh Nhựt\n⏱️ Vui lòng chờ trong giây lát...";
 const DEFAULT_WELCOME_STAFF_NAMES = ["Minh Nhựt", "Cún Support", "An Nhiên", "Hà My", "Khải Hoàn"].join("\n");
+const DEFAULT_SUPPORT_REPLY_TEMPLATE = "👤 {staff_name}\n\nSupport reply:\n{text}";
 
 await app.register(helmet, {
   contentSecurityPolicy: {
@@ -456,7 +457,7 @@ app.get("/admin-api/summary", async (request, reply) => {
 
 app.get("/admin-api/settings", async (request, reply) => {
   if (!requireAdmin(request, reply)) return;
-  const settings = await getSettings(["BOT_TOKEN", "BOT_TOKENS", "MANAGER_GROUP_ID", "MANAGER_MESSAGE_TEMPLATE", "WELCOME_MESSAGE_TEMPLATE", "WELCOME_ENABLED", "WELCOME_STAFF_NAMES"]);
+  const settings = await getSettings(["BOT_TOKEN", "BOT_TOKENS", "MANAGER_GROUP_ID", "MANAGER_MESSAGE_TEMPLATE", "WELCOME_MESSAGE_TEMPLATE", "WELCOME_ENABLED", "WELCOME_STAFF_NAMES", "SUPPORT_REPLY_TEMPLATE", "SUPPORT_STAFF_NAME"]);
   const storedToken = settings.get("BOT_TOKEN")?.value || "";
   const storedTokens = settings.get("BOT_TOKENS")?.value || "";
   const storedManagerGroupId = settings.get("MANAGER_GROUP_ID")?.value || "";
@@ -464,6 +465,8 @@ app.get("/admin-api/settings", async (request, reply) => {
   const storedWelcomeTemplate = settings.get("WELCOME_MESSAGE_TEMPLATE")?.value || "";
   const storedWelcomeEnabled = settings.get("WELCOME_ENABLED")?.value || "";
   const storedWelcomeStaffNames = settings.get("WELCOME_STAFF_NAMES")?.value || "";
+  const storedSupportReplyTemplate = settings.get("SUPPORT_REPLY_TEMPLATE")?.value || "";
+  const storedSupportStaffName = settings.get("SUPPORT_STAFF_NAME")?.value || "";
   return {
     ok: true,
     data: {
@@ -474,6 +477,8 @@ app.get("/admin-api/settings", async (request, reply) => {
       welcomeMessageTemplate: storedWelcomeTemplate || DEFAULT_WELCOME_MESSAGE_TEMPLATE,
       welcomeEnabled: storedWelcomeEnabled ? storedWelcomeEnabled === "true" : true,
       welcomeStaffNames: storedWelcomeStaffNames || DEFAULT_WELCOME_STAFF_NAMES,
+      supportReplyTemplate: storedSupportReplyTemplate || DEFAULT_SUPPORT_REPLY_TEMPLATE,
+      supportStaffName: storedSupportStaffName || "",
       publicBaseUrl: env.PUBLIC_BASE_URL
     }
   };
@@ -488,6 +493,8 @@ app.post("/admin-api/settings", async (request, reply) => {
   const managerMessageTemplate = typeof body?.managerMessageTemplate === "string" ? String(body.managerMessageTemplate).trim() : "";
   const welcomeMessageTemplate = typeof body?.welcomeMessageTemplate === "string" ? String(body.welcomeMessageTemplate).trim() : "";
   const welcomeEnabled = typeof body?.welcomeEnabled === "boolean" ? body.welcomeEnabled : undefined;
+  const supportReplyTemplate = typeof body?.supportReplyTemplate === "string" ? String(body.supportReplyTemplate).trim() : "";
+  const supportStaffName = typeof body?.supportStaffName === "string" ? String(body.supportStaffName).trim() : "";
 
   if (botToken) {
     await setSetting("BOT_TOKEN", botToken);
@@ -509,8 +516,14 @@ app.post("/admin-api/settings", async (request, reply) => {
   if (typeof welcomeEnabled === "boolean") {
     await setSetting("WELCOME_ENABLED", String(welcomeEnabled));
   }
+  if (supportReplyTemplate) {
+    await setSetting("SUPPORT_REPLY_TEMPLATE", supportReplyTemplate);
+  }
+  if (supportStaffName) {
+    await setSetting("SUPPORT_STAFF_NAME", supportStaffName);
+  }
 
-  await recordEvent({ eventType: "settings_updated", payload: { changed: { botToken: Boolean(botToken), botTokens: Boolean(botTokens), managerGroupId: Boolean(managerGroupId), managerMessageTemplate: Boolean(managerMessageTemplate), welcomeMessageTemplate: Boolean(welcomeMessageTemplate), welcomeEnabled: typeof welcomeEnabled === "boolean" } } });
+  await recordEvent({ eventType: "settings_updated", payload: { changed: { botToken: Boolean(botToken), botTokens: Boolean(botTokens), managerGroupId: Boolean(managerGroupId), managerMessageTemplate: Boolean(managerMessageTemplate), welcomeMessageTemplate: Boolean(welcomeMessageTemplate), welcomeEnabled: typeof welcomeEnabled === "boolean", supportReplyTemplate: Boolean(supportReplyTemplate), supportStaffName: Boolean(supportStaffName) } } });
   return { ok: true };
 });
 
@@ -666,7 +679,10 @@ app.post("/admin-api/tickets/:id/reply", async (request, reply) => {
   if (error) throw error;
   if (text) {
     const runtime = await getRuntimeConfig();
-    await sendMessage(runtime.botToken, Number(userRow.chat_id), formatAdminReplyText(String(text)));
+    const supportReplyTemplate = (await getSettings(["SUPPORT_REPLY_TEMPLATE", "SUPPORT_STAFF_NAME"]));
+    const replyTemplate = supportReplyTemplate.get("SUPPORT_REPLY_TEMPLATE")?.value || DEFAULT_SUPPORT_REPLY_TEMPLATE;
+    const staffName = supportReplyTemplate.get("SUPPORT_STAFF_NAME")?.value || "Support";
+    await sendMessage(runtime.botToken, Number(userRow.chat_id), renderSupportReplyTemplate(replyTemplate, { staff_name: staffName, text: String(text) }));
     await supabase.from("messages").insert({
       ticket_id: ticketId,
       direction: "admin_to_user",

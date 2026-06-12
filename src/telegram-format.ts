@@ -15,6 +15,10 @@ export function formatAdminReplyText(text: string) {
   return `Support reply:\n${escapeHtml(text)}`;
 }
 
+export function renderSupportReplyTemplate(template: string, values: Record<string, string>) {
+  return template.replace(/\{([a-zA-Z0-9_]+)\}/g, (_match, key) => values[key] ?? "");
+}
+
 export function formatTicketCard(ticket: any, messages: any[] = []) {
   const status = String(ticket?.status || "open").toUpperCase();
   const username = ticket?.username ? `@${ticket.username}` : "-";

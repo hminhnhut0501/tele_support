@@ -213,10 +213,24 @@
               <textarea id="managerMessageTemplate" placeholder="{ticket_no}&#10;New support message&#10;From: {full_name}"></textarea>
               <small>Biến hỗ trợ: {ticket_no}, {full_name}, {username}, {user_id}, {chat_id}, {message}, {reply_hint}</small>
             </div>
+            <div class="settings-field wide">
+              <label>Nhân viên hỗ trợ hiển thị khi reply</label>
+              <input id="supportStaffName" placeholder="Khải Hoàn" />
+              <small>Tên này sẽ hiện trong tin nhắn phản hồi gửi về user. Nếu để trống, bot sẽ tự lấy tên admin đang reply khi có thể.</small>
+            </div>
+            <div class="settings-field wide">
+              <label>Template tin nhắn phản hồi user</label>
+              <textarea id="supportReplyTemplate" placeholder="👤 {staff_name}&#10;&#10;Support reply:&#10;{text}"></textarea>
+              <small>Biến hỗ trợ: {staff_name}, {text}. Dùng để đồng bộ tên nhân viên hiển thị với nội dung phản hồi.</small>
+            </div>
             <div class="actions">
               <button class="btn" onclick="saveMessageTemplate()">Lưu format</button>
               <button class="btn secondary" onclick="previewMessageTemplate()">Xem preview</button>
               <button class="btn secondary" onclick="resetMessageTemplate()">Khôi phục mặc định</button>
+            </div>
+            <div class="settings-checklist">
+              <div class="check-row"><span><span class="dot warn" id="supportReplyDot"></span>Reply template</span><b class="check-state warn" id="supportReplyState">Chờ</b></div>
+              <div class="check-row"><span><span class="dot warn" id="supportStaffDisplayDot"></span>Staff display</span><b class="check-state warn" id="supportStaffDisplayState">Chờ</b></div>
             </div>
             <div class="composer-card">
               <strong>Preview</strong>
@@ -418,6 +432,14 @@ async function loadSettings(){
     const currentTemplate=$('managerMessageTemplate').value.trim();
     $('managerMessageTemplate').value=data.data.managerMessageTemplate || currentTemplate || defaultManagerMessageTemplate;
   }
+  if($('supportStaffName')){
+    const currentStaff=$('supportStaffName').value.trim();
+    $('supportStaffName').value=data.data.supportStaffName || currentStaff || '';
+  }
+  if($('supportReplyTemplate')){
+    const currentReply=$('supportReplyTemplate').value.trim();
+    $('supportReplyTemplate').value=data.data.supportReplyTemplate || currentReply || '👤 {staff_name}\n\nSupport reply:\n{text}';
+  }
   if($('welcomeMessageTemplate')){
     const currentWelcome=$('welcomeMessageTemplate').value.trim();
     $('welcomeMessageTemplate').value=data.data.welcomeMessageTemplate || currentWelcome || '⏳Đang kết nối với nhân viên hổ trợ...';
@@ -437,6 +459,14 @@ async function loadSettings(){
     $('welcomeDetail').textContent='Welcome đang dùng: '+$('welcomeMessageTemplate').value;
     setDot('welcomeDot', $('welcomeMessageTemplate').value ? 'ok' : 'bad');
     setCheck('welcomeState', $('welcomeMessageTemplate').value ? 'ok' : 'bad', $('welcomeMessageTemplate').value ? 'OK' : 'Thiếu');
+  }
+  if($('supportReplyTemplate')){
+    const replyOk = $('supportReplyTemplate').value.trim().length > 0;
+    const staffOk = $('supportStaffName').value.trim().length > 0;
+    setDot('supportReplyDot', replyOk ? 'ok' : 'bad');
+    setCheck('supportReplyState', replyOk ? 'ok' : 'bad', replyOk ? 'OK' : 'Thiếu');
+    setDot('supportStaffDisplayDot', staffOk ? 'ok' : 'bad');
+    setCheck('supportStaffDisplayState', staffOk ? 'ok' : 'bad', staffOk ? 'OK' : 'Thiếu');
   }
   if($('welcomeStaffNames')){
     const staffCount=$('welcomeStaffNames').value.split(/\n+/).map(item => item.trim()).filter(Boolean).length;
@@ -607,7 +637,9 @@ async function saveSettings(){
     body:JSON.stringify({
       botToken:$('botToken').value.trim(),
       botTokens:$('botTokens')?.value.trim() || '',
-      managerGroupId:$('managerGroupId').value.trim()
+      managerGroupId:$('managerGroupId').value.trim(),
+      supportStaffName:$('supportStaffName')?.value.trim() || '',
+      supportReplyTemplate:$('supportReplyTemplate')?.value.trim() || ''
     })
   });
   $('botToken').value='';
@@ -617,7 +649,11 @@ async function saveSettings(){
 async function saveMessageTemplate(){
   const template=$('managerMessageTemplate').value.trim();
   if(!template){toast('Template không được để trống');return}
-  await api('/admin-api/settings',{method:'POST',body:JSON.stringify({managerMessageTemplate:template})});
+  await api('/admin-api/settings',{method:'POST',body:JSON.stringify({
+    managerMessageTemplate:template,
+    supportStaffName:$('supportStaffName')?.value.trim() || '',
+    supportReplyTemplate:$('supportReplyTemplate')?.value.trim() || ''
+  })});
   const check=await api('/admin-api/settings');
   if(check.data?.managerMessageTemplate !== template){
     $('messageTemplatePreview').textContent=renderTemplateClient(template);

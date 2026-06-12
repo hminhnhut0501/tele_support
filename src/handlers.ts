@@ -14,7 +14,7 @@ import {
   reopenTicket,
   upsertUser
 } from "./repositories.js";
-import { formatAdminReplyText, formatTicketCard } from "./telegram-format.js";
+import { formatTicketCard, renderSupportReplyTemplate } from "./telegram-format.js";
 import { answerCallbackQuery, copyMessage, editMessageText, sendMessage } from "./lib/telegram.js";
 import { getRuntimeConfig, type RuntimeConfig } from "./runtime-config.js";
 import { DEFAULT_MANAGER_MESSAGE_TEMPLATE, renderManagerMessageTemplate } from "./message-template.js";
@@ -25,6 +25,7 @@ const WELCOME_ENABLED_KEY = "WELCOME_ENABLED";
 const WELCOME_STAFF_NAMES_KEY = "WELCOME_STAFF_NAMES";
 const DEFAULT_WELCOME_MESSAGE_TEMPLATE = "⏳Đang kết nối với nhân viên hổ trợ...";
 const DEFAULT_WELCOME_STAFF_NAMES = ["Minh Nhựt", "Cún Support", "An Nhiên", "Hà My", "Khải Hoàn"];
+const DEFAULT_SUPPORT_REPLY_TEMPLATE = "👤 {staff_name}\n\nSupport reply:\n{text}";
 const WELCOME_MESSAGE_INTERVAL_MS = 5000;
 const WELCOME_MESSAGE_DURATION_MS = 15000;
 const WELCOME_MESSAGE_DONE_TEXT = "✅Đã kết nối với nhân viên hỗ trợ.\n👤 Nhân viên: {staff_name}\n💬 Nhân viên sẽ phản hồi ngay khi sẵn sàng.";
@@ -335,11 +336,17 @@ async function stopWelcomeLoop(ticketId: string, runtime: RuntimeConfig, userCha
 
 async function relayManagerReplyToUser(message: any, userChatId: number, runtime: RuntimeConfig) {
   const replyText = message.text ?? message.caption ?? "";
+  const supportReplyTemplate = (await getSetting("SUPPORT_REPLY_TEMPLATE")) || DEFAULT_SUPPORT_REPLY_TEMPLATE;
+  const supportStaffName = (await getSetting("SUPPORT_STAFF_NAME")) || message.from?.first_name || message.from?.username || "Support";
+  const formattedReply = renderSupportReplyTemplate(supportReplyTemplate, {
+    staff_name: String(supportStaffName),
+    text: String(replyText)
+  });
   if (message.text) {
-    return sendMessage(runtime.botToken, Number(userChatId), formatAdminReplyText(replyText));
+    return sendMessage(runtime.botToken, Number(userChatId), formattedReply);
   }
   return copyMessage(runtime.botToken, Number(userChatId), message.chat.id, message.message_id, {
-    caption: formatAdminReplyText(replyText)
+    caption: formattedReply
   });
 }
 
