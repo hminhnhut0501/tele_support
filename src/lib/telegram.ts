@@ -2,6 +2,19 @@ type TelegramResponse<T> = { ok: true; result: T } | { ok: false; description: s
 
 const apiBase = "https://api.telegram.org";
 
+export class TelegramApiError extends Error {
+  method: string;
+  description: string;
+  status: number;
+  constructor(method: string, status: number, description: string) {
+    super(`Telegram API error on ${method}: ${description}`);
+    this.name = "TelegramApiError";
+    this.method = method;
+    this.description = description;
+    this.status = status;
+  }
+}
+
 async function telegramFetch<T>(token: string, method: string, body: unknown): Promise<T> {
   const response = await fetch(`${apiBase}/bot${token}/${method}`, {
     method: "POST",
@@ -11,7 +24,7 @@ async function telegramFetch<T>(token: string, method: string, body: unknown): P
 
   const data = (await response.json()) as TelegramResponse<T>;
   if (!data.ok) {
-    throw new Error(`Telegram API error on ${method}: ${data.description}`);
+    throw new TelegramApiError(method, response.status, data.description);
   }
   return data.result;
 }

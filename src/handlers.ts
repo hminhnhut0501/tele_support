@@ -19,7 +19,7 @@ import {
   upsertUser
 } from "./repositories.js";
 import { formatTicketCard, renderSupportReplyTemplate } from "./telegram-format.js";
-import { answerCallbackQuery, closeForumTopic, copyMessage, createForumTopic, deleteForumTopic, editForumTopic, editMessageText, reopenForumTopic, sendMessage } from "./lib/telegram.js";
+import { answerCallbackQuery, closeForumTopic, copyMessage, createForumTopic, deleteForumTopic, editForumTopic, editMessageText, reopenForumTopic, sendMessage, TelegramApiError } from "./lib/telegram.js";
 import { getRuntimeConfig, type RuntimeConfig } from "./runtime-config.js";
 import { DEFAULT_MANAGER_MESSAGE_TEMPLATE, renderManagerMessageTemplate } from "./message-template.js";
 
@@ -354,11 +354,30 @@ async function relayUserMessageToManagerGroup(message: any, ticket: any, runtime
   let threadId = ticket.manager_topic_thread_id ? Number(ticket.manager_topic_thread_id) : null;
   if (inboxMode === SUPPORT_INBOX_MODE_FORUM && !threadId) {
     const topicName = ticket.manager_topic_name || `${String(ticket.ticket_no || "TICKET")} - ${fullName}`.slice(0, 128);
-    const created = await createForumTopic(runtime.botToken, runtime.managerGroupId, topicName, { iconColor: DEFAULT_FORUM_TOPIC_COLOR });
-    threadId = Number(created.message_thread_id);
-    await updateTicketTopic(ticket.id, { managerTopicThreadId: threadId, managerTopicName: created.name || topicName });
-    await updateTicketNo(ticket.id, String(threadId));
-    await recordEvent({ eventType: "forum_topic_created", ticketId: ticket.id, payload: { message_thread_id: threadId, topic_name: created.name || topicName } });
+    try {
+      const created = await createForumTopic(runtime.botToken, runtime.managerGroupId, topicName, { iconColor: DEFAULT_FORUM_TOPIC_COLOR });
+      threadId = Number(created.message_thread_id);
+      await updateTicketTopic(ticket.id, { managerTopicThreadId: threadId, managerTopicName: created.name || topicName });
+      await updateTicketNo(ticket.id, String(threadId));
+      await recordEvent({ eventType: "forum_topic_created", ticketId: ticket.id, payload: { message_thread_id: threadId, topic_name: created.name || topicName } });
+    } catch (error) {
+      const isTelegramError = error instanceof TelegramApiError;
+      await recordEvent({
+        level: "error",
+        eventType: "forum_topic_create_failed",
+        ticketId: ticket.id,
+        message: isTelegramError ? error.description : error instanceof Error ? error.message : String(error),
+        payload: {
+          method: isTelegramError ? error.method : "createForumTopic",
+          status: isTelegramError ? error.status : null,
+          manager_group_id: runtime.managerGroupId,
+          support_mode: inboxMode,
+          ticket_no: ticket.ticket_no,
+          topic_name: topicName
+        }
+      });
+      throw error;
+    }
   }
   const caption = escapeHtml(
     renderManagerMessageTemplate(template, {
