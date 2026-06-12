@@ -502,6 +502,7 @@ app.post("/admin-api/settings", async (request, reply) => {
   const managerMessageTemplate = typeof body?.managerMessageTemplate === "string" ? String(body.managerMessageTemplate).trim() : "";
   const welcomeMessageTemplate = typeof body?.welcomeMessageTemplate === "string" ? String(body.welcomeMessageTemplate).trim() : "";
   const welcomeEnabled = typeof body?.welcomeEnabled === "boolean" ? body.welcomeEnabled : undefined;
+  const welcomeStaffNames = typeof body?.welcomeStaffNames === "string" ? String(body.welcomeStaffNames).trim() : "";
   const welcomeDurationSeconds = typeof body?.welcomeDurationSeconds === "string" ? String(body.welcomeDurationSeconds).trim() : "";
   const welcomeIntervalSeconds = typeof body?.welcomeIntervalSeconds === "string" ? String(body.welcomeIntervalSeconds).trim() : "";
   const supportReplyTemplate = typeof body?.supportReplyTemplate === "string" ? String(body.supportReplyTemplate).trim() : "";
@@ -527,6 +528,9 @@ app.post("/admin-api/settings", async (request, reply) => {
   if (typeof welcomeEnabled === "boolean") {
     await setSetting("WELCOME_ENABLED", String(welcomeEnabled));
   }
+  if (welcomeStaffNames) {
+    await setSetting("WELCOME_STAFF_NAMES", welcomeStaffNames);
+  }
   if (welcomeDurationSeconds) {
     const parsed = Number(welcomeDurationSeconds);
     if (!Number.isFinite(parsed) || parsed < 1) return reply.code(400).send({ ok: false, error: "WELCOME_DURATION_SECONDS must be a positive number" });
@@ -543,18 +547,8 @@ app.post("/admin-api/settings", async (request, reply) => {
   if (supportStaffName) {
     await setSetting("SUPPORT_STAFF_NAME", supportStaffName);
   }
-  if (welcomeDurationSeconds) {
-    const parsed = Number(welcomeDurationSeconds);
-    if (!Number.isFinite(parsed) || parsed < 1) return reply.code(400).send({ ok: false, error: "WELCOME_DURATION_SECONDS must be a positive number" });
-    await setSetting("WELCOME_DURATION_SECONDS", String(Math.floor(parsed)));
-  }
-  if (welcomeIntervalSeconds) {
-    const parsed = Number(welcomeIntervalSeconds);
-    if (!Number.isFinite(parsed) || parsed < 1) return reply.code(400).send({ ok: false, error: "WELCOME_INTERVAL_SECONDS must be a positive number" });
-    await setSetting("WELCOME_INTERVAL_SECONDS", String(Math.floor(parsed)));
-  }
 
-  await recordEvent({ eventType: "settings_updated", payload: { changed: { botToken: Boolean(botToken), botTokens: Boolean(botTokens), managerGroupId: Boolean(managerGroupId), managerMessageTemplate: Boolean(managerMessageTemplate), welcomeMessageTemplate: Boolean(welcomeMessageTemplate), welcomeEnabled: typeof welcomeEnabled === "boolean", welcomeDurationSeconds: Boolean(welcomeDurationSeconds), welcomeIntervalSeconds: Boolean(welcomeIntervalSeconds), supportReplyTemplate: Boolean(supportReplyTemplate), supportStaffName: Boolean(supportStaffName) } } });
+  await recordEvent({ eventType: "settings_updated", payload: { changed: { botToken: Boolean(botToken), botTokens: Boolean(botTokens), managerGroupId: Boolean(managerGroupId), managerMessageTemplate: Boolean(managerMessageTemplate), welcomeMessageTemplate: Boolean(welcomeMessageTemplate), welcomeEnabled: typeof welcomeEnabled === "boolean", welcomeStaffNames: Boolean(welcomeStaffNames), welcomeDurationSeconds: Boolean(welcomeDurationSeconds), welcomeIntervalSeconds: Boolean(welcomeIntervalSeconds), supportReplyTemplate: Boolean(supportReplyTemplate), supportStaffName: Boolean(supportStaffName) } } });
   return { ok: true };
 });
 
