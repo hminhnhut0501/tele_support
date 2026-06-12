@@ -189,6 +189,8 @@
             </div>
             <div class="actions">
               <button class="btn" onclick="saveSettings()">Lưu cấu hình bot</button>
+              <button class="btn secondary" onclick="addBotToken()">Add bot</button>
+              <button class="btn secondary" onclick="removeBotToken()">Remove bot</button>
               <button class="btn secondary" onclick="testBot()">Test bot</button>
               <button class="btn secondary" onclick="testGroup()">Test nhóm</button>
               <button class="btn secondary" onclick="setTelegramWebhook()">Set webhook Telegram</button>
@@ -252,6 +254,7 @@
             <div class="settings-checklist">
               <div class="check-row"><span><span class="dot warn" id="welcomeEnabledDot"></span>Hiệu ứng</span><b class="check-state warn" id="welcomeEnabledState">Chờ</b></div>
               <div class="check-row"><span><span class="dot warn" id="welcomeDot"></span>Welcome text</span><b class="check-state warn" id="welcomeState">Chờ</b></div>
+              <div class="check-row"><span><span class="dot warn" id="welcomeStaffDot"></span>Danh sách nhân viên</span><b class="check-state warn" id="welcomeStaffState">Chờ</b></div>
             </div>
             <p class="muted" id="welcomeDetail">Chưa có cấu hình chào mừng.</p>
           </div>
@@ -333,6 +336,28 @@ function setBackendConnected(ok,text){
   setCheck('backendState',ok?'ok':'bad',ok?'OK':'Fail');
   const top=$('topBackendState'); if(top) top.textContent=text || (ok?'Backend đã kết nối':'Backend mất kết nối');
 }
+function getBotTokenList(){
+  return String($('botTokens')?.value || '').split(/\n+/).map(item => item.trim()).filter(Boolean);
+}
+function setBotTokenList(tokens){
+  const node = $('botTokens');
+  if(node) node.value = tokens.join('\n');
+}
+function addBotToken(){
+  const tokens = getBotTokenList();
+  tokens.push('');
+  setBotTokenList(tokens);
+  $('botTokens')?.focus();
+}
+function removeBotToken(){
+  const tokens = getBotTokenList();
+  if(!tokens.length){
+    setBotTokenList([]);
+    return;
+  }
+  tokens.pop();
+  setBotTokenList(tokens);
+}
 function markLastRefresh(){const node=$('lastRefresh');if(node)node.textContent=new Date().toLocaleTimeString()}
 function fmtDate(value){return value?new Date(value).toLocaleString():'-'}
 function collapseLoginPanel(){
@@ -413,6 +438,11 @@ async function loadSettings(){
     setDot('welcomeDot', $('welcomeMessageTemplate').value ? 'ok' : 'bad');
     setCheck('welcomeState', $('welcomeMessageTemplate').value ? 'ok' : 'bad', $('welcomeMessageTemplate').value ? 'OK' : 'Thiếu');
   }
+  if($('welcomeStaffNames')){
+    const staffCount=$('welcomeStaffNames').value.split(/\n+/).map(item => item.trim()).filter(Boolean).length;
+    setDot('welcomeStaffDot', staffCount ? 'ok' : 'bad');
+    setCheck('welcomeStaffState', staffCount ? 'ok' : 'bad', staffCount ? `${staffCount} names` : 'Thiếu');
+  }
   if($('welcomeEnabled')){
     const enabled=$('welcomeEnabled').checked;
     setDot('welcomeEnabledDot', enabled ? 'ok' : 'bad');
@@ -467,7 +497,7 @@ async function saveWelcomeTemplate(){
 async function previewWelcomeTemplate(){
   const welcomeEnabled = $('welcomeEnabled') ? $('welcomeEnabled').checked : true;
   const welcomeMessageTemplate = $('welcomeMessageTemplate').value.trim() || '⏳Đang kết nối với nhân viên hổ trợ...';
-  const welcomeStaffNames = $('welcomeStaffNames').value.trim() || 'Minh Nhựt\nCún Support\nAn Nhiên';
+  const welcomeStaffNames = $('welcomeStaffNames').value.trim() || 'Minh Nhựt\nCún Support\nAn Nhiên\nHà My\nKhải Hoàn';
   const previewBox = $('welcomeDetail');
   if (!previewBox) return;
   previewBox.textContent = 'Đang preview...';
