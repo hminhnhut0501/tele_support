@@ -79,50 +79,12 @@
     <div class="brand">Tele Support<span>Admin Control</span></div>
     <div class="side-status"><span class="dot ok"></span><span id="connectionState">Ready</span></div>
     <div class="nav">
-      <button id="navTickets" class="active" onclick="setScreen('tickets')">Ticket support</button>
-      <button id="navSettings" onclick="setScreen('settings')">Cài đặt</button>
+      <button id="navSettings" class="active" onclick="setScreen('settings')">Cài đặt</button>
     </div>
     <p class="hint" id="status">Ready.</p>
   </aside>
   <main class="main">
-    <section id="ticketsScreen" class="screen">
-    <section class="hero">
-      <div>
-        <p class="muted">Vận hành hỗ trợ Telegram</p>
-        <h1>Ticket inbox gọn, rõ, dễ trả lời.</h1>
-      </div>
-      <div class="top-meta">
-        <span class="status-pill"><span class="dot warn" id="topBackendDot"></span><span id="topBackendState">Chưa kiểm tra backend</span></span>
-        <span class="status-pill">Cập nhật lần cuối: <span id="lastRefresh">Chưa có</span></span>
-        <button class="btn secondary" onclick="refreshTickets()">Làm mới</button>
-      </div>
-    </section>
-    <section class="metrics">
-      <div class="metric"><small>Tổng ticket</small><strong id="mTotal">-</strong><span>Toàn bộ thời gian</span></div>
-      <div class="metric"><small>Đang mở</small><strong id="mOpen">-</strong><span>Cần phản hồi</span></div>
-      <div class="metric"><small>Đã đóng</small><strong id="mClosed">-</strong><span>Đã xử lý</span></div>
-      <div class="metric"><small>Lỗi gần đây</small><strong id="mErrors">-</strong><span>100 sự kiện gần nhất</span></div>
-    </section>
-    <section class="grid">
-      <div class="panel">
-        <div class="panel-head"><h2>Hàng đợi ticket</h2><span class="muted" id="queueCount">0</span></div>
-        <div class="filters">
-          <div class="tabs">
-            <button id="tab-open" class="tab active" onclick="setFilter('open')">Đang mở</button>
-            <button id="tab-closed" class="tab" onclick="setFilter('closed')">Đã đóng</button>
-            <button id="tab-all" class="tab" onclick="setFilter('all')">Tất cả</button>
-          </div>
-          <input id="search" placeholder="Tìm ticket, tên user, nội dung..." oninput="renderTickets()" />
-        </div>
-        <div id="tickets" class="tickets"></div>
-      </div>
-      <div class="panel">
-        <div class="panel-head"><h2>Chi tiết ticket</h2><span class="muted" id="detailStatus">Chưa chọn ticket</span></div>
-        <div id="detail" class="panel-body"><div class="empty"><strong>Chọn một ticket để bắt đầu.</strong>Bạn sẽ thấy thông tin user, khung trả lời nhanh, lịch sử hội thoại và nhật ký xử lý tại đây.</div></div>
-      </div>
-    </section>
-    </section>
-    <section id="settingsScreen" class="screen hidden">
+    <section id="settingsScreen" class="screen">
       <section class="hero">
         <div>
           <p class="muted">Thiết lập vận hành</p>
@@ -359,9 +321,7 @@ function isTemplateBackendMissing(error){
   return message.includes('not found') || message.includes('route post:/admin-api/settings/message-template');
 }
 function setScreen(screen){
-  $('ticketsScreen').classList.toggle('hidden',screen!=='tickets');
   $('settingsScreen').classList.toggle('hidden',screen!=='settings');
-  $('navTickets').classList.toggle('active',screen==='tickets');
   $('navSettings').classList.toggle('active',screen==='settings');
   if(screen==='settings') loadSettings();
 }
