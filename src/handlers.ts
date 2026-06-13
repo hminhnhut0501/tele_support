@@ -127,7 +127,7 @@ async function handlePrivateMessage(message: any, runtime: RuntimeConfig) {
 
   const existingOpenTicket = await getOpenTicketByUserId(user.id);
   const supportOnline = await isSupportOnline();
-  const offlineMessage = (await getSetting(SUPPORT_OFFLINE_MESSAGE_KEY)) || DEFAULT_SUPPORT_OFFLINE_MESSAGE;
+  const offlineFinalTemplate = (await getSetting(SUPPORT_OFFLINE_MESSAGE_KEY)) || DEFAULT_SUPPORT_OFFLINE_MESSAGE;
   if (isStartCommand) {
     const subject = startPayload ? `Mua gói: ${startPayload}` : "Start conversation";
     const ticket =
@@ -151,11 +151,13 @@ async function handlePrivateMessage(message: any, runtime: RuntimeConfig) {
     if (supportOnline) {
       void startWelcomeLoop(message.chat.id, runtime, ticket.id);
     } else {
-      await sendMessage(runtime.botToken, message.chat.id, offlineMessage);
+      const statusMessage = await sendMessage(runtime.botToken, message.chat.id, DEFAULT_WELCOME_MESSAGE_TEMPLATE);
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      await editMessageText(runtime.botToken, message.chat.id, statusMessage.message_id, offlineFinalTemplate);
       await recordEvent({
-        eventType: "support_offline_response_sent",
+        eventType: "support_offline_final_sent",
         ticketId: ticket.id,
-        payload: { source: "start_command", support_online: supportOnline }
+        payload: { source: "start_command", support_online: supportOnline, final_template: offlineFinalTemplate }
       });
     }
     return { ok: true, start_command: true, ticket_id: ticket.id };
