@@ -27,6 +27,13 @@
     .pill{align-items:center;background:#eef2f7;border:1px solid var(--line);border-radius:999px;color:var(--text);display:inline-flex;font-size:12px;font-weight:800;gap:6px;min-height:30px;padding:4px 10px}
     .pill.good{background:#ecfdf3;border-color:#abefc6;color:var(--good)}
     .pill.bad{background:#fef3f2;border-color:#fecdca;color:var(--danger)}
+    .pill.support-state{font-size:13px;min-height:36px;padding:6px 12px}
+    .pill.support-state.good{background:#0f5132;border-color:#15803d;color:#a7f3d0}
+    .pill.support-state.bad{background:#7f1d1d;border-color:#dc2626;color:#fecaca}
+    .pill.support-countdown{font-size:13px;min-height:36px;padding:6px 12px;background:#111827;border-color:#374151;color:#e5e7eb}
+    .pill.support-countdown.good{background:#0f172a;border-color:#334155;color:#cbd5e1}
+    .support-controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+    .support-controls input{min-width:170px;background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px 10px}
     .mini-card{background:#fff;border:1px solid var(--line);border-radius:8px;display:grid;gap:6px;padding:12px}
     .mini-card strong{font-size:13px}
     .mini-card span{color:var(--muted);font-size:12px;line-height:1.35}
@@ -95,10 +102,15 @@
     <div class="top-meta">
       <span class="status-pill"><span class="dot warn" id="settingsBackendDot"></span><span>Kiểm tra bot và webhook tại đây</span></span>
       <span id="inboxModeBadge" class="pill">GROUP</span>
-      <span id="supportOnlineHeaderBadge" class="pill">SUPPORT ON</span>
-      <button class="btn secondary" onclick="toggleSupportOnline()">Bật/tắt online</button>
-      <button class="btn secondary" onclick="setSupportOnlineFor(1)">Bật 1h</button>
-      <button class="btn secondary" onclick="setSupportOnlineFor(4)">Bật 4h</button>
+      <span id="supportOnlineHeaderBadge" class="pill support-state">SUPPORT ON</span>
+      <span id="supportOnlineCountdownBadge" class="pill support-countdown">Còn 0m</span>
+      <div class="support-controls">
+        <input id="supportOnlineAt" type="datetime-local" />
+        <button class="btn secondary" onclick="setSupportOnlineAt()">Set giờ</button>
+        <button class="btn secondary" onclick="toggleSupportOnline()">Bật/tắt online</button>
+        <button class="btn secondary" onclick="setSupportOnlineFor(1)">+1h</button>
+        <button class="btn secondary" onclick="setSupportOnlineFor(4)">+4h</button>
+      </div>
       <button class="btn secondary" onclick="refreshTickets()">Làm mới</button>
     </div>
     <section id="ticketsScreen" class="screen">
@@ -390,6 +402,19 @@ function formatRemainingTime(untilValue){
   if (minutes || !parts.length) parts.push(minutes + 'm');
   return 'Còn ' + parts.join(' ');
 }
+function toDatetimeLocal(value){
+  if (!value) return '';
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return '';
+  const offset = date.getTimezoneOffset() * 60000;
+  return new Date(date.getTime() - offset).toISOString().slice(0, 16);
+}
+function readDatetimeLocal(node){
+  if (!node || !node.value) return '';
+  const date = new Date(node.value);
+  if (!Number.isFinite(date.getTime())) return '';
+  return date.toISOString();
+}
 const backend = () => (($('backendUrl')?.value || configuredBackendUrl || localStorage.getItem('teleSupportBackendUrl') || '').trim().replace(/\/$/, ''));
 const secret = () => (($('adminSecret')?.value || localStorage.getItem('teleSupportAdminSecret') || '').trim());
 const configuredBackendUrl = String(window.__TELE_SUPPORT_CONFIG__?.backendUrl || '').trim().replace(/\/$/, '');
@@ -570,6 +595,11 @@ async function loadSettings(){
   if (headerBadge) {
     headerBadge.textContent = supportOnlineValue ? 'SUPPORT ON' : 'SUPPORT OFF';
     headerBadge.className = 'pill ' + (supportOnlineValue ? 'good' : 'bad');
+  }
+  const countdownBadge = $('supportOnlineCountdownBadge');
+  if (countdownBadge) {
+    countdownBadge.textContent = formatRemainingTime(supportOnlineUntilValue);
+    countdownBadge.className = 'pill support-countdown ' + (supportOnlineUntilValue ? 'good' : '');
   }
   if($('botTokens')) $('botTokens').value=data.data.botTokens || '';
   if($('managerMessageTemplate')){
@@ -840,7 +870,7 @@ async function saveSettings(){
       botTokens:$('botTokens')?.value.trim() || '',
       managerGroupId:$('managerGroupId').value.trim(),
       supportOnline:$('supportOnline')?.value === 'true',
-      supportOnlineUntil:$('supportOnlineUntil')?.value ? new Date($('supportOnlineUntil').value).toISOString() : '',
+      supportOnlineUntil:readDatetimeLocal($('supportOnlineUntil')),
       supportOfflineMessage:$('supportOfflineMessage')?.value.trim() || '',
       supportInboxMode:$('supportInboxMode')?.value || 'group',
       autoCleanupTopicDays:$('autoCleanupTopicDays')?.value || '',
@@ -890,9 +920,17 @@ async function setSupportOnlineFor(hours){
   if (node) node.value = 'true';
   const untilNode = $('supportOnlineUntil');
   if (untilNode) {
-    const until = new Date(Date.now() + Number(hours) * 60 * 60 * 1000);
-    untilNode.value = until.toISOString().slice(0, 16);
+    untilNode.value = toDatetimeLocal(new Date(Date.now() + Number(hours) * 60 * 60 * 1000).toISOString());
   }
+  await saveSettings();
+}
+async function setSupportOnlineAt(){
+  const picker = $('supportOnlineAt');
+  if (!picker || !picker.value) { toast('Chọn giờ trước khi set'); return; }
+  const node = $('supportOnline');
+  if (node) node.value = 'true';
+  const untilNode = $('supportOnlineUntil');
+  if (untilNode) untilNode.value = picker.value;
   await saveSettings();
 }
 async function previewMessageTemplate(options={}){

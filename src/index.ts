@@ -268,10 +268,15 @@ a{color:var(--accent-2);text-decoration:none}
       </div>
       <div class="header-meta">
         <span class="pill" id="inboxModeBadge">GROUP</span>
-        <span class="pill" id="supportOnlineHeaderBadge">SUPPORT ON</span>
-        <button class="btn secondary" onclick="toggleSupportOnline()">Bật/tắt online</button>
-        <button class="btn secondary" onclick="setSupportOnlineFor(1)">Bật 1h</button>
-        <button class="btn secondary" onclick="setSupportOnlineFor(4)">Bật 4h</button>
+        <span class="pill support-state" id="supportOnlineHeaderBadge">SUPPORT ON</span>
+        <span class="pill support-countdown" id="supportOnlineCountdownBadge">Còn 0m</span>
+        <div class="support-controls">
+          <input id="supportOnlineAt" type="datetime-local" style="background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px 10px" />
+          <button class="btn secondary" onclick="setSupportOnlineAt()">Set giờ</button>
+          <button class="btn secondary" onclick="toggleSupportOnline()">Bật/tắt online</button>
+          <button class="btn secondary" onclick="setSupportOnlineFor(1)">+1h</button>
+          <button class="btn secondary" onclick="setSupportOnlineFor(4)">+4h</button>
+        </div>
         <div class="tabs">
           <button id="tabTickets" class="active" onclick="setScreen('tickets')">Tickets</button>
           <button id="tabSettings" onclick="setScreen('settings')">Settings</button>
@@ -354,6 +359,19 @@ function formatRemainingTime(untilValue){
   if (hours) parts.push(hours + 'h');
   if (minutes || !parts.length) parts.push(minutes + 'm');
   return 'Còn ' + parts.join(' ');
+}
+function toDatetimeLocal(value){
+  if (!value) return '';
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return '';
+  const offset = date.getTimezoneOffset() * 60000;
+  return new Date(date.getTime() - offset).toISOString().slice(0, 16);
+}
+function readDatetimeLocal(node){
+  if (!node || !node.value) return '';
+  const date = new Date(node.value);
+  if (!Number.isFinite(date.getTime())) return '';
+  return date.toISOString();
 }
 function h(value){
   return String(value ?? '').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'","&#039;");
@@ -490,6 +508,11 @@ async function loadSettings(){
       headerBadge.textContent = supportOnlineValue ? 'SUPPORT ON' : 'SUPPORT OFF';
       headerBadge.className = 'pill ' + (supportOnlineValue ? 'good' : 'bad');
     }
+    const countdownBadge = el('supportOnlineCountdownBadge');
+    if (countdownBadge) {
+      countdownBadge.textContent = formatRemainingTime(supportOnlineUntilValue);
+      countdownBadge.className = 'pill support-countdown ' + (supportOnlineUntilValue ? 'good' : '');
+    }
   } catch (error) {
     el('botConfigStatus').innerHTML = '<span class="bad">'+h(error.message)+'</span>';
   }
@@ -502,7 +525,7 @@ async function saveSettings(){
         botToken: el('botToken').value.trim(),
         managerGroupId: el('managerGroupId').value.trim(),
         supportOnline: el('supportOnline')?.value === 'true',
-        supportOnlineUntil: el('supportOnlineUntil')?.value ? new Date(el('supportOnlineUntil').value).toISOString() : '',
+        supportOnlineUntil: readDatetimeLocal(el('supportOnlineUntil')),
         supportOfflineMessage: el('supportOfflineMessage')?.value.trim() || '',
         supportInboxMode: el('supportInboxMode')?.value || DEFAULT_SUPPORT_INBOX_MODE
       })
@@ -559,8 +582,17 @@ async function setSupportOnlineFor(hours){
   if (node) node.value = 'true';
   const untilNode = el('supportOnlineUntil');
   if (untilNode) {
-    untilNode.value = new Date(Date.now() + Number(hours) * 60 * 60 * 1000).toISOString().slice(0, 16);
+    untilNode.value = toDatetimeLocal(new Date(Date.now() + Number(hours) * 60 * 60 * 1000).toISOString());
   }
+  await saveSettings();
+}
+async function setSupportOnlineAt(){
+  const picker = el('supportOnlineAt');
+  if (!picker || !picker.value) { setStatus('Chọn giờ trước khi set'); return; }
+  const node = el('supportOnline');
+  if (node) node.value = 'true';
+  const untilNode = el('supportOnlineUntil');
+  if (untilNode) untilNode.value = picker.value;
   await saveSettings();
 }
 async function loadSummary(){
