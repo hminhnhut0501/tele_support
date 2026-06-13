@@ -36,6 +36,9 @@ const DEFAULT_SUPPORT_REPLY_TEMPLATE = "👤 {staff_name}\n\nSupport reply:\n{te
 const DEFAULT_WELCOME_DURATION_SECONDS = 15;
 const DEFAULT_WELCOME_INTERVAL_SECONDS = 5;
 const DEFAULT_WELCOME_FINAL_TEMPLATE = "✅Đã kết nối với nhân viên hỗ trợ.\n👤 Nhân viên: {staff_name}\n💬 Nhân viên sẽ phản hồi ngay khi sẵn sàng.";
+const SUPPORT_ONLINE_KEY = "SUPPORT_ONLINE";
+const SUPPORT_OFFLINE_MESSAGE_KEY = "SUPPORT_OFFLINE_MESSAGE";
+const DEFAULT_SUPPORT_OFFLINE_MESSAGE = "Hiện tại nhân viên đang bận. Vui lòng để lại lời nhắn, bot sẽ ghi nhận và phản hồi sớm nhất có thể.";
 const activeWelcomeTimers = new Map<string, { timeoutIds: NodeJS.Timeout[]; messageId?: number; chatId: number }>();
 const DEFAULT_FORUM_TOPIC_COLOR = 0x6FB9F0;
 const SUPPORT_INBOX_MODE_KEY = "SUPPORT_INBOX_MODE";
@@ -104,6 +107,8 @@ async function handlePrivateMessage(message: any, runtime: RuntimeConfig) {
   });
 
   const existingOpenTicket = await getOpenTicketByUserId(user.id);
+  const supportOnline = String(await getSetting(SUPPORT_ONLINE_KEY) || "true").toLowerCase() !== "false";
+  const offlineMessage = (await getSetting(SUPPORT_OFFLINE_MESSAGE_KEY)) || DEFAULT_SUPPORT_OFFLINE_MESSAGE;
   if (isStartCommand) {
     const ticket =
       existingOpenTicket ??
@@ -113,7 +118,16 @@ async function handlePrivateMessage(message: any, runtime: RuntimeConfig) {
         username: message.from.username ?? null,
         fullName: [message.from.first_name, message.from.last_name].filter(Boolean).join(" ") || null
       }));
-    void startWelcomeLoop(message.chat.id, runtime, ticket.id);
+    if (supportOnline) {
+      void startWelcomeLoop(message.chat.id, runtime, ticket.id);
+    } else {
+      await sendMessage(runtime.botToken, message.chat.id, offlineMessage);
+      await recordEvent({
+        eventType: "support_offline_response_sent",
+        ticketId: ticket.id,
+        payload: { source: "start_command", support_online: supportOnline }
+      });
+    }
     return { ok: true, start_command: true, ticket_id: ticket.id };
   }
 
@@ -127,7 +141,7 @@ async function handlePrivateMessage(message: any, runtime: RuntimeConfig) {
     }));
   const isNewTicket = !existingOpenTicket;
   const managerMessage = await relayUserMessageToManagerGroup(message, ticket, runtime);
-  if (isNewTicket) {
+  if (isNewTicket && supportOnline) {
     void startWelcomeLoop(message.chat.id, runtime, ticket.id);
   }
 

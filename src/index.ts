@@ -41,6 +41,8 @@ const DEFAULT_WELCOME_DURATION_SECONDS = "15";
 const DEFAULT_WELCOME_INTERVAL_SECONDS = "5";
 const DEFAULT_SUPPORT_INBOX_MODE = "group";
 const DEFAULT_AUTO_CLEANUP_TOPIC_DAYS = "30";
+const DEFAULT_SUPPORT_ONLINE = "true";
+const DEFAULT_SUPPORT_OFFLINE_MESSAGE = "Hiện tại nhân viên đang bận. Vui lòng để lại lời nhắn, bot sẽ ghi nhận và phản hồi sớm nhất có thể.";
 const CLEANUP_TOPIC_INTERVAL_MS = 24 * 60 * 60 * 1000;
 
 await app.register(helmet, {
@@ -529,7 +531,7 @@ app.get("/admin", async (_request, reply) => {
 
 app.get("/admin-api/settings", async (request, reply) => {
   if (!requireAdmin(request, reply)) return;
-  const settings = await getSettings(["BOT_TOKEN", "BOT_TOKENS", "MANAGER_GROUP_ID", "MANAGER_MESSAGE_TEMPLATE", "SUPPORT_REPLY_TEMPLATE", "WELCOME_MESSAGE_TEMPLATE", "WELCOME_FINAL_TEMPLATE", "WELCOME_ENABLED", "WELCOME_STAFF_NAMES", "WELCOME_DURATION_SECONDS", "WELCOME_INTERVAL_SECONDS", "SUPPORT_INBOX_MODE", "AUTO_CLEANUP_TOPIC_DAYS"]);
+  const settings = await getSettings(["BOT_TOKEN", "BOT_TOKENS", "MANAGER_GROUP_ID", "MANAGER_MESSAGE_TEMPLATE", "SUPPORT_REPLY_TEMPLATE", "WELCOME_MESSAGE_TEMPLATE", "WELCOME_FINAL_TEMPLATE", "WELCOME_ENABLED", "WELCOME_STAFF_NAMES", "WELCOME_DURATION_SECONDS", "WELCOME_INTERVAL_SECONDS", "SUPPORT_INBOX_MODE", "AUTO_CLEANUP_TOPIC_DAYS", "SUPPORT_ONLINE", "SUPPORT_OFFLINE_MESSAGE"]);
   const storedToken = settings.get("BOT_TOKEN")?.value || "";
   const storedTokens = settings.get("BOT_TOKENS")?.value || "";
   const storedManagerGroupId = settings.get("MANAGER_GROUP_ID")?.value || "";
@@ -543,6 +545,8 @@ app.get("/admin-api/settings", async (request, reply) => {
   const storedWelcomeFinalTemplate = settings.get("WELCOME_FINAL_TEMPLATE")?.value || "";
   const storedSupportInboxMode = settings.get("SUPPORT_INBOX_MODE")?.value || "";
   const storedAutoCleanupTopicDays = settings.get("AUTO_CLEANUP_TOPIC_DAYS")?.value || "";
+  const storedSupportOnline = settings.get("SUPPORT_ONLINE")?.value || "";
+  const storedSupportOfflineMessage = settings.get("SUPPORT_OFFLINE_MESSAGE")?.value || "";
   const welcomeStaffNames = storedWelcomeStaffNames || DEFAULT_WELCOME_STAFF_NAMES;
   return {
     ok: true,
@@ -560,6 +564,8 @@ app.get("/admin-api/settings", async (request, reply) => {
       welcomeIntervalSeconds: storedWelcomeIntervalSeconds || DEFAULT_WELCOME_INTERVAL_SECONDS,
       supportInboxMode: storedSupportInboxMode || DEFAULT_SUPPORT_INBOX_MODE,
       autoCleanupTopicDays: storedAutoCleanupTopicDays || DEFAULT_AUTO_CLEANUP_TOPIC_DAYS,
+      supportOnline: storedSupportOnline ? storedSupportOnline === "true" : DEFAULT_SUPPORT_ONLINE === "true",
+      supportOfflineMessage: storedSupportOfflineMessage || DEFAULT_SUPPORT_OFFLINE_MESSAGE,
       publicBaseUrl: env.PUBLIC_BASE_URL
     }
   };
@@ -581,6 +587,8 @@ app.post("/admin-api/settings", async (request, reply) => {
   const welcomeIntervalSeconds = typeof body?.welcomeIntervalSeconds === "string" ? String(body.welcomeIntervalSeconds).trim() : "";
   const supportInboxMode = typeof body?.supportInboxMode === "string" ? String(body.supportInboxMode).trim().toLowerCase() : "";
   const autoCleanupTopicDays = typeof body?.autoCleanupTopicDays === "string" ? String(body.autoCleanupTopicDays).trim() : "";
+  const supportOnline = typeof body?.supportOnline === "boolean" ? body.supportOnline : undefined;
+  const supportOfflineMessage = typeof body?.supportOfflineMessage === "string" ? String(body.supportOfflineMessage).trim() : "";
   if (botToken) {
     await setSetting("BOT_TOKEN", botToken);
   }
@@ -624,12 +632,18 @@ app.post("/admin-api/settings", async (request, reply) => {
     if (!["group", "forum"].includes(supportInboxMode)) return reply.code(400).send({ ok: false, error: "SUPPORT_INBOX_MODE must be group or forum" });
     await setSetting("SUPPORT_INBOX_MODE", supportInboxMode);
   }
+  if (typeof supportOnline === "boolean") {
+    await setSetting("SUPPORT_ONLINE", String(supportOnline));
+  }
+  if (supportOfflineMessage) {
+    await setSetting("SUPPORT_OFFLINE_MESSAGE", supportOfflineMessage);
+  }
   if (autoCleanupTopicDays) {
     const parsed = Number(autoCleanupTopicDays);
     if (!Number.isFinite(parsed) || parsed < 1) return reply.code(400).send({ ok: false, error: "AUTO_CLEANUP_TOPIC_DAYS must be a positive number" });
     await setSetting("AUTO_CLEANUP_TOPIC_DAYS", String(Math.floor(parsed)));
   }
-  await recordEvent({ eventType: "settings_updated", payload: { changed: { botToken: Boolean(botToken), botTokens: Boolean(botTokens), managerGroupId: Boolean(managerGroupId), managerMessageTemplate: Boolean(managerMessageTemplate), supportReplyTemplate: Boolean(supportReplyTemplate), welcomeMessageTemplate: Boolean(welcomeMessageTemplate), welcomeFinalTemplate: Boolean(welcomeFinalTemplate), welcomeEnabled: typeof welcomeEnabled === "boolean", welcomeStaffNames: Boolean(welcomeStaffNames), welcomeDurationSeconds: Boolean(welcomeDurationSeconds), welcomeIntervalSeconds: Boolean(welcomeIntervalSeconds), supportInboxMode: Boolean(supportInboxMode), autoCleanupTopicDays: Boolean(autoCleanupTopicDays) } } });
+  await recordEvent({ eventType: "settings_updated", payload: { changed: { botToken: Boolean(botToken), botTokens: Boolean(botTokens), managerGroupId: Boolean(managerGroupId), managerMessageTemplate: Boolean(managerMessageTemplate), supportReplyTemplate: Boolean(supportReplyTemplate), welcomeMessageTemplate: Boolean(welcomeMessageTemplate), welcomeFinalTemplate: Boolean(welcomeFinalTemplate), welcomeEnabled: typeof welcomeEnabled === "boolean", welcomeStaffNames: Boolean(welcomeStaffNames), welcomeDurationSeconds: Boolean(welcomeDurationSeconds), welcomeIntervalSeconds: Boolean(welcomeIntervalSeconds), supportInboxMode: Boolean(supportInboxMode), autoCleanupTopicDays: Boolean(autoCleanupTopicDays), supportOnline: typeof supportOnline === "boolean", supportOfflineMessage: Boolean(supportOfflineMessage) } } });
   return { ok: true };
 });
 
