@@ -158,6 +158,7 @@ button{border:0;cursor:pointer}
 .secret,.bot-config{display:grid;gap:8px}
 .secret input,.bot-config input{background:#1f2937;border:1px solid #344054;color:#fff;border-radius:8px;padding:10px}
 .bot-config{border-top:1px solid #263244;padding-top:14px}
+.bot-config select,.bot-config textarea{background:#1f2937;border:1px solid #344054;color:#fff;border-radius:8px;padding:10px}
 .bot-config button{background:#263244;color:#fff;border-radius:8px;padding:9px 10px;text-align:left}
 .bot-config .good{color:#86efac}
 .bot-config .bad{color:#fca5a5}
@@ -237,12 +238,21 @@ a{color:var(--accent-2);text-decoration:none}
     <div class="bot-config">
       <small>Bot session</small>
       <input id="botToken" type="password" placeholder="${BOT_TOKEN_PLACEHOLDER}" autocomplete="off" />
+      <select id="supportOnline" style="background:#1f2937;border:1px solid #344054;color:#fff;border-radius:8px;padding:10px">
+        <option value="true">Online - nối nhân viên ngay</option>
+        <option value="false">Offline - xin để lại lời nhắn</option>
+      </select>
+      <input id="supportOnlineUntil" type="datetime-local" style="background:#1f2937;border:1px solid #344054;color:#fff;border-radius:8px;padding:10px" />
+      <textarea id="supportOfflineMessage" placeholder="${DEFAULT_SUPPORT_OFFLINE_MESSAGE}" style="min-height:80px;background:#1f2937;border:1px solid #344054;color:#fff;border-radius:8px;padding:10px"></textarea>
       <input id="managerGroupId" placeholder="${MANAGER_GROUP_ID_PLACEHOLDER}" />
       <select id="supportInboxMode" style="background:#1f2937;border:1px solid #344054;color:#fff;border-radius:8px;padding:10px">
         <option value="group">Group cũ - reply theo message</option>
         <option value="forum">Forum topic - mỗi ticket một topic</option>
       </select>
       <button onclick="saveSettings()">Save bot settings</button>
+      <button onclick="toggleSupportOnline()">Bật/tắt online</button>
+      <button onclick="setSupportOnlineFor(1)">Bật 1h</button>
+      <button onclick="setSupportOnlineFor(4)">Bật 4h</button>
       <button onclick="testBot()">Test bot token</button>
       <button onclick="testGroup()">Test group message</button>
       <button onclick="testForumTopic()">Test forum topic</button>
@@ -325,6 +335,22 @@ let currentFilter = 'open';
 let currentScreen = 'tickets';
 const el = (id) => document.getElementById(id);
 const secret = () => el('secret').value.trim();
+function formatRemainingTime(untilValue){
+  if (!untilValue) return 'Không giới hạn';
+  const untilMs = new Date(untilValue).getTime();
+  if (!Number.isFinite(untilMs)) return 'Không giới hạn';
+  const diffMs = untilMs - Date.now();
+  if (diffMs <= 0) return 'Đã hết hạn';
+  const totalMinutes = Math.floor(diffMs / 60000);
+  const days = Math.floor(totalMinutes / 1440);
+  const hours = Math.floor((totalMinutes % 1440) / 60);
+  const minutes = totalMinutes % 60;
+  const parts = [];
+  if (days) parts.push(days + 'd');
+  if (hours) parts.push(hours + 'h');
+  if (minutes || !parts.length) parts.push(minutes + 'm');
+  return 'Còn ' + parts.join(' ');
+}
 function h(value){
   return String(value ?? '').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'","&#039;");
 }
@@ -440,6 +466,9 @@ async function loadSettings(){
     const data = await api('/admin-api/settings');
     const s = data.data || {};
     el('managerGroupId').value = s.managerGroupId || '';
+    if (el('supportOnline')) el('supportOnline').value = s.supportOnline === false ? 'false' : 'true';
+    if (el('supportOnlineUntil')) el('supportOnlineUntil').value = String(s.supportOnlineUntil || '').slice(0, 16);
+    if (el('supportOfflineMessage')) el('supportOfflineMessage').value = s.supportOfflineMessage || '${DEFAULT_SUPPORT_OFFLINE_MESSAGE}';
     if (el('supportInboxMode')) el('supportInboxMode').value = s.supportInboxMode || DEFAULT_SUPPORT_INBOX_MODE;
     const mode = String(s.supportInboxMode || DEFAULT_SUPPORT_INBOX_MODE).toUpperCase();
     const badge = el('inboxModeBadge');
@@ -449,6 +478,9 @@ async function loadSettings(){
     }
     el('botToken').placeholder = s.hasBotToken ? BOT_TOKEN_SAVED_PLACEHOLDER : BOT_TOKEN_DEFAULT_PLACEHOLDER;
     el('botConfigStatus').innerHTML = '<span class="'+(s.hasBotToken ? 'good' : 'bad')+'">'+(s.hasBotToken ? BOT_CONFIG_SAVED_TEXT : BOT_CONFIG_MISSING_TEXT)+'</span>';
+    const supportOnlineValue = el('supportOnline') ? el('supportOnline').value === 'true' : true;
+    const supportOnlineUntilValue = el('supportOnlineUntil') ? String(el('supportOnlineUntil').value || '').trim() : '';
+    el('botConfigStatus').innerHTML += '<br/><span class="'+(supportOnlineValue ? 'good' : 'bad')+'">Support '+(supportOnlineValue ? 'ON' : 'OFF')+'</span> <span class="good">'+formatRemainingTime(supportOnlineUntilValue)+'</span>';
   } catch (error) {
     el('botConfigStatus').innerHTML = '<span class="bad">'+h(error.message)+'</span>';
   }
@@ -460,6 +492,9 @@ async function saveSettings(){
       body: JSON.stringify({
         botToken: el('botToken').value.trim(),
         managerGroupId: el('managerGroupId').value.trim(),
+        supportOnline: el('supportOnline')?.value === 'true',
+        supportOnlineUntil: el('supportOnlineUntil')?.value ? new Date(el('supportOnlineUntil').value).toISOString() : '',
+        supportOfflineMessage: el('supportOfflineMessage')?.value.trim() || '',
         supportInboxMode: el('supportInboxMode')?.value || DEFAULT_SUPPORT_INBOX_MODE
       })
     });
@@ -499,6 +534,25 @@ async function testForumTopic(){
     if (cardText) cardText.textContent = 'Chưa sẵn sàng: ' + String(error.message || '');
     if (cardState) { cardState.textContent = 'FAIL'; cardState.className = 'pill bad'; }
   }
+}
+async function toggleSupportOnline(){
+  const node = el('supportOnline');
+  if (!node) return;
+  node.value = node.value === 'true' ? 'false' : 'true';
+  if (node.value === 'false') {
+    const untilNode = el('supportOnlineUntil');
+    if (untilNode) untilNode.value = '';
+  }
+  await saveSettings();
+}
+async function setSupportOnlineFor(hours){
+  const node = el('supportOnline');
+  if (node) node.value = 'true';
+  const untilNode = el('supportOnlineUntil');
+  if (untilNode) {
+    untilNode.value = new Date(Date.now() + Number(hours) * 60 * 60 * 1000).toISOString().slice(0, 16);
+  }
+  await saveSettings();
 }
 async function loadSummary(){
   try {
