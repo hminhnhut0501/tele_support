@@ -189,7 +189,7 @@
           <button id="settingsTabBot" onclick="setSettingsTab('bot')">Bot</button>
           <button id="settingsTabMessages" onclick="setSettingsTab('messages')">Hiển thị tin nhắn</button>
           <button id="settingsTabForum" onclick="setSettingsTab('forum')">Forum topics</button>
-          <button id="settingsTabWelcome" onclick="setSettingsTab('welcome')">Chào mừng</button>
+          <button id="settingsTabWelcome" onclick="setSettingsTab('welcome')">Trạng thái kết nối</button>
         </div>
         <div id="settingsPanelConnection" class="panel">
           <div class="panel-head"><h2>Kết nối</h2><span class="muted">Admin CP & backend</span></div>
@@ -349,32 +349,32 @@
           </div>
         </div>
         <div id="settingsPanelWelcome" class="panel hidden">
-          <div class="panel-head"><h2>Chào mừng</h2><span class="muted">Nhắn khi có ticket mới</span></div>
+          <div class="panel-head"><h2>Trạng thái kết nối</h2><span class="muted">1 tin ban đầu, rồi edit sang online/offline</span></div>
           <div class="panel-body settings-card">
             <label style="display:flex;align-items:center;gap:10px;color:var(--ink);font-size:14px;font-weight:800">
               <input id="welcomeEnabled" type="checkbox" style="width:16px;height:16px;min-height:16px;box-shadow:none" />
-              Bật hiệu ứng chào mừng
+              Bật hiệu ứng trạng thái kết nối
             </label>
             <div class="settings-field wide">
-              <label>Tin nhắn chào mừng</label>
+              <label>Tin nhắn trạng thái ban đầu</label>
               <textarea id="welcomeMessageTemplate" placeholder="⏳Đang kết nối với nhân viên hổ trợ..."></textarea>
-              <small>Được gửi vào chat user ngay khi ticket mới tạo. Thời gian live edit có thể chỉnh ngay bên dưới.</small>
+              <small>Được gửi vào chat user ngay khi nhấn /start. Sau đó bot sẽ edit chính tin này sang trạng thái final.</small>
             </div>
             <div class="settings-field wide">
-              <label>Format chốt chào mừng</label>
+              <label>Format final khi nhân viên sẵn sàng</label>
               <textarea id="welcomeFinalTemplate" placeholder="✅Đã kết nối với nhân viên hỗ trợ.&#10;👤 Nhân viên: {staff_name}&#10;💬 Nhân viên sẽ phản hồi ngay khi sẵn sàng."></textarea>
-              <small>Biến hỗ trợ: {staff_name}. Dùng để set đúng format cuối như trong ảnh.</small>
+              <small>Biến hỗ trợ: {staff_name}. Đây là nội dung edit cuối khi admin online và đã sẵn sàng hỗ trợ.</small>
             </div>
             <div class="settings-field wide">
-              <label>Danh sách nhân viên giả lập</label>
+              <label>Danh sách nhân viên</label>
               <textarea id="welcomeStaffNames" placeholder="Minh Nhựt&#10;Cún Support&#10;An Nhiên"></textarea>
-              <small>Mỗi dòng một tên. Preview sẽ lấy ngẫu nhiên 1 tên từ danh sách này.</small>
+              <small>Mỗi dòng một tên. Preview sẽ lấy ngẫu nhiên 1 tên từ danh sách này để gắn vào final state.</small>
             </div>
             <div class="settings-grid">
               <div class="settings-field">
-                <label>Thời gian hiệu ứng (giây)</label>
+                <label>Thời gian effect (giây)</label>
                 <input id="welcomeDurationSeconds" type="number" min="1" step="1" placeholder="15" />
-                <small>Tổng thời gian welcome sẽ tự chạy trước khi dừng.</small>
+                <small>Tổng thời gian giữ trạng thái “đang kết nối” trước khi chốt final.</small>
               </div>
               <div class="settings-field">
                 <label>Khoảng cách giữa các lần edit (giây)</label>
@@ -383,22 +383,22 @@
               </div>
             </div>
             <div class="actions">
-              <button class="btn" onclick="saveWelcomeTemplate()">Lưu chào mừng</button>
+              <button class="btn" onclick="saveWelcomeTemplate()">Lưu trạng thái kết nối</button>
               <button class="btn secondary" onclick="previewWelcomeTemplate()">Preview</button>
               <button class="btn secondary" onclick="resetWelcomeTemplate()">Khôi phục mặc định</button>
-              <button class="btn secondary" onclick="resetWelcomeFinal()">Reset format chốt</button>
+              <button class="btn secondary" onclick="resetWelcomeFinal()">Reset final online</button>
               <button class="btn secondary" onclick="resetWelcomeStaff()">Reset nhân viên</button>
               <button class="btn secondary" onclick="resetWelcomeTiming()">Reset thời gian</button>
             </div>
             <div class="settings-checklist">
-              <div class="check-row"><span><span class="dot warn" id="welcomeEnabledDot"></span>Hiệu ứng</span><b class="check-state warn" id="welcomeEnabledState">Chờ</b></div>
-              <div class="check-row"><span><span class="dot warn" id="welcomeDot"></span>Welcome text</span><b class="check-state warn" id="welcomeState">Chờ</b></div>
-              <div class="check-row"><span><span class="dot warn" id="welcomeFinalDot"></span>Format chốt</span><b class="check-state warn" id="welcomeFinalState">Chờ</b></div>
+              <div class="check-row"><span><span class="dot warn" id="welcomeEnabledDot"></span>Hiệu ứng kết nối</span><b class="check-state warn" id="welcomeEnabledState">Chờ</b></div>
+              <div class="check-row"><span><span class="dot warn" id="welcomeDot"></span>Message ban đầu</span><b class="check-state warn" id="welcomeState">Chờ</b></div>
+              <div class="check-row"><span><span class="dot warn" id="welcomeFinalDot"></span>Final online</span><b class="check-state warn" id="welcomeFinalState">Chờ</b></div>
               <div class="check-row"><span><span class="dot warn" id="welcomeStaffDot"></span>Danh sách nhân viên</span><b class="check-state warn" id="welcomeStaffState">Chờ</b></div>
-              <div class="check-row"><span><span class="dot warn" id="welcomeDurationDot"></span>Thời gian</span><b class="check-state warn" id="welcomeDurationState">Chờ</b></div>
+              <div class="check-row"><span><span class="dot warn" id="welcomeDurationDot"></span>Thời gian effect</span><b class="check-state warn" id="welcomeDurationState">Chờ</b></div>
               <div class="check-row"><span><span class="dot warn" id="welcomeIntervalDot"></span>Khoảng cách edit</span><b class="check-state warn" id="welcomeIntervalState">Chờ</b></div>
             </div>
-            <p class="muted" id="welcomeDetail">Chưa có cấu hình chào mừng.</p>
+            <p class="muted" id="welcomeDetail">Chưa có cấu hình trạng thái kết nối.</p>
           </div>
         </div>
       </section>
