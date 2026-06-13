@@ -46,6 +46,23 @@ const SUPPORT_INBOX_MODE_KEY = "SUPPORT_INBOX_MODE";
 const SUPPORT_INBOX_MODE_GROUP = "group";
 const SUPPORT_INBOX_MODE_FORUM = "forum";
 
+function parseStartPayload(text: string) {
+  const parts = String(text || "").trim().split(/\s+/);
+  if (parts[0] !== "/start") return "";
+  return parts.slice(1).join(" ").trim();
+}
+
+async function updateTicketSubject(ticketId: string, subject: string) {
+  const { data, error } = await supabase
+    .from("tickets")
+    .update({ subject, updated_at: new Date().toISOString() })
+    .eq("id", ticketId)
+    .select("*")
+    .single();
+  if (error) throw error;
+  return data;
+}
+
 function ticketKeyboard(ticketId: string, status: string, userId: string): { inline_keyboard: InlineButton[][] } {
   const rows: InlineButton[][] = [];
   const firstRow: InlineButton[] = [];
@@ -99,6 +116,7 @@ export async function handleTelegramUpdate(update: any) {
 
 async function handlePrivateMessage(message: any, runtime: RuntimeConfig) {
   const isStartCommand = String(message.text || "").trim().startsWith("/start");
+  const startPayload = isStartCommand ? parseStartPayload(String(message.text || "")) : "";
   const user = await upsertUser({
     telegramUserId: message.from.id,
     chatId: message.chat.id,
@@ -111,14 +129,25 @@ async function handlePrivateMessage(message: any, runtime: RuntimeConfig) {
   const supportOnline = await isSupportOnline();
   const offlineMessage = (await getSetting(SUPPORT_OFFLINE_MESSAGE_KEY)) || DEFAULT_SUPPORT_OFFLINE_MESSAGE;
   if (isStartCommand) {
+    const subject = startPayload ? `Mua gói: ${startPayload}` : "Start conversation";
     const ticket =
       existingOpenTicket ??
-      (await createTicket(user.id, "Start conversation", {
+      (await createTicket(user.id, subject, {
         telegramUserId: message.from.id,
         chatId: message.chat.id,
         username: message.from.username ?? null,
         fullName: [message.from.first_name, message.from.last_name].filter(Boolean).join(" ") || null
       }));
+    if (existingOpenTicket && startPayload && !String(existingOpenTicket.subject || "").trim()) {
+      await updateTicketSubject(existingOpenTicket.id, subject);
+    }
+    if (startPayload) {
+      await recordEvent({
+        eventType: "vip_start_payload_received",
+        ticketId: ticket.id,
+        payload: { start_payload: startPayload }
+      });
+    }
     if (supportOnline) {
       void startWelcomeLoop(message.chat.id, runtime, ticket.id);
     } else {
