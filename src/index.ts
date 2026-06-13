@@ -170,7 +170,10 @@ button{border:0;cursor:pointer}
 .nav button.active,.nav button:hover{background:#263244;color:#fff}
 .main{padding:24px;display:grid;gap:18px}
 .topbar{display:flex;align-items:center;justify-content:space-between;gap:16px}
-.header-meta{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.header-meta{align-items:center;display:flex;gap:10px;flex-wrap:nowrap;justify-content:space-between;width:100%}
+.header-left,.header-right{align-items:center;display:flex;gap:10px;flex-wrap:nowrap;min-width:0}
+.header-left{justify-content:flex-start}
+.header-right{justify-content:flex-end;margin-left:auto}
 .pill{align-items:center;background:#eef2f7;border:1px solid var(--line);border-radius:999px;color:var(--ink);display:inline-flex;font-size:12px;font-weight:800;gap:6px;min-height:30px;padding:4px 10px}
 .pill.good{background:#ecfdf3;color:var(--good);border-color:#abefc6}
 .pill.bad{background:#fef3f2;color:var(--danger);border-color:#fecdca}
@@ -251,10 +254,6 @@ a{color:var(--accent-2);text-decoration:none}
     <div class="bot-config">
       <small>Bot session</small>
       <input id="botToken" type="password" placeholder="${BOT_TOKEN_PLACEHOLDER}" autocomplete="off" />
-      <select id="supportOnline" style="background:#1f2937;border:1px solid #344054;color:#fff;border-radius:8px;padding:10px">
-        <option value="true">Online - nối nhân viên ngay</option>
-        <option value="false">Offline - xin để lại lời nhắn</option>
-      </select>
       <textarea id="supportOfflineMessage" placeholder="${DEFAULT_SUPPORT_OFFLINE_MESSAGE}" style="min-height:80px;background:#1f2937;border:1px solid #344054;color:#fff;border-radius:8px;padding:10px"></textarea>
       <input id="managerGroupId" placeholder="${MANAGER_GROUP_ID_PLACEHOLDER}" />
       <select id="supportInboxMode" style="background:#1f2937;border:1px solid #344054;color:#fff;border-radius:8px;padding:10px">
@@ -279,31 +278,32 @@ a{color:var(--accent-2);text-decoration:none}
         <p>${DASHBOARD_SUBTITLE}</p>
       </div>
       <div class="header-meta">
-        <span class="pill" id="inboxModeBadge">GROUP</span>
-        <div class="support-stack">
-          <span class="pill support-state" id="supportOnlineHeaderBadge">SUPPORT ON</span>
-          <span class="pill support-countdown" id="supportOnlineCountdownBadge">Còn 0m</span>
+        <div class="header-left">
+          <span class="pill" id="inboxModeBadge">GROUP</span>
+          <span class="status-pill"><span class="dot warn" id="settingsBackendDot"></span><span>Kiểm tra bot và webhook tại đây</span></span>
         </div>
-        <label class="status-switch">
-          <span class="label">Online</span>
-          <div class="switch">
-            <input id="supportOnline" type="checkbox" onchange="toggleSupportOnline()" />
-            <span class="slider"></span>
+        <div class="header-right">
+          <div class="support-stack">
+            <span class="pill support-state" id="supportOnlineHeaderBadge">SUPPORT ON</span>
+            <span class="pill support-countdown" id="supportOnlineCountdownBadge">Còn 0m</span>
           </div>
-        </label>
-        <div class="time-control">
-          <input id="supportOnlineDurationMinutes" type="number" min="1" step="5" placeholder="60 phút" style="background:#fff;border:1px solid var(--line);border-radius:10px;padding:9px 10px" />
-          <div class="support-menu-actions">
-            <button class="btn secondary" onclick="saveSettings()">Lưu</button>
-            <button class="btn secondary" onclick="setSupportOnlineFor(1)">+1h</button>
-            <button class="btn secondary" onclick="setSupportOnlineFor(4)">+4h</button>
+          <label class="status-switch">
+            <span class="label">Support</span>
+            <div class="switch">
+              <input id="supportOnline" type="checkbox" onchange="toggleSupportOnline()" />
+              <span class="slider"></span>
+            </div>
+          </label>
+          <div class="time-control">
+            <input id="supportOnlineDurationMinutes" type="number" min="1" step="5" placeholder="60 phút" style="background:#fff;border:1px solid var(--line);border-radius:10px;padding:9px 10px" />
+            <div class="support-menu-actions">
+              <button class="btn secondary" onclick="saveSettings()">Lưu</button>
+              <button class="btn secondary" onclick="setSupportOnlineFor(1)">+1h</button>
+              <button class="btn secondary" onclick="setSupportOnlineFor(4)">+4h</button>
+            </div>
           </div>
+          <button class="btn secondary" onclick="loadDashboard()">Làm mới</button>
         </div>
-        <div class="tabs">
-          <button id="tabTickets" class="active" onclick="setScreen('tickets')">Tickets</button>
-          <button id="tabSettings" onclick="setScreen('settings')">Settings</button>
-        </div>
-        <button class="btn secondary" onclick="loadDashboard()">Làm mới</button>
       </div>
     </div>
     <div id="ticketsScreen" class="screen">
@@ -501,9 +501,9 @@ async function reply(id){
 async function copyText(text){ await navigator.clipboard.writeText(String(text)); setStatus('Copied'); }
 async function loadSettings(){
   try {
-    const data = await api('/admin-api/settings');
-    const s = data.data || {};
-    el('managerGroupId').value = s.managerGroupId || '';
+  const data = await api('/admin-api/settings');
+  const s = data.data || {};
+  el('managerGroupId').value = s.managerGroupId || '';
   if (el('supportOnline')) {
     el('supportOnline').checked = s.supportOnline !== false;
     el('supportOnline').value = s.supportOnline === false ? 'false' : 'true';
