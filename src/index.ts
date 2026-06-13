@@ -28,6 +28,7 @@ const DASHBOARD_SUBTITLE = "Bot settings, session checks, and webhook tooling.";
 const ADMIN_CONNECTION_SAMPLE = {
   ticket_no: "T20260611141702",
   full_name: "Min Nu",
+  subject: "Mua gói: premium",
   username: "@minnu",
   user_id: "5080922525",
   chat_id: "5080922525",

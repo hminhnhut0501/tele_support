@@ -440,6 +440,7 @@ async function relayUserMessageToManagerGroup(message: any, ticket: any, runtime
     renderManagerMessageTemplate(template, {
       ticket_no: String(ticket.ticket_no || "TICKET"),
       full_name: String(fullName),
+      subject: String(ticket.subject || "No subject"),
       username: from.username ? `@${from.username}` : "",
       user_id: String(from.id ?? "n/a"),
       chat_id: String(message.chat?.id ?? "n/a"),

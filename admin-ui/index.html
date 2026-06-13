@@ -278,7 +278,7 @@
             <div class="settings-field wide">
               <label>Template tin nhắn gửi vào group</label>
               <textarea id="managerMessageTemplate" placeholder="{ticket_no}&#10;New support message&#10;From: {full_name}"></textarea>
-              <small>Biến hỗ trợ: {ticket_no}, {full_name}, {username}, {user_id}, {chat_id}, {message}, {reply_hint}</small>
+              <small>Biến hỗ trợ: {ticket_no}, {subject}, {full_name}, {username}, {user_id}, {chat_id}, {message}, {reply_hint}</small>
             </div>
             <div class="settings-field wide">
               <label>Nhân viên hỗ trợ hiển thị khi reply</label>
@@ -453,6 +453,7 @@ Chat ID: {chat_id}
 {reply_hint}`;
 const templatePreviewValues = {
   ticket_no: 'T20260611141702',
+  subject: 'Mua gói: premium',
   full_name: 'Min Nu',
   username: '@minnu',
   user_id: '5080922525',
