@@ -234,11 +234,6 @@
                 <small>Nhập số phút để bot tự về offline sau khoảng thời gian này. Để trống nếu online vô thời hạn.</small>
               </div>
               <div class="settings-field wide">
-              <label>Final khi bận/offline</label>
-              <textarea id="supportOfflineMessage" placeholder="Hiện tại nhân viên đang bận. Vui lòng để lại lời nhắn..."></textarea>
-              <small>Nội dung edit cuối khi bot xác định support đang offline/bận.</small>
-              </div>
-              <div class="settings-field wide">
                 <label>BOT_TOKEN</label>
                 <input id="botToken" type="password" placeholder="Token mới nếu muốn đổi" autocomplete="off" />
                 <small>Token được lưu server-side, không bao giờ render ngược lại UI.</small>
@@ -381,6 +376,11 @@
                 <input id="welcomeIntervalSeconds" type="number" min="1" step="1" placeholder="5" />
                 <small>Mỗi bao lâu bot sẽ sửa lại tin nhắn để tạo cảm giác đang kết nối.</small>
               </div>
+            </div>
+            <div class="settings-field wide">
+              <label>Final khi bận/offline</label>
+              <textarea id="supportOfflineMessage" placeholder="Hiện tại nhân viên đang bận. Vui lòng để lại lời nhắn..."></textarea>
+              <small>Nội dung edit cuối khi bot xác định support đang offline/bận.</small>
             </div>
             <div class="actions">
               <button class="btn" onclick="saveWelcomeTemplate()">Lưu trạng thái kết nối</button>
