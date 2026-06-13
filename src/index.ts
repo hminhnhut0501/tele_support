@@ -268,6 +268,10 @@ a{color:var(--accent-2);text-decoration:none}
       </div>
       <div class="header-meta">
         <span class="pill" id="inboxModeBadge">GROUP</span>
+        <span class="pill" id="supportOnlineHeaderBadge">SUPPORT ON</span>
+        <button class="btn secondary" onclick="toggleSupportOnline()">Bật/tắt online</button>
+        <button class="btn secondary" onclick="setSupportOnlineFor(1)">Bật 1h</button>
+        <button class="btn secondary" onclick="setSupportOnlineFor(4)">Bật 4h</button>
         <div class="tabs">
           <button id="tabTickets" class="active" onclick="setScreen('tickets')">Tickets</button>
           <button id="tabSettings" onclick="setScreen('settings')">Settings</button>
@@ -481,6 +485,11 @@ async function loadSettings(){
     const supportOnlineValue = el('supportOnline') ? el('supportOnline').value === 'true' : true;
     const supportOnlineUntilValue = el('supportOnlineUntil') ? String(el('supportOnlineUntil').value || '').trim() : '';
     el('botConfigStatus').innerHTML += '<br/><span class="'+(supportOnlineValue ? 'good' : 'bad')+'">Support '+(supportOnlineValue ? 'ON' : 'OFF')+'</span> <span class="good">'+formatRemainingTime(supportOnlineUntilValue)+'</span>';
+    const headerBadge = el('supportOnlineHeaderBadge');
+    if (headerBadge) {
+      headerBadge.textContent = supportOnlineValue ? 'SUPPORT ON' : 'SUPPORT OFF';
+      headerBadge.className = 'pill ' + (supportOnlineValue ? 'good' : 'bad');
+    }
   } catch (error) {
     el('botConfigStatus').innerHTML = '<span class="bad">'+h(error.message)+'</span>';
   }

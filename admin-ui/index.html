@@ -95,6 +95,10 @@
     <div class="top-meta">
       <span class="status-pill"><span class="dot warn" id="settingsBackendDot"></span><span>Kiểm tra bot và webhook tại đây</span></span>
       <span id="inboxModeBadge" class="pill">GROUP</span>
+      <span id="supportOnlineHeaderBadge" class="pill">SUPPORT ON</span>
+      <button class="btn secondary" onclick="toggleSupportOnline()">Bật/tắt online</button>
+      <button class="btn secondary" onclick="setSupportOnlineFor(1)">Bật 1h</button>
+      <button class="btn secondary" onclick="setSupportOnlineFor(4)">Bật 4h</button>
       <button class="btn secondary" onclick="refreshTickets()">Làm mới</button>
     </div>
     <section id="ticketsScreen" class="screen">
@@ -562,6 +566,11 @@ async function loadSettings(){
   setCheck('supportOnlineState', supportOnlineValue ? 'ok' : 'bad', supportOnlineValue ? 'ON' : 'OFF');
   setDot('supportOnlineUntilDot', supportOnlineUntilValue ? 'ok' : 'bad');
   setCheck('supportOnlineUntilState', supportOnlineUntilValue ? 'ok' : 'bad', formatRemainingTime(supportOnlineUntilValue));
+  const headerBadge = $('supportOnlineHeaderBadge');
+  if (headerBadge) {
+    headerBadge.textContent = supportOnlineValue ? 'SUPPORT ON' : 'SUPPORT OFF';
+    headerBadge.className = 'pill ' + (supportOnlineValue ? 'good' : 'bad');
+  }
   if($('botTokens')) $('botTokens').value=data.data.botTokens || '';
   if($('managerMessageTemplate')){
     const currentTemplate=$('managerMessageTemplate').value.trim();
