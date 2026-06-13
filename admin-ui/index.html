@@ -27,13 +27,19 @@
     .pill{align-items:center;background:#eef2f7;border:1px solid var(--line);border-radius:999px;color:var(--text);display:inline-flex;font-size:12px;font-weight:800;gap:6px;min-height:30px;padding:4px 10px}
     .pill.good{background:#ecfdf3;border-color:#abefc6;color:var(--good)}
     .pill.bad{background:#fef3f2;border-color:#fecdca;color:var(--danger)}
-    .pill.support-state{font-size:13px;min-height:36px;padding:6px 12px}
+    .support-stack{display:grid;gap:6px;align-items:start}
+    .pill.support-state{font-size:14px;min-height:40px;padding:8px 14px;letter-spacing:.02em}
     .pill.support-state.good{background:#0f5132;border-color:#15803d;color:#a7f3d0}
     .pill.support-state.bad{background:#7f1d1d;border-color:#dc2626;color:#fecaca}
-    .pill.support-countdown{font-size:13px;min-height:36px;padding:6px 12px;background:#111827;border-color:#374151;color:#e5e7eb}
+    .pill.support-countdown{font-size:13px;min-height:28px;padding:4px 10px;background:#111827;border-color:#374151;color:#e5e7eb}
     .pill.support-countdown.good{background:#0f172a;border-color:#334155;color:#cbd5e1}
-    .support-controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-    .support-controls input{min-width:170px;background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+    .support-menu{position:relative}
+    .support-menu summary{list-style:none}
+    .support-menu summary::-webkit-details-marker{display:none}
+    .support-menu-panel{position:absolute;right:0;top:calc(100% + 8px);z-index:20;background:#111827;border:1px solid rgba(255,255,255,.12);border-radius:14px;box-shadow:0 20px 40px rgba(0,0,0,.26);padding:12px;width:280px;display:grid;gap:10px}
+    .support-menu-panel input{width:100%;background:#fff;border:1px solid var(--line);border-radius:10px;padding:9px 10px}
+    .support-menu-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+    .support-menu-actions .btn{width:100%;justify-content:center}
     .mini-card{background:#fff;border:1px solid var(--line);border-radius:8px;display:grid;gap:6px;padding:12px}
     .mini-card strong{font-size:13px}
     .mini-card span{color:var(--muted);font-size:12px;line-height:1.35}
@@ -102,15 +108,22 @@
     <div class="top-meta">
       <span class="status-pill"><span class="dot warn" id="settingsBackendDot"></span><span>Kiểm tra bot và webhook tại đây</span></span>
       <span id="inboxModeBadge" class="pill">GROUP</span>
-      <span id="supportOnlineHeaderBadge" class="pill support-state">SUPPORT ON</span>
-      <span id="supportOnlineCountdownBadge" class="pill support-countdown">Còn 0m</span>
-      <div class="support-controls">
-        <input id="supportOnlineAt" type="datetime-local" />
-        <button class="btn secondary" onclick="setSupportOnlineAt()">Set giờ</button>
-        <button class="btn secondary" onclick="toggleSupportOnline()">Bật/tắt online</button>
-        <button class="btn secondary" onclick="setSupportOnlineFor(1)">+1h</button>
-        <button class="btn secondary" onclick="setSupportOnlineFor(4)">+4h</button>
+      <div class="support-stack">
+        <span id="supportOnlineHeaderBadge" class="pill support-state">SUPPORT ON</span>
+        <span id="supportOnlineCountdownBadge" class="pill support-countdown">Còn 0m</span>
       </div>
+      <details class="support-menu">
+        <summary class="btn secondary">Quản lý support</summary>
+        <div class="support-menu-panel">
+          <input id="supportOnlineAt" type="datetime-local" />
+          <div class="support-menu-actions">
+            <button class="btn secondary" onclick="setSupportOnlineAt()">Set giờ</button>
+            <button class="btn secondary" onclick="toggleSupportOnline()">Bật/tắt</button>
+            <button class="btn secondary" onclick="setSupportOnlineFor(1)">+1h</button>
+            <button class="btn secondary" onclick="setSupportOnlineFor(4)">+4h</button>
+          </div>
+        </div>
+      </details>
       <button class="btn secondary" onclick="refreshTickets()">Làm mới</button>
     </div>
     <section id="ticketsScreen" class="screen">
