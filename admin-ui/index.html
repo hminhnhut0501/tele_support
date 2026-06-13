@@ -185,6 +185,11 @@
                 <small>Bật/tắt luồng chào mừng trực tiếp. Khi offline, bot sẽ trả message để lại lời nhắn.</small>
               </div>
               <div class="settings-field wide">
+                <label>Online đến</label>
+                <input id="supportOnlineUntil" type="datetime-local" />
+                <small>Để trống nếu bật online thủ công không giới hạn. Hết thời gian này bot sẽ tự về offline.</small>
+              </div>
+              <div class="settings-field wide">
                 <label>Message khi offline</label>
                 <textarea id="supportOfflineMessage" placeholder="Hiện tại nhân viên đang bận. Vui lòng để lại lời nhắn..."></textarea>
                 <small>Message gửi khi support đang offline.</small>
@@ -208,6 +213,8 @@
             <div class="actions">
               <button class="btn" onclick="saveSettings()">Lưu cấu hình bot</button>
               <button class="btn secondary" onclick="toggleSupportOnline()">Bật/tắt online</button>
+              <button class="btn secondary" onclick="setSupportOnlineFor(1)">Bật 1h</button>
+              <button class="btn secondary" onclick="setSupportOnlineFor(4)">Bật 4h</button>
               <button class="btn secondary" onclick="addBotToken()">Add bot</button>
               <button class="btn secondary" onclick="removeBotToken()">Remove bot</button>
               <button class="btn secondary" onclick="testBot()">Test bot</button>
@@ -216,6 +223,7 @@
             </div>
             <div class="settings-checklist">
               <div class="check-row"><span><span class="dot warn" id="supportOnlineDot"></span>Support online</span><b class="check-state warn" id="supportOnlineState">Chờ</b></div>
+              <div class="check-row"><span><span class="dot warn" id="supportOnlineUntilDot"></span>Online đến</span><b class="check-state warn" id="supportOnlineUntilState">Chờ</b></div>
               <div class="check-row"><span><span class="dot warn" id="botTokenDot"></span>Bot token</span><b class="check-state warn" id="botTokenState">Chờ</b></div>
               <div class="check-row"><span><span class="dot warn" id="ticketGroupDot"></span>Nhóm ticket</span><b class="check-state warn" id="ticketGroupState">Chờ</b></div>
               <div class="check-row"><span><span class="dot warn" id="webhookDot"></span>Webhook</span><b class="check-state warn" id="webhookState">Chờ</b></div>
@@ -509,6 +517,10 @@ async function loadSettings(){
   const data = await api('/admin-api/settings');
   $('managerGroupId').value=data.data.managerGroupId || '';
   if($('supportOnline')) $('supportOnline').value = data.data.supportOnline === false ? 'false' : 'true';
+  if($('supportOnlineUntil')) {
+    const until = String(data.data.supportOnlineUntil || '').trim();
+    $('supportOnlineUntil').value = until ? until.slice(0, 16) : '';
+  }
   if($('supportOfflineMessage')) $('supportOfflineMessage').value = data.data.supportOfflineMessage || 'Hiện tại nhân viên đang bận. Vui lòng để lại lời nhắn, bot sẽ ghi nhận và phản hồi sớm nhất có thể.';
   if($('supportInboxMode')) $('supportInboxMode').value=data.data.supportInboxMode || 'group';
   if($('autoCleanupTopicDays')) $('autoCleanupTopicDays').value=data.data.autoCleanupTopicDays || '30';
@@ -529,8 +541,11 @@ async function loadSettings(){
     forumCardState.className = 'pill ' + (forumEnabled ? 'good' : '');
   }
   const supportOnlineValue = $('supportOnline') ? $('supportOnline').value === 'true' : true;
+  const supportOnlineUntilValue = $('supportOnlineUntil') ? String($('supportOnlineUntil').value || '').trim() : '';
   setDot('supportOnlineDot', supportOnlineValue ? 'ok' : 'bad');
   setCheck('supportOnlineState', supportOnlineValue ? 'ok' : 'bad', supportOnlineValue ? 'ON' : 'OFF');
+  setDot('supportOnlineUntilDot', supportOnlineUntilValue ? 'ok' : 'bad');
+  setCheck('supportOnlineUntilState', supportOnlineUntilValue ? 'ok' : 'bad', supportOnlineUntilValue || 'Không giới hạn');
   if($('botTokens')) $('botTokens').value=data.data.botTokens || '';
   if($('managerMessageTemplate')){
     const currentTemplate=$('managerMessageTemplate').value.trim();
@@ -800,6 +815,7 @@ async function saveSettings(){
       botTokens:$('botTokens')?.value.trim() || '',
       managerGroupId:$('managerGroupId').value.trim(),
       supportOnline:$('supportOnline')?.value === 'true',
+      supportOnlineUntil:$('supportOnlineUntil')?.value ? new Date($('supportOnlineUntil').value).toISOString() : '',
       supportOfflineMessage:$('supportOfflineMessage')?.value.trim() || '',
       supportInboxMode:$('supportInboxMode')?.value || 'group',
       autoCleanupTopicDays:$('autoCleanupTopicDays')?.value || '',
@@ -838,6 +854,20 @@ async function toggleSupportOnline(){
   const node = $('supportOnline');
   if (!node) return;
   node.value = node.value === 'true' ? 'false' : 'true';
+  if (node.value === 'false') {
+    const untilNode = $('supportOnlineUntil');
+    if (untilNode) untilNode.value = '';
+  }
+  await saveSettings();
+}
+async function setSupportOnlineFor(hours){
+  const node = $('supportOnline');
+  if (node) node.value = 'true';
+  const untilNode = $('supportOnlineUntil');
+  if (untilNode) {
+    const until = new Date(Date.now() + Number(hours) * 60 * 60 * 1000);
+    untilNode.value = until.toISOString().slice(0, 16);
+  }
   await saveSettings();
 }
 async function previewMessageTemplate(options={}){

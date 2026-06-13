@@ -37,6 +37,7 @@ const DEFAULT_WELCOME_DURATION_SECONDS = 15;
 const DEFAULT_WELCOME_INTERVAL_SECONDS = 5;
 const DEFAULT_WELCOME_FINAL_TEMPLATE = "✅Đã kết nối với nhân viên hỗ trợ.\n👤 Nhân viên: {staff_name}\n💬 Nhân viên sẽ phản hồi ngay khi sẵn sàng.";
 const SUPPORT_ONLINE_KEY = "SUPPORT_ONLINE";
+const SUPPORT_ONLINE_UNTIL_KEY = "SUPPORT_ONLINE_UNTIL";
 const SUPPORT_OFFLINE_MESSAGE_KEY = "SUPPORT_OFFLINE_MESSAGE";
 const DEFAULT_SUPPORT_OFFLINE_MESSAGE = "Hiện tại nhân viên đang bận. Vui lòng để lại lời nhắn, bot sẽ ghi nhận và phản hồi sớm nhất có thể.";
 const activeWelcomeTimers = new Map<string, { timeoutIds: NodeJS.Timeout[]; messageId?: number; chatId: number }>();
@@ -107,7 +108,7 @@ async function handlePrivateMessage(message: any, runtime: RuntimeConfig) {
   });
 
   const existingOpenTicket = await getOpenTicketByUserId(user.id);
-  const supportOnline = String(await getSetting(SUPPORT_ONLINE_KEY) || "true").toLowerCase() !== "false";
+  const supportOnline = await isSupportOnline();
   const offlineMessage = (await getSetting(SUPPORT_OFFLINE_MESSAGE_KEY)) || DEFAULT_SUPPORT_OFFLINE_MESSAGE;
   if (isStartCommand) {
     const ticket =
@@ -156,6 +157,16 @@ async function handlePrivateMessage(message: any, runtime: RuntimeConfig) {
   await recordEvent({ eventType: "user_message_relayed", ticketId: ticket.id, payload: { manager_message_id: managerMessage.message_id } });
 
   return { ok: true };
+}
+
+async function isSupportOnline() {
+  const online = String(await getSetting(SUPPORT_ONLINE_KEY) || "true").toLowerCase() !== "false";
+  if (!online) return false;
+  const until = String(await getSetting(SUPPORT_ONLINE_UNTIL_KEY) || "").trim();
+  if (!until) return true;
+  const untilTs = new Date(until).getTime();
+  if (!Number.isFinite(untilTs)) return true;
+  return untilTs > Date.now();
 }
 
 async function handleManagerGroupMessage(message: any, runtime: RuntimeConfig) {
