@@ -285,18 +285,21 @@ a{color:var(--accent-2);text-decoration:none}
           <span class="pill support-state" id="supportOnlineHeaderBadge">SUPPORT ON</span>
           <span class="pill support-countdown" id="supportOnlineCountdownBadge">Còn 0m</span>
         </div>
-        <details class="support-menu">
-          <summary class="btn secondary">Quản lý support</summary>
-          <div class="support-menu-panel">
-            <input id="supportOnlineAt" type="datetime-local" style="background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px 10px" />
-            <div class="support-menu-actions">
-              <button class="btn secondary" onclick="setSupportOnlineAt()">Set giờ</button>
-              <button class="btn secondary" onclick="toggleSupportOnline()">Bật/tắt</button>
-              <button class="btn secondary" onclick="setSupportOnlineFor(1)">+1h</button>
-              <button class="btn secondary" onclick="setSupportOnlineFor(4)">+4h</button>
-            </div>
+        <label class="status-switch">
+          <span class="label">Online</span>
+          <div class="switch">
+            <input id="supportOnline" type="checkbox" onchange="toggleSupportOnline()" />
+            <span class="slider"></span>
           </div>
-        </details>
+        </label>
+        <div class="time-control">
+          <input id="supportOnlineUntil" type="datetime-local" style="background:#fff;border:1px solid var(--line);border-radius:10px;padding:9px 10px" />
+          <div class="support-menu-actions">
+            <button class="btn secondary" onclick="saveSettings()">Lưu</button>
+            <button class="btn secondary" onclick="setSupportOnlineFor(1)">+1h</button>
+            <button class="btn secondary" onclick="setSupportOnlineFor(4)">+4h</button>
+          </div>
+        </div>
         <div class="tabs">
           <button id="tabTickets" class="active" onclick="setScreen('tickets')">Tickets</button>
           <button id="tabSettings" onclick="setScreen('settings')">Settings</button>
@@ -508,7 +511,10 @@ async function loadSettings(){
     const data = await api('/admin-api/settings');
     const s = data.data || {};
     el('managerGroupId').value = s.managerGroupId || '';
-    if (el('supportOnline')) el('supportOnline').value = s.supportOnline === false ? 'false' : 'true';
+    if (el('supportOnline')) {
+      el('supportOnline').checked = s.supportOnline !== false;
+      el('supportOnline').value = s.supportOnline === false ? 'false' : 'true';
+    }
     if (el('supportOnlineUntil')) el('supportOnlineUntil').value = String(s.supportOnlineUntil || '').slice(0, 16);
     if (el('supportOfflineMessage')) el('supportOfflineMessage').value = s.supportOfflineMessage || '${DEFAULT_SUPPORT_OFFLINE_MESSAGE}';
     if (el('supportInboxMode')) el('supportInboxMode').value = s.supportInboxMode || DEFAULT_SUPPORT_INBOX_MODE;
@@ -526,7 +532,7 @@ async function loadSettings(){
     const headerBadge = el('supportOnlineHeaderBadge');
     if (headerBadge) {
       headerBadge.textContent = supportOnlineValue ? 'SUPPORT ON' : 'SUPPORT OFF';
-      headerBadge.className = 'pill ' + (supportOnlineValue ? 'good' : 'bad');
+      headerBadge.className = 'pill support-state ' + (supportOnlineValue ? 'good' : 'bad');
     }
     const countdownBadge = el('supportOnlineCountdownBadge');
     if (countdownBadge) {
@@ -544,7 +550,7 @@ async function saveSettings(){
       body: JSON.stringify({
         botToken: el('botToken').value.trim(),
         managerGroupId: el('managerGroupId').value.trim(),
-        supportOnline: el('supportOnline')?.value === 'true',
+        supportOnline: el('supportOnline')?.checked ?? true,
         supportOnlineUntil: readDatetimeLocal(el('supportOnlineUntil')),
         supportOfflineMessage: el('supportOfflineMessage')?.value.trim() || '',
         supportInboxMode: el('supportInboxMode')?.value || DEFAULT_SUPPORT_INBOX_MODE
@@ -590,8 +596,10 @@ async function testForumTopic(){
 async function toggleSupportOnline(){
   const node = el('supportOnline');
   if (!node) return;
-  node.value = node.value === 'true' ? 'false' : 'true';
-  if (node.value === 'false') {
+  const next = !node.checked;
+  node.checked = next;
+  node.value = next ? 'true' : 'false';
+  if (!next) {
     const untilNode = el('supportOnlineUntil');
     if (untilNode) untilNode.value = '';
   }
@@ -599,20 +607,11 @@ async function toggleSupportOnline(){
 }
 async function setSupportOnlineFor(hours){
   const node = el('supportOnline');
-  if (node) node.value = 'true';
+  if (node) { node.checked = true; node.value = 'true'; }
   const untilNode = el('supportOnlineUntil');
   if (untilNode) {
     untilNode.value = toDatetimeLocal(new Date(Date.now() + Number(hours) * 60 * 60 * 1000).toISOString());
   }
-  await saveSettings();
-}
-async function setSupportOnlineAt(){
-  const picker = el('supportOnlineAt');
-  if (!picker || !picker.value) { setStatus('Chọn giờ trước khi set'); return; }
-  const node = el('supportOnline');
-  if (node) node.value = 'true';
-  const untilNode = el('supportOnlineUntil');
-  if (untilNode) untilNode.value = picker.value;
   await saveSettings();
 }
 async function loadSummary(){

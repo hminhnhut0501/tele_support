@@ -23,23 +23,31 @@
     .box{background:#1f2937;border:1px solid rgba(255,255,255,.1);border-radius:8px;padding:12px;display:grid;gap:9px}
     .box.hidden{display:none}
     .nav{display:grid;gap:7px}.nav button{align-items:center;background:transparent;border-radius:7px;color:#d0d5dd;display:flex;font-weight:800;gap:10px;min-height:42px;padding:10px 12px;text-align:left}.nav button.active,.nav button:hover{background:#263244;color:#fff}
-    .header-meta{align-items:center;display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+    .header-meta{align-items:flex-start;display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end}
     .pill{align-items:center;background:#eef2f7;border:1px solid var(--line);border-radius:999px;color:var(--text);display:inline-flex;font-size:12px;font-weight:800;gap:6px;min-height:30px;padding:4px 10px}
     .pill.good{background:#ecfdf3;border-color:#abefc6;color:var(--good)}
     .pill.bad{background:#fef3f2;border-color:#fecdca;color:var(--danger)}
     .support-stack{display:grid;gap:6px;align-items:start}
-    .pill.support-state{font-size:14px;min-height:40px;padding:8px 14px;letter-spacing:.02em}
-    .pill.support-state.good{background:#0f5132;border-color:#15803d;color:#a7f3d0}
-    .pill.support-state.bad{background:#7f1d1d;border-color:#dc2626;color:#fecaca}
-    .pill.support-countdown{font-size:13px;min-height:28px;padding:4px 10px;background:#111827;border-color:#374151;color:#e5e7eb}
-    .pill.support-countdown.good{background:#0f172a;border-color:#334155;color:#cbd5e1}
-    .support-menu{position:relative}
-    .support-menu summary{list-style:none}
-    .support-menu summary::-webkit-details-marker{display:none}
-    .support-menu-panel{position:absolute;right:0;top:calc(100% + 8px);z-index:20;background:#111827;border:1px solid rgba(255,255,255,.12);border-radius:14px;box-shadow:0 20px 40px rgba(0,0,0,.26);padding:12px;width:280px;display:grid;gap:10px}
-    .support-menu-panel input{width:100%;background:#fff;border:1px solid var(--line);border-radius:10px;padding:9px 10px}
-    .support-menu-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-    .support-menu-actions .btn{width:100%;justify-content:center}
+    .status-banner{align-self:stretch;display:grid;gap:6px;border-radius:18px;border:1px solid transparent;min-width:260px;padding:14px 16px;position:relative;overflow:hidden}
+    .status-banner::before{content:"";position:absolute;inset:0;opacity:.14;pointer-events:none;background:radial-gradient(circle at 20% 20%, rgba(255,255,255,.35), transparent 35%), linear-gradient(135deg, rgba(255,255,255,.08), transparent 55%)}
+    .status-banner.online{background:linear-gradient(135deg,#0f5132,#046c4e);border-color:#15803d;color:#eafff3;animation:onlinePulse 3.6s ease-in-out infinite}
+    .status-banner.offline{background:linear-gradient(135deg,#7f1d1d,#4c1d95);border-color:#dc2626;color:#fff5f5;animation:offlinePulse 4.5s ease-in-out infinite}
+    .status-banner strong{font-size:20px;letter-spacing:.04em}
+    .status-banner span{font-size:13px;font-weight:800;opacity:.92}
+    .status-switch{display:flex;align-items:center;gap:10px;background:#111827;border:1px solid rgba(255,255,255,.08);border-radius:999px;padding:8px 12px}
+    .status-switch .label{font-size:12px;font-weight:900;letter-spacing:.06em;color:#d1d5db}
+    .switch{position:relative;display:inline-flex;align-items:center;width:56px;height:30px}
+    .switch input{opacity:0;width:0;height:0}
+    .slider{position:absolute;inset:0;cursor:pointer;background:#374151;border-radius:999px;transition:.2s ease}
+    .slider:before{content:"";position:absolute;height:22px;width:22px;left:4px;top:4px;background:white;border-radius:50%;transition:.2s ease;box-shadow:0 1px 2px rgba(0,0,0,.25)}
+    .switch input:checked + .slider{background:#0f766e}
+    .switch input:checked + .slider:before{transform:translateX(26px)}
+    .time-control{display:flex;flex-direction:column;gap:8px;min-width:240px}
+    .time-control input{background:#fff;border:1px solid var(--line);border-radius:10px;padding:9px 10px}
+    .support-menu-actions{display:flex;gap:8px;flex-wrap:wrap}
+    .support-menu-actions .btn{min-width:88px}
+    @keyframes onlinePulse{0%,100%{transform:translateY(0);box-shadow:0 0 0 0 rgba(16,185,129,.18)}50%{transform:translateY(-1px);box-shadow:0 0 0 10px rgba(16,185,129,.06)}}
+    @keyframes offlinePulse{0%,100%{transform:translateY(0);box-shadow:0 0 0 0 rgba(239,68,68,.12)}50%{transform:translateY(-1px);box-shadow:0 0 0 10px rgba(239,68,68,.05)}}
     .mini-card{background:#fff;border:1px solid var(--line);border-radius:8px;display:grid;gap:6px;padding:12px}
     .mini-card strong{font-size:13px}
     .mini-card span{color:var(--muted);font-size:12px;line-height:1.35}
@@ -112,18 +120,21 @@
         <span id="supportOnlineHeaderBadge" class="pill support-state">SUPPORT ON</span>
         <span id="supportOnlineCountdownBadge" class="pill support-countdown">Còn 0m</span>
       </div>
-      <details class="support-menu">
-        <summary class="btn secondary">Quản lý support</summary>
-        <div class="support-menu-panel">
-          <input id="supportOnlineAt" type="datetime-local" />
-          <div class="support-menu-actions">
-            <button class="btn secondary" onclick="setSupportOnlineAt()">Set giờ</button>
-            <button class="btn secondary" onclick="toggleSupportOnline()">Bật/tắt</button>
-            <button class="btn secondary" onclick="setSupportOnlineFor(1)">+1h</button>
-            <button class="btn secondary" onclick="setSupportOnlineFor(4)">+4h</button>
-          </div>
+      <label class="status-switch">
+        <span class="label">Online</span>
+        <div class="switch">
+          <input id="supportOnline" type="checkbox" onchange="toggleSupportOnline()" />
+          <span class="slider"></span>
         </div>
-      </details>
+      </label>
+      <div class="time-control">
+        <input id="supportOnlineUntil" type="datetime-local" />
+        <div class="support-menu-actions">
+          <button class="btn secondary" onclick="saveSettings()">Lưu</button>
+          <button class="btn secondary" onclick="setSupportOnlineFor(1)">+1h</button>
+          <button class="btn secondary" onclick="setSupportOnlineFor(4)">+4h</button>
+        </div>
+      </div>
       <button class="btn secondary" onclick="refreshTickets()">Làm mới</button>
     </div>
     <section id="ticketsScreen" class="screen">
@@ -574,10 +585,13 @@ async function loadSummary(){
 async function loadSettings(){
   const data = await api('/admin-api/settings');
   $('managerGroupId').value=data.data.managerGroupId || '';
-  if($('supportOnline')) $('supportOnline').value = data.data.supportOnline === false ? 'false' : 'true';
+  if($('supportOnline')) {
+    $('supportOnline').checked = data.data.supportOnline !== false;
+    $('supportOnline').value = data.data.supportOnline === false ? 'false' : 'true';
+  }
   if($('supportOnlineUntil')) {
     const until = String(data.data.supportOnlineUntil || '').trim();
-    $('supportOnlineUntil').value = until ? until.slice(0, 16) : '';
+    $('supportOnlineUntil').value = until ? toDatetimeLocal(until) : '';
   }
   if($('supportOfflineMessage')) $('supportOfflineMessage').value = data.data.supportOfflineMessage || 'Hiện tại nhân viên đang bận. Vui lòng để lại lời nhắn, bot sẽ ghi nhận và phản hồi sớm nhất có thể.';
   if($('supportInboxMode')) $('supportInboxMode').value=data.data.supportInboxMode || 'group';
@@ -607,7 +621,7 @@ async function loadSettings(){
   const headerBadge = $('supportOnlineHeaderBadge');
   if (headerBadge) {
     headerBadge.textContent = supportOnlineValue ? 'SUPPORT ON' : 'SUPPORT OFF';
-    headerBadge.className = 'pill ' + (supportOnlineValue ? 'good' : 'bad');
+    headerBadge.className = 'pill support-state ' + (supportOnlineValue ? 'good' : 'bad');
   }
   const countdownBadge = $('supportOnlineCountdownBadge');
   if (countdownBadge) {
@@ -878,14 +892,14 @@ async function copyText(text){await navigator.clipboard.writeText(String(text));
 async function saveSettings(){
   await api('/admin-api/settings',{
     method:'POST',
-    body:JSON.stringify({
-      botToken:$('botToken').value.trim(),
-      botTokens:$('botTokens')?.value.trim() || '',
-      managerGroupId:$('managerGroupId').value.trim(),
-      supportOnline:$('supportOnline')?.value === 'true',
-      supportOnlineUntil:readDatetimeLocal($('supportOnlineUntil')),
-      supportOfflineMessage:$('supportOfflineMessage')?.value.trim() || '',
-      supportInboxMode:$('supportInboxMode')?.value || 'group',
+      body:JSON.stringify({
+        botToken:$('botToken').value.trim(),
+        botTokens:$('botTokens')?.value.trim() || '',
+        managerGroupId:$('managerGroupId').value.trim(),
+        supportOnline:$('supportOnline')?.checked ?? true,
+        supportOnlineUntil:readDatetimeLocal($('supportOnlineUntil')),
+        supportOfflineMessage:$('supportOfflineMessage')?.value.trim() || '',
+        supportInboxMode:$('supportInboxMode')?.value || 'group',
       autoCleanupTopicDays:$('autoCleanupTopicDays')?.value || '',
       supportStaffName:$('supportStaffName')?.value.trim() || '',
       supportReplyTemplate:$('supportReplyTemplate')?.value.trim() || '',
@@ -921,8 +935,10 @@ async function saveMessageTemplate(){
 async function toggleSupportOnline(){
   const node = $('supportOnline');
   if (!node) return;
-  node.value = node.value === 'true' ? 'false' : 'true';
-  if (node.value === 'false') {
+  const next = !node.checked;
+  node.checked = next;
+  node.value = next ? 'true' : 'false';
+  if (!next) {
     const untilNode = $('supportOnlineUntil');
     if (untilNode) untilNode.value = '';
   }
@@ -930,20 +946,11 @@ async function toggleSupportOnline(){
 }
 async function setSupportOnlineFor(hours){
   const node = $('supportOnline');
-  if (node) node.value = 'true';
+  if (node) { node.checked = true; node.value = 'true'; }
   const untilNode = $('supportOnlineUntil');
   if (untilNode) {
     untilNode.value = toDatetimeLocal(new Date(Date.now() + Number(hours) * 60 * 60 * 1000).toISOString());
   }
-  await saveSettings();
-}
-async function setSupportOnlineAt(){
-  const picker = $('supportOnlineAt');
-  if (!picker || !picker.value) { toast('Chọn giờ trước khi set'); return; }
-  const node = $('supportOnline');
-  if (node) node.value = 'true';
-  const untilNode = $('supportOnlineUntil');
-  if (untilNode) untilNode.value = picker.value;
   await saveSettings();
 }
 async function previewMessageTemplate(options={}){
