@@ -139,10 +139,7 @@ async function handlePrivateMessage(message: any, runtime: RuntimeConfig) {
         fullName: [message.from.first_name, message.from.last_name].filter(Boolean).join(" ") || null
       }));
     if (existingOpenTicket && startPayload) {
-      const currentSubject = String(existingOpenTicket.subject || "").trim().toLowerCase();
-      if (!currentSubject || currentSubject === "start conversation") {
-        await updateTicketSubject(existingOpenTicket.id, subject);
-      }
+      await updateTicketSubject(existingOpenTicket.id, subject);
     }
     if (startPayload) {
       await recordEvent({
