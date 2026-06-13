@@ -188,8 +188,8 @@ button{border:0;cursor:pointer}
 .support-menu summary::-webkit-details-marker{display:none}
 .support-menu-panel{position:absolute;right:0;top:calc(100% + 8px);z-index:20;background:#111827;border:1px solid rgba(255,255,255,.12);border-radius:14px;box-shadow:0 20px 40px rgba(0,0,0,.26);padding:12px;width:280px;display:grid;gap:10px}
 .support-menu-panel input{width:100%;background:#fff;border:1px solid var(--line);border-radius:10px;padding:9px 10px}
-.support-menu-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-.support-menu-actions .btn{width:100%;justify-content:center}
+.support-menu-actions{display:flex;gap:8px;flex-wrap:nowrap;align-items:center}
+.support-menu-actions .btn{min-width:64px;justify-content:center;padding-left:10px;padding-right:10px}
 .tabs{display:flex;gap:8px;flex-wrap:wrap}
 .tabs button{background:#e8eef3;border:1px solid transparent;border-radius:8px;color:var(--ink);font-weight:800;min-height:38px;padding:8px 12px}
 .tabs button.active{background:var(--accent);border-color:var(--accent);color:#fff}
@@ -295,7 +295,7 @@ a{color:var(--accent-2);text-decoration:none}
             </div>
           </label>
           <div class="time-control">
-            <input id="supportOnlineDurationMinutes" type="number" min="1" step="5" placeholder="60 phút" style="background:#fff;border:1px solid var(--line);border-radius:10px;padding:9px 10px;width:120px" />
+            <input id="supportOnlineDurationMinutes" type="number" min="1" step="5" placeholder="60 phút" style="background:#fff;border:1px solid var(--line);border-radius:10px;padding:9px 10px;width:86px;min-width:86px" />
             <div class="support-menu-actions">
               <button class="btn secondary" onclick="saveSettings()">Lưu</button>
               <button class="btn secondary" onclick="setSupportOnlineFor(1)">+1h</button>
