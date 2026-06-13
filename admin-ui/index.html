@@ -1042,6 +1042,9 @@ async function refreshTickets(){
   try{
     await loadSummary();
     await loadTickets();
+    if (selected?.id) {
+      await loadDetail(selected.id);
+    }
     setBackendConnected(true,'Backend đã kết nối');
     markLastRefresh();
   }catch(e){
