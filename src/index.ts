@@ -182,7 +182,7 @@ button{border:0;cursor:pointer}
 .pill.support-state.bad{background:#7f1d1d;border-color:#dc2626;color:#fecaca}
 .pill.support-countdown{font-size:13px;min-height:28px;padding:4px 10px;background:#111827;border-color:#374151;color:#e5e7eb}
 .pill.support-countdown.good{background:#0f172a;border-color:#334155;color:#cbd5e1}
-.support-stack{display:grid;gap:6px;align-items:start}
+.support-stack{display:flex;gap:8px;align-items:center;flex-wrap:nowrap}
 .support-menu{position:relative}
 .support-menu summary{list-style:none}
 .support-menu summary::-webkit-details-marker{display:none}
@@ -295,7 +295,7 @@ a{color:var(--accent-2);text-decoration:none}
             </div>
           </label>
           <div class="time-control">
-            <input id="supportOnlineDurationMinutes" type="number" min="1" step="5" placeholder="60 phút" style="background:#fff;border:1px solid var(--line);border-radius:10px;padding:9px 10px" />
+            <input id="supportOnlineDurationMinutes" type="number" min="1" step="5" placeholder="60 phút" style="background:#fff;border:1px solid var(--line);border-radius:10px;padding:9px 10px;width:120px" />
             <div class="support-menu-actions">
               <button class="btn secondary" onclick="saveSettings()">Lưu</button>
               <button class="btn secondary" onclick="setSupportOnlineFor(1)">+1h</button>
