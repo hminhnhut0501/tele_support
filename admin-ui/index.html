@@ -746,7 +746,8 @@ async function saveWelcomeTemplate(){
     welcomeEnabled:$('welcomeEnabled').checked,
     welcomeStaffNames:$('welcomeStaffNames').value.trim(),
     welcomeDurationSeconds:$('welcomeDurationSeconds')?.value.trim() || '',
-    welcomeIntervalSeconds:$('welcomeIntervalSeconds')?.value.trim() || ''
+    welcomeIntervalSeconds:$('welcomeIntervalSeconds')?.value.trim() || '',
+    supportOfflineMessage:$('supportOfflineMessage')?.value.trim() || ''
   };
   await api('/admin-api/settings',{method:'POST',body:JSON.stringify(payload)});
   const verify = await api('/admin-api/settings');
@@ -755,6 +756,7 @@ async function saveWelcomeTemplate(){
   $('welcomeStaffNames').value = verify.data?.welcomeStaffNames ?? payload.welcomeStaffNames;
   $('welcomeDurationSeconds').value = verify.data?.welcomeDurationSeconds ?? payload.welcomeDurationSeconds;
   $('welcomeIntervalSeconds').value = verify.data?.welcomeIntervalSeconds ?? payload.welcomeIntervalSeconds;
+  $('supportOfflineMessage').value = verify.data?.supportOfflineMessage ?? payload.supportOfflineMessage;
   toast('Đã lưu chào mừng');
   await previewWelcomeTemplate({ silent: true });
   await loadSettings();
