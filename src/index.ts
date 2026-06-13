@@ -255,7 +255,6 @@ a{color:var(--accent-2);text-decoration:none}
         <option value="true">Online - nối nhân viên ngay</option>
         <option value="false">Offline - xin để lại lời nhắn</option>
       </select>
-      <input id="supportOnlineUntil" type="datetime-local" style="background:#1f2937;border:1px solid #344054;color:#fff;border-radius:8px;padding:10px" />
       <textarea id="supportOfflineMessage" placeholder="${DEFAULT_SUPPORT_OFFLINE_MESSAGE}" style="min-height:80px;background:#1f2937;border:1px solid #344054;color:#fff;border-radius:8px;padding:10px"></textarea>
       <input id="managerGroupId" placeholder="${MANAGER_GROUP_ID_PLACEHOLDER}" />
       <select id="supportInboxMode" style="background:#1f2937;border:1px solid #344054;color:#fff;border-radius:8px;padding:10px">
@@ -293,7 +292,7 @@ a{color:var(--accent-2);text-decoration:none}
           </div>
         </label>
         <div class="time-control">
-          <input id="supportOnlineUntil" type="datetime-local" style="background:#fff;border:1px solid var(--line);border-radius:10px;padding:9px 10px" />
+          <input id="supportOnlineDurationMinutes" type="number" min="1" step="5" placeholder="60 phút" style="background:#fff;border:1px solid var(--line);border-radius:10px;padding:9px 10px" />
           <div class="support-menu-actions">
             <button class="btn secondary" onclick="saveSettings()">Lưu</button>
             <button class="btn secondary" onclick="setSupportOnlineFor(1)">+1h</button>
@@ -383,18 +382,12 @@ function formatRemainingTime(untilValue){
   if (minutes || !parts.length) parts.push(minutes + 'm');
   return 'Còn ' + parts.join(' ');
 }
-function toDatetimeLocal(value){
-  if (!value) return '';
-  const date = new Date(value);
-  if (!Number.isFinite(date.getTime())) return '';
-  const offset = date.getTimezoneOffset() * 60000;
-  return new Date(date.getTime() - offset).toISOString().slice(0, 16);
-}
-function readDatetimeLocal(node){
-  if (!node || !node.value) return '';
-  const date = new Date(node.value);
-  if (!Number.isFinite(date.getTime())) return '';
-  return date.toISOString();
+function remainingMinutes(untilValue){
+  if (!untilValue) return '';
+  const untilMs = new Date(untilValue).getTime();
+  if (!Number.isFinite(untilMs)) return '';
+  const diff = Math.ceil((untilMs - Date.now()) / 60000);
+  return diff > 0 ? String(diff) : '';
 }
 function h(value){
   return String(value ?? '').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'","&#039;");
@@ -511,13 +504,16 @@ async function loadSettings(){
     const data = await api('/admin-api/settings');
     const s = data.data || {};
     el('managerGroupId').value = s.managerGroupId || '';
-    if (el('supportOnline')) {
-      el('supportOnline').checked = s.supportOnline !== false;
-      el('supportOnline').value = s.supportOnline === false ? 'false' : 'true';
-    }
-    if (el('supportOnlineUntil')) el('supportOnlineUntil').value = String(s.supportOnlineUntil || '').slice(0, 16);
-    if (el('supportOfflineMessage')) el('supportOfflineMessage').value = s.supportOfflineMessage || '${DEFAULT_SUPPORT_OFFLINE_MESSAGE}';
-    if (el('supportInboxMode')) el('supportInboxMode').value = s.supportInboxMode || DEFAULT_SUPPORT_INBOX_MODE;
+  if (el('supportOnline')) {
+    el('supportOnline').checked = s.supportOnline !== false;
+    el('supportOnline').value = s.supportOnline === false ? 'false' : 'true';
+  }
+  if (el('supportOnlineDurationMinutes')) {
+    const until = String(s.supportOnlineUntil || '').trim();
+    el('supportOnlineDurationMinutes').value = until ? remainingMinutes(until) : '';
+  }
+  if (el('supportOfflineMessage')) el('supportOfflineMessage').value = s.supportOfflineMessage || '${DEFAULT_SUPPORT_OFFLINE_MESSAGE}';
+  if (el('supportInboxMode')) el('supportInboxMode').value = s.supportInboxMode || DEFAULT_SUPPORT_INBOX_MODE;
     const mode = String(s.supportInboxMode || DEFAULT_SUPPORT_INBOX_MODE).toUpperCase();
     const badge = el('inboxModeBadge');
     if (badge) {
@@ -526,9 +522,9 @@ async function loadSettings(){
     }
     el('botToken').placeholder = s.hasBotToken ? BOT_TOKEN_SAVED_PLACEHOLDER : BOT_TOKEN_DEFAULT_PLACEHOLDER;
     el('botConfigStatus').innerHTML = '<span class="'+(s.hasBotToken ? 'good' : 'bad')+'">'+(s.hasBotToken ? BOT_CONFIG_SAVED_TEXT : BOT_CONFIG_MISSING_TEXT)+'</span>';
-    const supportOnlineValue = el('supportOnline') ? el('supportOnline').value === 'true' : true;
-    const supportOnlineUntilValue = el('supportOnlineUntil') ? String(el('supportOnlineUntil').value || '').trim() : '';
-    el('botConfigStatus').innerHTML += '<br/><span class="'+(supportOnlineValue ? 'good' : 'bad')+'">Support '+(supportOnlineValue ? 'ON' : 'OFF')+'</span> <span class="good">'+formatRemainingTime(supportOnlineUntilValue)+'</span>';
+    const supportOnlineValue = el('supportOnline') ? Boolean(el('supportOnline').checked) : true;
+  const supportOnlineUntilValue = el('supportOnlineDurationMinutes') ? String(el('supportOnlineDurationMinutes').value || '').trim() : '';
+  el('botConfigStatus').innerHTML += '<br/><span class="'+(supportOnlineValue ? 'good' : 'bad')+'">Support '+(supportOnlineValue ? 'ON' : 'OFF')+'</span> <span class="good">'+formatRemainingTime(supportOnlineUntilValue)+'</span>';
     const headerBadge = el('supportOnlineHeaderBadge');
     if (headerBadge) {
       headerBadge.textContent = supportOnlineValue ? 'SUPPORT ON' : 'SUPPORT OFF';
@@ -551,7 +547,7 @@ async function saveSettings(){
         botToken: el('botToken').value.trim(),
         managerGroupId: el('managerGroupId').value.trim(),
         supportOnline: el('supportOnline')?.checked ?? true,
-        supportOnlineUntil: readDatetimeLocal(el('supportOnlineUntil')),
+        supportOnlineUntil: el('supportOnlineDurationMinutes')?.value ? new Date(Date.now() + Number(el('supportOnlineDurationMinutes').value) * 60000).toISOString() : '',
         supportOfflineMessage: el('supportOfflineMessage')?.value.trim() || '',
         supportInboxMode: el('supportInboxMode')?.value || DEFAULT_SUPPORT_INBOX_MODE
       })
@@ -596,11 +592,10 @@ async function testForumTopic(){
 async function toggleSupportOnline(){
   const node = el('supportOnline');
   if (!node) return;
-  const next = !node.checked;
-  node.checked = next;
+  const next = node.checked;
   node.value = next ? 'true' : 'false';
   if (!next) {
-    const untilNode = el('supportOnlineUntil');
+    const untilNode = el('supportOnlineDurationMinutes');
     if (untilNode) untilNode.value = '';
   }
   await saveSettings();
@@ -608,9 +603,9 @@ async function toggleSupportOnline(){
 async function setSupportOnlineFor(hours){
   const node = el('supportOnline');
   if (node) { node.checked = true; node.value = 'true'; }
-  const untilNode = el('supportOnlineUntil');
+  const untilNode = el('supportOnlineDurationMinutes');
   if (untilNode) {
-    untilNode.value = toDatetimeLocal(new Date(Date.now() + Number(hours) * 60 * 60 * 1000).toISOString());
+    untilNode.value = String(Number(hours) * 60);
   }
   await saveSettings();
 }

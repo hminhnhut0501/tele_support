@@ -128,7 +128,7 @@
         </div>
       </label>
       <div class="time-control">
-        <input id="supportOnlineUntil" type="datetime-local" />
+        <input id="supportOnlineDurationMinutes" type="number" min="1" step="5" placeholder="60 phút" />
         <div class="support-menu-actions">
           <button class="btn secondary" onclick="saveSettings()">Lưu</button>
           <button class="btn secondary" onclick="setSupportOnlineFor(1)">+1h</button>
@@ -225,9 +225,9 @@
                 <small>Bật/tắt luồng chào mừng trực tiếp. Khi offline, bot sẽ trả message để lại lời nhắn.</small>
               </div>
               <div class="settings-field wide">
-                <label>Online đến</label>
-                <input id="supportOnlineUntil" type="datetime-local" />
-                <small>Để trống nếu bật online thủ công không giới hạn. Hết thời gian này bot sẽ tự về offline.</small>
+                <label>Online trong bao lâu</label>
+                <input id="supportOnlineDurationMinutes" type="number" min="1" step="5" placeholder="60 phút" />
+                <small>Nhập số phút để bot tự về offline sau khoảng thời gian này. Để trống nếu online vô thời hạn.</small>
               </div>
               <div class="settings-field wide">
                 <label>Message khi offline</label>
@@ -426,18 +426,12 @@ function formatRemainingTime(untilValue){
   if (minutes || !parts.length) parts.push(minutes + 'm');
   return 'Còn ' + parts.join(' ');
 }
-function toDatetimeLocal(value){
-  if (!value) return '';
-  const date = new Date(value);
-  if (!Number.isFinite(date.getTime())) return '';
-  const offset = date.getTimezoneOffset() * 60000;
-  return new Date(date.getTime() - offset).toISOString().slice(0, 16);
-}
-function readDatetimeLocal(node){
-  if (!node || !node.value) return '';
-  const date = new Date(node.value);
-  if (!Number.isFinite(date.getTime())) return '';
-  return date.toISOString();
+function remainingMinutes(untilValue){
+  if (!untilValue) return '';
+  const untilMs = new Date(untilValue).getTime();
+  if (!Number.isFinite(untilMs)) return '';
+  const diff = Math.ceil((untilMs - Date.now()) / 60000);
+  return diff > 0 ? String(diff) : '';
 }
 const backend = () => (($('backendUrl')?.value || configuredBackendUrl || localStorage.getItem('teleSupportBackendUrl') || '').trim().replace(/\/$/, ''));
 const secret = () => (($('adminSecret')?.value || localStorage.getItem('teleSupportAdminSecret') || '').trim());
@@ -586,12 +580,11 @@ async function loadSettings(){
   const data = await api('/admin-api/settings');
   $('managerGroupId').value=data.data.managerGroupId || '';
   if($('supportOnline')) {
-    $('supportOnline').checked = data.data.supportOnline !== false;
     $('supportOnline').value = data.data.supportOnline === false ? 'false' : 'true';
   }
-  if($('supportOnlineUntil')) {
+  if($('supportOnlineDurationMinutes')) {
     const until = String(data.data.supportOnlineUntil || '').trim();
-    $('supportOnlineUntil').value = until ? toDatetimeLocal(until) : '';
+    $('supportOnlineDurationMinutes').value = until ? remainingMinutes(until) : '';
   }
   if($('supportOfflineMessage')) $('supportOfflineMessage').value = data.data.supportOfflineMessage || 'Hiện tại nhân viên đang bận. Vui lòng để lại lời nhắn, bot sẽ ghi nhận và phản hồi sớm nhất có thể.';
   if($('supportInboxMode')) $('supportInboxMode').value=data.data.supportInboxMode || 'group';
@@ -613,7 +606,7 @@ async function loadSettings(){
     forumCardState.className = 'pill ' + (forumEnabled ? 'good' : '');
   }
   const supportOnlineValue = $('supportOnline') ? $('supportOnline').value === 'true' : true;
-  const supportOnlineUntilValue = $('supportOnlineUntil') ? String($('supportOnlineUntil').value || '').trim() : '';
+  const supportOnlineUntilValue = $('supportOnlineDurationMinutes') ? String($('supportOnlineDurationMinutes').value || '').trim() : '';
   setDot('supportOnlineDot', supportOnlineValue ? 'ok' : 'bad');
   setCheck('supportOnlineState', supportOnlineValue ? 'ok' : 'bad', supportOnlineValue ? 'ON' : 'OFF');
   setDot('supportOnlineUntilDot', supportOnlineUntilValue ? 'ok' : 'bad');
@@ -890,14 +883,15 @@ async function act(id,action){await api('/admin-api/tickets/'+encodeURIComponent
 async function reply(id){const text=$('replyText').value.trim();if(!text)return;await api('/admin-api/tickets/'+encodeURIComponent(id)+'/reply',{method:'POST',body:JSON.stringify({text})});toast('Đã gửi trả lời');await loadDetail(id)}
 async function copyText(text){await navigator.clipboard.writeText(String(text));toast('Đã copy')}
 async function saveSettings(){
+  const supportOnlineValue = $('supportOnline') ? $('supportOnline').value === 'true' : true;
   await api('/admin-api/settings',{
     method:'POST',
       body:JSON.stringify({
         botToken:$('botToken').value.trim(),
         botTokens:$('botTokens')?.value.trim() || '',
         managerGroupId:$('managerGroupId').value.trim(),
-        supportOnline:$('supportOnline')?.checked ?? true,
-        supportOnlineUntil:readDatetimeLocal($('supportOnlineUntil')),
+        supportOnline:supportOnlineValue,
+        supportOnlineUntil:$('supportOnlineDurationMinutes')?.value ? new Date(Date.now() + Number($('supportOnlineDurationMinutes').value) * 60000).toISOString() : '',
         supportOfflineMessage:$('supportOfflineMessage')?.value.trim() || '',
         supportInboxMode:$('supportInboxMode')?.value || 'group',
       autoCleanupTopicDays:$('autoCleanupTopicDays')?.value || '',
@@ -935,21 +929,20 @@ async function saveMessageTemplate(){
 async function toggleSupportOnline(){
   const node = $('supportOnline');
   if (!node) return;
-  const next = !node.checked;
-  node.checked = next;
+  const next = node.value !== 'true';
   node.value = next ? 'true' : 'false';
   if (!next) {
-    const untilNode = $('supportOnlineUntil');
+    const untilNode = $('supportOnlineDurationMinutes');
     if (untilNode) untilNode.value = '';
   }
   await saveSettings();
 }
 async function setSupportOnlineFor(hours){
   const node = $('supportOnline');
-  if (node) { node.checked = true; node.value = 'true'; }
-  const untilNode = $('supportOnlineUntil');
+  if (node) { node.value = 'true'; }
+  const untilNode = $('supportOnlineDurationMinutes');
   if (untilNode) {
-    untilNode.value = toDatetimeLocal(new Date(Date.now() + Number(hours) * 60 * 60 * 1000).toISOString());
+    untilNode.value = String(Number(hours) * 60);
   }
   await saveSettings();
 }
