@@ -160,6 +160,21 @@ async function handlePrivateMessage(message: any, runtime: RuntimeConfig) {
         payload: { source: "start_command", support_online: supportOnline, final_template: offlineFinalTemplate }
       });
     }
+    const startRelayMessage = {
+      ...message,
+      text: startPayload ? `/start ${startPayload}` : "/start"
+    };
+    const managerMessage = await relayUserMessageToManagerGroup(startRelayMessage, ticket, runtime);
+    await insertMessage({
+      ticket_id: ticket.id,
+      direction: "user_to_admin",
+      telegram_message_id: message.message_id,
+      manager_group_message_id: managerMessage.message_id,
+      text: message.text ?? message.caption ?? null,
+      media_type: message.photo ? "photo" : message.video ? "video" : message.document ? "document" : message.audio ? "audio" : null,
+      media_group_id: message.media_group_id ? String(message.media_group_id) : null,
+      raw_payload: message
+    });
     return { ok: true, start_command: true, ticket_id: ticket.id };
   }
 
