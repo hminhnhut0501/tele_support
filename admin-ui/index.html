@@ -370,6 +370,22 @@ let filter = 'open';
 const $ = (id) => document.getElementById(id);
 const esc = (v) => String(v ?? '').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'","&#039;");
 const normalizeTemplate = (value) => String(value ?? '').replace(/\r\n/g, '\n').trim();
+function formatRemainingTime(untilValue){
+  if (!untilValue) return 'Không giới hạn';
+  const untilMs = new Date(untilValue).getTime();
+  if (!Number.isFinite(untilMs)) return 'Không giới hạn';
+  const diffMs = untilMs - Date.now();
+  if (diffMs <= 0) return 'Đã hết hạn';
+  const totalMinutes = Math.floor(diffMs / 60000);
+  const days = Math.floor(totalMinutes / 1440);
+  const hours = Math.floor((totalMinutes % 1440) / 60);
+  const minutes = totalMinutes % 60;
+  const parts = [];
+  if (days) parts.push(days + 'd');
+  if (hours) parts.push(hours + 'h');
+  if (minutes || !parts.length) parts.push(minutes + 'm');
+  return 'Còn ' + parts.join(' ');
+}
 const backend = () => (($('backendUrl')?.value || configuredBackendUrl || localStorage.getItem('teleSupportBackendUrl') || '').trim().replace(/\/$/, ''));
 const secret = () => (($('adminSecret')?.value || localStorage.getItem('teleSupportAdminSecret') || '').trim());
 const configuredBackendUrl = String(window.__TELE_SUPPORT_CONFIG__?.backendUrl || '').trim().replace(/\/$/, '');
@@ -545,7 +561,7 @@ async function loadSettings(){
   setDot('supportOnlineDot', supportOnlineValue ? 'ok' : 'bad');
   setCheck('supportOnlineState', supportOnlineValue ? 'ok' : 'bad', supportOnlineValue ? 'ON' : 'OFF');
   setDot('supportOnlineUntilDot', supportOnlineUntilValue ? 'ok' : 'bad');
-  setCheck('supportOnlineUntilState', supportOnlineUntilValue ? 'ok' : 'bad', supportOnlineUntilValue || 'Không giới hạn');
+  setCheck('supportOnlineUntilState', supportOnlineUntilValue ? 'ok' : 'bad', formatRemainingTime(supportOnlineUntilValue));
   if($('botTokens')) $('botTokens').value=data.data.botTokens || '';
   if($('managerMessageTemplate')){
     const currentTemplate=$('managerMessageTemplate').value.trim();
