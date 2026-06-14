@@ -3,9 +3,9 @@ import cors from "@fastify/cors";
 import helmet from "@fastify/helmet";
 import rateLimit from "@fastify/rate-limit";
 import { env } from "./config.js";
-import { handleTelegramUpdate } from "./handlers.js";
+import { createOrReplaceForumTopic, handleTelegramUpdate, isMissingForumTopicError } from "./handlers.js";
 import { closeTicket, countEvents, countTickets, getSettings, getTicketById, listEvents, listMessages, listTickets, reopenTicket, recordEvent, setSetting } from "./repositories.js";
-import { getChat, getChatMember, getMe, getWebhookInfo, sendMessage, setWebhook } from "./lib/telegram.js";
+import { deleteMessage, getChat, getChatMember, getMe, getWebhookInfo, sendMessage, setWebhook, TelegramApiError } from "./lib/telegram.js";
 import { getRuntimeConfig } from "./runtime-config.js";
 import { getTelegramWebhookSecret } from "./webhook-secret.js";
 import { DEFAULT_MANAGER_MESSAGE_TEMPLATE, renderManagerMessageTemplate } from "./message-template.js";
@@ -156,6 +156,107 @@ async function cleanupClosedForumTopics(olderThanDays: number) {
     }
   }
   return { cutoff, olderThanDays, scanned: staleTickets.length, deleted, skipped };
+}
+
+function isProbeSafeTopicError(error: unknown) {
+  if (!(error instanceof TelegramApiError)) return false;
+  const description = error.description.toLowerCase();
+  return description.includes("message thread not found") || description.includes("message thread is closed") || description.includes("topic not found") || description.includes("forum topic not found");
+}
+
+async function probeOpenForumTopics() {
+  const runtime = await getRuntimeConfig();
+  const openTickets = await listTickets(200, "open");
+  const topicTickets = openTickets.filter((ticket) => ticket.manager_topic_thread_id);
+  const chat = await getChat(runtime.botToken, runtime.managerGroupId);
+  if (!chat.is_forum) {
+    await recordEvent({
+      level: "warn",
+      eventType: "forum_topic_probe_skipped",
+      message: "Manager group is not a forum",
+      payload: { manager_group_id: runtime.managerGroupId }
+    });
+    return { scanned: topicTickets.length, healthy: 0, recreated: 0, skipped: topicTickets.length };
+  }
+  const me = await getMe(runtime.botToken);
+  const member = await getChatMember(runtime.botToken, runtime.managerGroupId, me.id);
+  const canManageTopics = member.can_manage_topics === true;
+  let scanned = 0;
+  let healthy = 0;
+  let recreated = 0;
+  let skipped = 0;
+  if (!canManageTopics) {
+    await recordEvent({
+      level: "warn",
+      eventType: "forum_topic_probe_skipped",
+      message: "Bot lacks can_manage_topics",
+      payload: { manager_group_id: runtime.managerGroupId, bot_status: member.status }
+    });
+    return { scanned: topicTickets.length, healthy: 0, recreated: 0, skipped: topicTickets.length };
+  }
+  for (const ticket of topicTickets) {
+    scanned += 1;
+    const threadId = Number(ticket.manager_topic_thread_id);
+    if (!Number.isFinite(threadId)) {
+      skipped += 1;
+      continue;
+    }
+    try {
+      const probe = await sendMessage(runtime.botToken, runtime.managerGroupId, "·", { messageThreadId: threadId });
+      await deleteMessage(runtime.botToken, runtime.managerGroupId, probe.message_id).catch((error) => {
+        console.error("failed to delete probe message", error);
+      });
+      healthy += 1;
+      await recordEvent({
+        eventType: "forum_topic_probe_ok",
+        ticketId: ticket.id,
+        payload: { manager_group_id: runtime.managerGroupId, message_thread_id: threadId }
+      });
+    } catch (error) {
+      if (isProbeSafeTopicError(error) || isMissingForumTopicError(error)) {
+        await recordEvent({
+          level: "warn",
+          eventType: "forum_topic_probe_stale",
+          ticketId: ticket.id,
+          message: error instanceof Error ? error.message : String(error),
+          payload: { manager_group_id: runtime.managerGroupId, message_thread_id: threadId, ticket_no: ticket.ticket_no }
+        });
+        await createOrReplaceForumTopic(ticket, String(ticket.full_name || ticket.username || "Unknown"), runtime, "probe_stale");
+        recreated += 1;
+        continue;
+      }
+      skipped += 1;
+      await recordEvent({
+        level: "error",
+        eventType: "forum_topic_probe_failed",
+        ticketId: ticket.id,
+        message: error instanceof Error ? error.message : String(error),
+        payload: { manager_group_id: runtime.managerGroupId, message_thread_id: threadId, ticket_no: ticket.ticket_no }
+      });
+    }
+  }
+  return { scanned, healthy, recreated, skipped };
+}
+
+let forumTopicProbeTimer: NodeJS.Timeout | null = null;
+async function scheduleForumTopicProbeJob() {
+  if (forumTopicProbeTimer) return;
+  forumTopicProbeTimer = setInterval(async () => {
+    try {
+      const settings = await getSettings(["SUPPORT_INBOX_MODE"]);
+      const mode = String(settings.get("SUPPORT_INBOX_MODE")?.value || DEFAULT_SUPPORT_INBOX_MODE).toLowerCase();
+      if (mode !== "forum") return;
+      const result = await probeOpenForumTopics();
+      await recordEvent({ eventType: "forum_topic_probe_run", payload: result });
+    } catch (error) {
+      await recordEvent({
+        level: "error",
+        eventType: "forum_topic_probe_job_failed",
+        message: error instanceof Error ? error.message : String(error)
+      });
+    }
+  }, 30 * 60 * 1000);
+  forumTopicProbeTimer.unref?.();
 }
 
 function adminPageHtml() {
@@ -1129,3 +1230,4 @@ app.post("/telegram/set-webhook", async (_request, reply) => {
 
 await app.listen({ port: env.PORT, host: "0.0.0.0" });
 void scheduleForumCleanupJob();
+void scheduleForumTopicProbeJob();
