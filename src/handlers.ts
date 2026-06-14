@@ -152,8 +152,22 @@ async function handlePrivateMessage(message: any, runtime: RuntimeConfig) {
       void startWelcomeLoop(message.chat.id, runtime, ticket.id);
     } else {
       const statusMessage = await sendMessage(runtime.botToken, message.chat.id, DEFAULT_WELCOME_MESSAGE_TEMPLATE);
+      await insertMessage({
+        ticket_id: ticket.id,
+        direction: "admin_to_user",
+        telegram_message_id: statusMessage.message_id,
+        text: DEFAULT_WELCOME_MESSAGE_TEMPLATE,
+        payload: { source: "start_command", state: "connecting" }
+      });
       await new Promise((resolve) => setTimeout(resolve, 1500));
       await editMessageText(runtime.botToken, message.chat.id, statusMessage.message_id, offlineFinalTemplate);
+      await insertMessage({
+        ticket_id: ticket.id,
+        direction: "admin_to_user",
+        telegram_message_id: statusMessage.message_id,
+        text: offlineFinalTemplate,
+        payload: { source: "start_command", state: "offline_final" }
+      });
       await recordEvent({
         eventType: "support_offline_final_sent",
         ticketId: ticket.id,
@@ -494,6 +508,13 @@ async function startWelcomeLoop(chatId: number, runtime: RuntimeConfig, ticketId
   const sendOnce = async () => {
     const sent = await sendMessage(runtime.botToken, chatId, template);
     state.messageId = sent.message_id;
+    await insertMessage({
+      ticket_id: ticketId,
+      direction: "admin_to_user",
+      telegram_message_id: sent.message_id,
+      text: template,
+      payload: { source: "welcome_loop", state: "connecting" }
+    });
   };
 
   await sendOnce();
@@ -530,7 +551,15 @@ async function stopWelcomeLoop(ticketId: string, runtime: RuntimeConfig, userCha
   if (state.messageId && Number.isFinite(finalChatId)) {
     try {
       const finalTemplate = (await getSetting(WELCOME_FINAL_TEMPLATE_KEY)) || DEFAULT_WELCOME_FINAL_TEMPLATE;
-      await editMessageText(runtime.botToken, finalChatId, state.messageId, finalTemplate.replace(/\{staff_name\}/g, String((await getSetting("SUPPORT_STAFF_NAME")).trim() || "Support")));
+      const finalText = finalTemplate.replace(/\{staff_name\}/g, String((await getSetting("SUPPORT_STAFF_NAME")).trim() || "Support"));
+      await editMessageText(runtime.botToken, finalChatId, state.messageId, finalText);
+      await insertMessage({
+        ticket_id: ticketId,
+        direction: "admin_to_user",
+        telegram_message_id: state.messageId,
+        text: finalText,
+        payload: { source: "welcome_loop", state: "final" }
+      });
     } catch (error) {
       console.error("failed to finalize welcome message", error);
     }
