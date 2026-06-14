@@ -821,8 +821,9 @@ app.post("/admin-api/settings/welcome-template/preview", async (request, reply) 
   const staffName = welcomeStaffNames[Math.floor(Math.random() * welcomeStaffNames.length)] || "Nhân viên";
   const frames = [
     welcomeMessageTemplate,
-    `${welcomeMessageTemplate} ·`,
-    `${welcomeMessageTemplate} ··`,
+    `${welcomeMessageTemplate} ...`,
+    `${welcomeMessageTemplate} ..`,
+    `${welcomeMessageTemplate} .`,
     welcomeFinalTemplate.replace(/\{staff_name\}/g, staffName)
   ];
   return {

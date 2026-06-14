@@ -521,7 +521,12 @@ async function startWelcomeLoop(chatId: number, runtime: RuntimeConfig, ticketId
 
   const finalText = finalTemplate.replace(/\{staff_name\}/g, staffName);
   await recordEvent({ eventType: "welcome_started", ticketId, payload: { staff_name: staffName } });
-  const frames = [template, `${template} ·`, `${template} ··`];
+  const frames = [
+    template,
+    `${template} ...`,
+    `${template} ..`,
+    `${template} .`
+  ];
   const tickCount = Math.max(1, Math.floor(durationSeconds / intervalSeconds));
   for (let i = 1; i < tickCount; i += 1) {
     const frame = frames[i % frames.length];
