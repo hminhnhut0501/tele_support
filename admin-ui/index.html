@@ -462,6 +462,25 @@
               <input id="welcomeEnabled" type="checkbox" style="width:16px;height:16px;min-height:16px;box-shadow:none" />
               Bật hiệu ứng trạng thái kết nối
             </label>
+            <div class="settings-grid">
+              <div class="settings-field">
+                <label>Kiểu hiệu ứng</label>
+                <select id="welcomeEffectPreset" onchange="toggleWelcomeCustomFrames()">
+                  <option value="dots">Dots - chấm động</option>
+                  <option value="pulse">Pulse - chạy điểm sáng</option>
+                  <option value="typing">Typing - gõ chữ</option>
+                  <option value="scanning">Scanning - thanh tiến trình</option>
+                  <option value="queue">Queue - mô phỏng tìm nhân viên</option>
+                  <option value="custom">Custom - tự định nghĩa frame</option>
+                </select>
+                <small>Preset này là logic runtime thật, không chỉ preview.</small>
+              </div>
+              <div class="settings-field">
+                <label>Custom frames</label>
+                <textarea id="welcomeCustomFrames" placeholder="{message} ...&#10;{message} ..&#10;{message} ."></textarea>
+                <small>Mỗi dòng là một frame edit. Dùng {message} để chèn tin nhắn ban đầu.</small>
+              </div>
+            </div>
             <div class="settings-field wide">
               <label>Tin nhắn trạng thái ban đầu</label>
               <textarea id="welcomeMessageTemplate" placeholder="⏳Đang kết nối với nhân viên hổ trợ..."></textarea>
@@ -686,6 +705,11 @@ function setSettingsTab(tab){
 }
 function setDot(id,tone){const node=$(id);if(node)node.className='dot '+tone}
 function setCheck(id,tone,text){const node=$(id);if(node){node.className='check-state '+tone;node.textContent=text}}
+function toggleWelcomeCustomFrames(){
+  const preset = $('welcomeEffectPreset')?.value || 'dots';
+  const custom = $('welcomeCustomFrames');
+  if(custom) custom.disabled = preset !== 'custom';
+}
 function setBackendConnected(ok,text){
   setDot('backendDot',ok?'ok':'bad');
   setDot('topBackendDot',ok?'ok':'bad');
@@ -846,6 +870,9 @@ async function loadSettings(){
   }
   if($('welcomeDurationSeconds')) $('welcomeDurationSeconds').value = data.data.welcomeDurationSeconds || '15';
   if($('welcomeIntervalSeconds')) $('welcomeIntervalSeconds').value = data.data.welcomeIntervalSeconds || '5';
+  if($('welcomeEffectPreset')) $('welcomeEffectPreset').value = data.data.welcomeEffectPreset || 'dots';
+  if($('welcomeCustomFrames')) $('welcomeCustomFrames').value = data.data.welcomeCustomFrames || '';
+  toggleWelcomeCustomFrames();
   if($('welcomeEnabled')) $('welcomeEnabled').checked = data.data.welcomeEnabled !== false;
   $('botToken').placeholder=data.data.hasBotToken?'Token đã lưu, nhập mới nếu muốn đổi':'Token mới nếu muốn đổi';
   setDot('botTokenDot',data.data.hasBotToken?'ok':'bad');
@@ -936,6 +963,8 @@ async function saveWelcomeTemplate(){
     welcomeStaffNames:$('welcomeStaffNames').value.trim(),
     welcomeDurationSeconds:$('welcomeDurationSeconds')?.value.trim() || '',
     welcomeIntervalSeconds:$('welcomeIntervalSeconds')?.value.trim() || '',
+    welcomeEffectPreset:$('welcomeEffectPreset')?.value || 'dots',
+    welcomeCustomFrames:$('welcomeCustomFrames')?.value.trim() || '',
     supportOfflineMessage:$('supportOfflineMessage')?.value.trim() || ''
   };
   await api('/admin-api/settings',{method:'POST',body:JSON.stringify(payload)});
@@ -945,7 +974,10 @@ async function saveWelcomeTemplate(){
   $('welcomeStaffNames').value = verify.data?.welcomeStaffNames ?? payload.welcomeStaffNames;
   $('welcomeDurationSeconds').value = verify.data?.welcomeDurationSeconds ?? payload.welcomeDurationSeconds;
   $('welcomeIntervalSeconds').value = verify.data?.welcomeIntervalSeconds ?? payload.welcomeIntervalSeconds;
+  $('welcomeEffectPreset').value = verify.data?.welcomeEffectPreset ?? payload.welcomeEffectPreset;
+  $('welcomeCustomFrames').value = verify.data?.welcomeCustomFrames ?? payload.welcomeCustomFrames;
   $('supportOfflineMessage').value = verify.data?.supportOfflineMessage ?? payload.supportOfflineMessage;
+  toggleWelcomeCustomFrames();
   toast('Đã lưu chào mừng');
   await previewWelcomeTemplate({ silent: true });
   await loadSettings();
@@ -966,7 +998,9 @@ async function previewWelcomeTemplate(){
       welcomeStaffNames,
       supportStaffName:$('supportStaffName')?.value.trim() || '',
       welcomeDurationSeconds:$('welcomeDurationSeconds')?.value.trim() || '',
-      welcomeIntervalSeconds:$('welcomeIntervalSeconds')?.value.trim() || ''
+      welcomeIntervalSeconds:$('welcomeIntervalSeconds')?.value.trim() || '',
+      welcomeEffectPreset:$('welcomeEffectPreset')?.value || 'dots',
+      welcomeCustomFrames:$('welcomeCustomFrames')?.value.trim() || ''
     })});
     const frames = data.data?.frames || [];
     previewBox.innerHTML = '<strong>Preview:</strong><div class="muted" style="margin-top:6px">Đây là mô phỏng tức thì, không phản ánh thời gian chờ thật của bot.</div><pre style="white-space:pre-wrap;margin:8px 0 0">'+esc(frames.join('\n\n---\n\n'))+'</pre>';
@@ -998,6 +1032,9 @@ async function resetWelcomeTiming(){
   const data=await api('/admin-api/settings/welcome-timing/reset',{method:'POST',body:'{}'});
   $('welcomeDurationSeconds').value=data.data.welcomeDurationSeconds;
   $('welcomeIntervalSeconds').value=data.data.welcomeIntervalSeconds;
+  if($('welcomeEffectPreset')) $('welcomeEffectPreset').value=data.data.welcomeEffectPreset || 'dots';
+  if($('welcomeCustomFrames')) $('welcomeCustomFrames').value=data.data.welcomeCustomFrames || '';
+  toggleWelcomeCustomFrames();
   toast('Đã khôi phục thời gian mặc định');
   await loadSettings();
 }
@@ -1190,7 +1227,9 @@ async function saveSettings(){
       welcomeEnabled:$('welcomeEnabled')?.checked ?? true,
       welcomeStaffNames:$('welcomeStaffNames')?.value.trim() || '',
       welcomeDurationSeconds:$('welcomeDurationSeconds')?.value.trim() || '',
-      welcomeIntervalSeconds:$('welcomeIntervalSeconds')?.value.trim() || ''
+      welcomeIntervalSeconds:$('welcomeIntervalSeconds')?.value.trim() || '',
+      welcomeEffectPreset:$('welcomeEffectPreset')?.value || 'dots',
+      welcomeCustomFrames:$('welcomeCustomFrames')?.value.trim() || ''
     })
   });
   $('botToken').value='';

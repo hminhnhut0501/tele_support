@@ -40,11 +40,30 @@ const DEFAULT_WELCOME_MESSAGE_TEMPLATE = "⏳Đang kết nối với nhân viên
 const DEFAULT_WELCOME_STAFF_NAMES = ["Minh Nhựt", "Cún Support", "An Nhiên", "Hà My", "Khải Hoàn"].join("\n");
 const DEFAULT_WELCOME_DURATION_SECONDS = "15";
 const DEFAULT_WELCOME_INTERVAL_SECONDS = "5";
+const DEFAULT_WELCOME_EFFECT_PRESET = "dots";
 const DEFAULT_SUPPORT_INBOX_MODE = "group";
 const DEFAULT_AUTO_CLEANUP_TOPIC_DAYS = "30";
 const DEFAULT_SUPPORT_ONLINE = "true";
 const DEFAULT_SUPPORT_OFFLINE_MESSAGE = "Hiện tại nhân viên đang bận. Vui lòng để lại lời nhắn, bot sẽ ghi nhận và phản hồi sớm nhất có thể.";
 const CLEANUP_TOPIC_INTERVAL_MS = 24 * 60 * 60 * 1000;
+
+function renderWelcomeFrame(template: string, frame: string) {
+  return frame.replace(/\{message\}/g, template);
+}
+
+function buildWelcomeFrames(template: string, preset: string, customFramesRaw: string) {
+  const customFrames = customFramesRaw
+    .split(/\n+/)
+    .map((item) => item.trim())
+    .filter(Boolean)
+    .map((frame) => renderWelcomeFrame(template, frame));
+  if (preset === "custom" && customFrames.length) return customFrames;
+  if (preset === "pulse") return [`${template} ●○○`, `${template} ○●○`, `${template} ○○●`, `${template} ○●○`];
+  if (preset === "typing") return [`${template} _`, `${template} __`, `${template} ___`, `${template} __`];
+  if (preset === "scanning") return [`${template}\n▰▱▱▱`, `${template}\n▰▰▱▱`, `${template}\n▰▰▰▱`, `${template}\n▰▰▰▰`];
+  if (preset === "queue") return [`${template}\nĐang kiểm tra hàng đợi`, `${template}\nĐang tìm nhân viên phù hợp`, `${template}\nĐang xác nhận trạng thái`, `${template}\nSắp hoàn tất`];
+  return [template, `${template} ...`, `${template} ..`, `${template} .`];
+}
 
 await app.register(helmet, {
   contentSecurityPolicy: {
@@ -641,7 +660,7 @@ app.get("/admin", async (_request, reply) => {
 
 app.get("/admin-api/settings", async (request, reply) => {
   if (!requireAdmin(request, reply)) return;
-  const settings = await getSettings(["BOT_TOKEN", "BOT_TOKENS", "MANAGER_GROUP_ID", "MANAGER_MESSAGE_TEMPLATE", "SUPPORT_REPLY_TEMPLATE", "WELCOME_MESSAGE_TEMPLATE", "WELCOME_FINAL_TEMPLATE", "WELCOME_ENABLED", "WELCOME_STAFF_NAMES", "WELCOME_DURATION_SECONDS", "WELCOME_INTERVAL_SECONDS", "SUPPORT_INBOX_MODE", "AUTO_CLEANUP_TOPIC_DAYS", "SUPPORT_ONLINE", "SUPPORT_ONLINE_UNTIL", "SUPPORT_OFFLINE_MESSAGE"]);
+  const settings = await getSettings(["BOT_TOKEN", "BOT_TOKENS", "MANAGER_GROUP_ID", "MANAGER_MESSAGE_TEMPLATE", "SUPPORT_REPLY_TEMPLATE", "WELCOME_MESSAGE_TEMPLATE", "WELCOME_FINAL_TEMPLATE", "WELCOME_ENABLED", "WELCOME_STAFF_NAMES", "WELCOME_DURATION_SECONDS", "WELCOME_INTERVAL_SECONDS", "WELCOME_EFFECT_PRESET", "WELCOME_CUSTOM_FRAMES", "SUPPORT_INBOX_MODE", "AUTO_CLEANUP_TOPIC_DAYS", "SUPPORT_ONLINE", "SUPPORT_ONLINE_UNTIL", "SUPPORT_OFFLINE_MESSAGE"]);
   const storedToken = settings.get("BOT_TOKEN")?.value || "";
   const storedTokens = settings.get("BOT_TOKENS")?.value || "";
   const storedManagerGroupId = settings.get("MANAGER_GROUP_ID")?.value || "";
@@ -652,6 +671,8 @@ app.get("/admin-api/settings", async (request, reply) => {
   const storedWelcomeStaffNames = settings.get("WELCOME_STAFF_NAMES")?.value || "";
   const storedWelcomeDurationSeconds = settings.get("WELCOME_DURATION_SECONDS")?.value || "";
   const storedWelcomeIntervalSeconds = settings.get("WELCOME_INTERVAL_SECONDS")?.value || "";
+  const storedWelcomeEffectPreset = settings.get("WELCOME_EFFECT_PRESET")?.value || "";
+  const storedWelcomeCustomFrames = settings.get("WELCOME_CUSTOM_FRAMES")?.value || "";
   const storedWelcomeFinalTemplate = settings.get("WELCOME_FINAL_TEMPLATE")?.value || "";
   const storedSupportInboxMode = settings.get("SUPPORT_INBOX_MODE")?.value || "";
   const storedAutoCleanupTopicDays = settings.get("AUTO_CLEANUP_TOPIC_DAYS")?.value || "";
@@ -675,6 +696,8 @@ app.get("/admin-api/settings", async (request, reply) => {
       welcomeStaffNames,
       welcomeDurationSeconds: storedWelcomeDurationSeconds || DEFAULT_WELCOME_DURATION_SECONDS,
       welcomeIntervalSeconds: storedWelcomeIntervalSeconds || DEFAULT_WELCOME_INTERVAL_SECONDS,
+      welcomeEffectPreset: storedWelcomeEffectPreset || DEFAULT_WELCOME_EFFECT_PRESET,
+      welcomeCustomFrames: storedWelcomeCustomFrames,
       supportInboxMode: storedSupportInboxMode || DEFAULT_SUPPORT_INBOX_MODE,
       autoCleanupTopicDays: storedAutoCleanupTopicDays || DEFAULT_AUTO_CLEANUP_TOPIC_DAYS,
       supportOnline: supportOnlineEffective,
@@ -699,6 +722,9 @@ app.post("/admin-api/settings", async (request, reply) => {
   const welcomeStaffNames = typeof body?.welcomeStaffNames === "string" ? String(body.welcomeStaffNames).trim() : "";
   const welcomeDurationSeconds = typeof body?.welcomeDurationSeconds === "string" ? String(body.welcomeDurationSeconds).trim() : "";
   const welcomeIntervalSeconds = typeof body?.welcomeIntervalSeconds === "string" ? String(body.welcomeIntervalSeconds).trim() : "";
+  const welcomeEffectPreset = typeof body?.welcomeEffectPreset === "string" ? String(body.welcomeEffectPreset).trim().toLowerCase() : "";
+  const hasWelcomeCustomFrames = Object.prototype.hasOwnProperty.call(body || {}, "welcomeCustomFrames");
+  const welcomeCustomFrames = hasWelcomeCustomFrames && typeof body?.welcomeCustomFrames === "string" ? String(body.welcomeCustomFrames).trim() : "";
   const supportInboxMode = typeof body?.supportInboxMode === "string" ? String(body.supportInboxMode).trim().toLowerCase() : "";
   const autoCleanupTopicDays = typeof body?.autoCleanupTopicDays === "string" ? String(body.autoCleanupTopicDays).trim() : "";
   const supportOnline = typeof body?.supportOnline === "boolean" ? body.supportOnline : undefined;
@@ -743,6 +769,13 @@ app.post("/admin-api/settings", async (request, reply) => {
     if (!Number.isFinite(parsed) || parsed < 1) return reply.code(400).send({ ok: false, error: "WELCOME_INTERVAL_SECONDS must be a positive number" });
     await setSetting("WELCOME_INTERVAL_SECONDS", String(Math.floor(parsed)));
   }
+  if (welcomeEffectPreset) {
+    if (!["dots", "pulse", "typing", "scanning", "queue", "custom"].includes(welcomeEffectPreset)) return reply.code(400).send({ ok: false, error: "WELCOME_EFFECT_PRESET is invalid" });
+    await setSetting("WELCOME_EFFECT_PRESET", welcomeEffectPreset);
+  }
+  if (hasWelcomeCustomFrames) {
+    await setSetting("WELCOME_CUSTOM_FRAMES", welcomeCustomFrames);
+  }
   if (supportInboxMode) {
     if (!["group", "forum"].includes(supportInboxMode)) return reply.code(400).send({ ok: false, error: "SUPPORT_INBOX_MODE must be group or forum" });
     await setSetting("SUPPORT_INBOX_MODE", supportInboxMode);
@@ -765,7 +798,7 @@ app.post("/admin-api/settings", async (request, reply) => {
     if (!Number.isFinite(parsed) || parsed < 1) return reply.code(400).send({ ok: false, error: "AUTO_CLEANUP_TOPIC_DAYS must be a positive number" });
     await setSetting("AUTO_CLEANUP_TOPIC_DAYS", String(Math.floor(parsed)));
   }
-  await recordEvent({ eventType: "settings_updated", payload: { changed: { botToken: Boolean(botToken), botTokens: Boolean(botTokens), managerGroupId: Boolean(managerGroupId), managerMessageTemplate: Boolean(managerMessageTemplate), supportReplyTemplate: Boolean(supportReplyTemplate), welcomeMessageTemplate: Boolean(welcomeMessageTemplate), welcomeFinalTemplate: Boolean(welcomeFinalTemplate), welcomeEnabled: typeof welcomeEnabled === "boolean", welcomeStaffNames: Boolean(welcomeStaffNames), welcomeDurationSeconds: Boolean(welcomeDurationSeconds), welcomeIntervalSeconds: Boolean(welcomeIntervalSeconds), supportInboxMode: Boolean(supportInboxMode), autoCleanupTopicDays: Boolean(autoCleanupTopicDays), supportOnline: typeof supportOnline === "boolean", supportOnlineUntil: Boolean(supportOnlineUntil), supportOfflineMessage: Boolean(supportOfflineMessage) } } });
+  await recordEvent({ eventType: "settings_updated", payload: { changed: { botToken: Boolean(botToken), botTokens: Boolean(botTokens), managerGroupId: Boolean(managerGroupId), managerMessageTemplate: Boolean(managerMessageTemplate), supportReplyTemplate: Boolean(supportReplyTemplate), welcomeMessageTemplate: Boolean(welcomeMessageTemplate), welcomeFinalTemplate: Boolean(welcomeFinalTemplate), welcomeEnabled: typeof welcomeEnabled === "boolean", welcomeStaffNames: Boolean(welcomeStaffNames), welcomeDurationSeconds: Boolean(welcomeDurationSeconds), welcomeIntervalSeconds: Boolean(welcomeIntervalSeconds), welcomeEffectPreset: Boolean(welcomeEffectPreset), welcomeCustomFrames: Boolean(welcomeCustomFrames), supportInboxMode: Boolean(supportInboxMode), autoCleanupTopicDays: Boolean(autoCleanupTopicDays), supportOnline: typeof supportOnline === "boolean", supportOnlineUntil: Boolean(supportOnlineUntil), supportOfflineMessage: Boolean(supportOfflineMessage) } } });
   return { ok: true };
 });
 
@@ -802,8 +835,10 @@ app.post("/admin-api/settings/welcome-timing/reset", async (request, reply) => {
   if (!requireAdmin(request, reply)) return;
   await setSetting("WELCOME_DURATION_SECONDS", DEFAULT_WELCOME_DURATION_SECONDS);
   await setSetting("WELCOME_INTERVAL_SECONDS", DEFAULT_WELCOME_INTERVAL_SECONDS);
+  await setSetting("WELCOME_EFFECT_PRESET", DEFAULT_WELCOME_EFFECT_PRESET);
+  await setSetting("WELCOME_CUSTOM_FRAMES", "");
   await recordEvent({ eventType: "welcome_timing_reset", payload: { source: "admin_panel" } });
-  return { ok: true, data: { welcomeDurationSeconds: DEFAULT_WELCOME_DURATION_SECONDS, welcomeIntervalSeconds: DEFAULT_WELCOME_INTERVAL_SECONDS } };
+  return { ok: true, data: { welcomeDurationSeconds: DEFAULT_WELCOME_DURATION_SECONDS, welcomeIntervalSeconds: DEFAULT_WELCOME_INTERVAL_SECONDS, welcomeEffectPreset: DEFAULT_WELCOME_EFFECT_PRESET, welcomeCustomFrames: "" } };
 });
 
 app.post("/admin-api/settings/welcome-template/preview", async (request, reply) => {
@@ -814,16 +849,15 @@ app.post("/admin-api/settings/welcome-template/preview", async (request, reply) 
   const welcomeFinalTemplate = String(body?.welcomeFinalTemplate || "✅Đã kết nối với nhân viên hỗ trợ.\n👤 Nhân viên: {staff_name}\n💬 Nhân viên sẽ phản hồi ngay khi sẵn sàng.").trim();
   const welcomeDurationSeconds = String(body?.welcomeDurationSeconds || DEFAULT_WELCOME_DURATION_SECONDS).trim();
   const welcomeIntervalSeconds = String(body?.welcomeIntervalSeconds || DEFAULT_WELCOME_INTERVAL_SECONDS).trim();
+  const welcomeEffectPreset = String(body?.welcomeEffectPreset || DEFAULT_WELCOME_EFFECT_PRESET).trim().toLowerCase();
+  const welcomeCustomFrames = String(body?.welcomeCustomFrames || "").trim();
   const welcomeStaffNames = String(body?.welcomeStaffNames || DEFAULT_WELCOME_STAFF_NAMES)
     .split(/\n+/)
     .map((item: string) => item.trim())
     .filter(Boolean);
   const staffName = welcomeStaffNames[Math.floor(Math.random() * welcomeStaffNames.length)] || "Nhân viên";
   const frames = [
-    welcomeMessageTemplate,
-    `${welcomeMessageTemplate} ...`,
-    `${welcomeMessageTemplate} ..`,
-    `${welcomeMessageTemplate} .`,
+    ...buildWelcomeFrames(welcomeMessageTemplate, welcomeEffectPreset, welcomeCustomFrames),
     welcomeFinalTemplate.replace(/\{staff_name\}/g, staffName)
   ];
   return {
@@ -832,6 +866,7 @@ app.post("/admin-api/settings/welcome-template/preview", async (request, reply) 
       enabled: welcomeEnabled,
       durationSeconds: Number(welcomeDurationSeconds) || Number(DEFAULT_WELCOME_DURATION_SECONDS),
       intervalSeconds: Number(welcomeIntervalSeconds) || Number(DEFAULT_WELCOME_INTERVAL_SECONDS),
+      effectPreset: welcomeEffectPreset,
       finalPreview: welcomeFinalTemplate.replace(/\{staff_name\}/g, staffName),
       frames
     }

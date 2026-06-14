@@ -30,6 +30,8 @@ const WELCOME_STAFF_NAMES_KEY = "WELCOME_STAFF_NAMES";
 const WELCOME_DURATION_KEY = "WELCOME_DURATION_SECONDS";
 const WELCOME_INTERVAL_KEY = "WELCOME_INTERVAL_SECONDS";
 const WELCOME_FINAL_TEMPLATE_KEY = "WELCOME_FINAL_TEMPLATE";
+const WELCOME_EFFECT_PRESET_KEY = "WELCOME_EFFECT_PRESET";
+const WELCOME_CUSTOM_FRAMES_KEY = "WELCOME_CUSTOM_FRAMES";
 const DEFAULT_WELCOME_MESSAGE_TEMPLATE = "⏳Đang kết nối với nhân viên hổ trợ...";
 const DEFAULT_WELCOME_STAFF_NAMES = ["Minh Nhựt", "Cún Support", "An Nhiên", "Hà My", "Khải Hoàn"];
 const DEFAULT_SUPPORT_REPLY_TEMPLATE = "👤 {staff_name}\n\nSupport reply:\n{text}";
@@ -45,6 +47,24 @@ const DEFAULT_FORUM_TOPIC_COLOR = 0x6FB9F0;
 const SUPPORT_INBOX_MODE_KEY = "SUPPORT_INBOX_MODE";
 const SUPPORT_INBOX_MODE_GROUP = "group";
 const SUPPORT_INBOX_MODE_FORUM = "forum";
+
+function renderWelcomeFrame(template: string, frame: string) {
+  return frame.replace(/\{message\}/g, template);
+}
+
+function buildWelcomeFrames(template: string, preset: string, customFramesRaw: string) {
+  const customFrames = customFramesRaw
+    .split(/\n+/)
+    .map((item) => item.trim())
+    .filter(Boolean)
+    .map((frame) => renderWelcomeFrame(template, frame));
+  if (preset === "custom" && customFrames.length) return customFrames;
+  if (preset === "pulse") return [`${template} ●○○`, `${template} ○●○`, `${template} ○○●`, `${template} ○●○`];
+  if (preset === "typing") return [`${template} _`, `${template} __`, `${template} ___`, `${template} __`];
+  if (preset === "scanning") return [`${template}\n▰▱▱▱`, `${template}\n▰▰▱▱`, `${template}\n▰▰▰▱`, `${template}\n▰▰▰▰`];
+  if (preset === "queue") return [`${template}\nĐang kiểm tra hàng đợi`, `${template}\nĐang tìm nhân viên phù hợp`, `${template}\nĐang xác nhận trạng thái`, `${template}\nSắp hoàn tất`];
+  return [template, `${template} ...`, `${template} ..`, `${template} .`];
+}
 
 function parseStartPayload(text: string) {
   const parts = String(text || "").trim().split(/\s+/);
@@ -479,6 +499,8 @@ async function startWelcomeLoop(
   const template = (await getSetting(WELCOME_MESSAGE_KEY)) || DEFAULT_WELCOME_MESSAGE_TEMPLATE;
   const durationSeconds = Math.max(1, Number(await getSetting(WELCOME_DURATION_KEY)) || DEFAULT_WELCOME_DURATION_SECONDS);
   const intervalSeconds = Math.max(1, Number(await getSetting(WELCOME_INTERVAL_KEY)) || DEFAULT_WELCOME_INTERVAL_SECONDS);
+  const effectPreset = String((await getSetting(WELCOME_EFFECT_PRESET_KEY)) || "dots").trim().toLowerCase();
+  const customFramesRaw = await getSetting(WELCOME_CUSTOM_FRAMES_KEY);
   const finalTemplate = options.finalTemplateOverride || (await getSetting(WELCOME_FINAL_TEMPLATE_KEY)) || DEFAULT_WELCOME_FINAL_TEMPLATE;
   const staffNamesRaw = (await getSetting(WELCOME_STAFF_NAMES_KEY)) || DEFAULT_WELCOME_STAFF_NAMES.join("\n");
   const staffNames = staffNamesRaw.split(/\n+/).map((item: string) => item.trim()).filter(Boolean);
@@ -515,16 +537,12 @@ async function startWelcomeLoop(
       staff_name: staffName,
       duration_seconds: durationSeconds,
       interval_seconds: intervalSeconds,
+      effect_preset: effectPreset,
       template_preview: template.slice(0, 120),
       final_preview: finalText.slice(0, 120)
     }
   });
-  const frames = [
-    template,
-    `${template} ...`,
-    `${template} ..`,
-    `${template} .`
-  ];
+  const frames = buildWelcomeFrames(template, effectPreset, customFramesRaw);
   const tickCount = Math.max(1, Math.floor(durationSeconds / intervalSeconds));
   for (let i = 1; i < tickCount; i += 1) {
     const frame = frames[i % frames.length];
