@@ -151,27 +151,10 @@ async function handlePrivateMessage(message: any, runtime: RuntimeConfig) {
     if (supportOnline) {
       void startWelcomeLoop(message.chat.id, runtime, ticket.id);
     } else {
-      const statusMessage = await sendMessage(runtime.botToken, message.chat.id, DEFAULT_WELCOME_MESSAGE_TEMPLATE);
-      await insertMessage({
-        ticket_id: ticket.id,
-        direction: "admin_to_user",
-        telegram_message_id: statusMessage.message_id,
-        text: DEFAULT_WELCOME_MESSAGE_TEMPLATE,
-        payload: { source: "start_command", state: "connecting" }
-      });
-      await new Promise((resolve) => setTimeout(resolve, 1500));
-      await editMessageText(runtime.botToken, message.chat.id, statusMessage.message_id, offlineFinalTemplate);
-      await insertMessage({
-        ticket_id: ticket.id,
-        direction: "admin_to_user",
-        telegram_message_id: statusMessage.message_id,
-        text: offlineFinalTemplate,
-        payload: { source: "start_command", state: "offline_final" }
-      });
-      await recordEvent({
-        eventType: "support_offline_final_sent",
-        ticketId: ticket.id,
-        payload: { source: "start_command", support_online: supportOnline, final_template: offlineFinalTemplate }
+      void startWelcomeLoop(message.chat.id, runtime, ticket.id, {
+        finalTemplateOverride: offlineFinalTemplate,
+        finalState: "offline_final",
+        finalEventType: "support_offline_final_sent"
       });
     }
     const startRelayMessage = {
@@ -485,13 +468,18 @@ async function relayUserMessageToManagerGroup(message: any, ticket: any, runtime
   return sent;
 }
 
-async function startWelcomeLoop(chatId: number, runtime: RuntimeConfig, ticketId: string) {
+async function startWelcomeLoop(
+  chatId: number,
+  runtime: RuntimeConfig,
+  ticketId: string,
+  options: { finalTemplateOverride?: string; finalState?: string; finalEventType?: string } = {}
+) {
   const enabled = String(await getSetting(WELCOME_ENABLED_KEY) || "true").toLowerCase() !== "false";
   if (!enabled) return;
   const template = (await getSetting(WELCOME_MESSAGE_KEY)) || DEFAULT_WELCOME_MESSAGE_TEMPLATE;
   const durationSeconds = Math.max(1, Number(await getSetting(WELCOME_DURATION_KEY)) || DEFAULT_WELCOME_DURATION_SECONDS);
   const intervalSeconds = Math.max(1, Number(await getSetting(WELCOME_INTERVAL_KEY)) || DEFAULT_WELCOME_INTERVAL_SECONDS);
-  const finalTemplate = (await getSetting(WELCOME_FINAL_TEMPLATE_KEY)) || DEFAULT_WELCOME_FINAL_TEMPLATE;
+  const finalTemplate = options.finalTemplateOverride || (await getSetting(WELCOME_FINAL_TEMPLATE_KEY)) || DEFAULT_WELCOME_FINAL_TEMPLATE;
   const staffNamesRaw = (await getSetting(WELCOME_STAFF_NAMES_KEY)) || DEFAULT_WELCOME_STAFF_NAMES.join("\n");
   const staffNames = staffNamesRaw.split(/\n+/).map((item: string) => item.trim()).filter(Boolean);
   const configuredStaffName = (await getSetting("SUPPORT_STAFF_NAME")).trim();
@@ -556,12 +544,21 @@ async function startWelcomeLoop(chatId: number, runtime: RuntimeConfig, ticketId
   const finalTimeoutId = setTimeout(() => {
     if (!state.messageId) return;
     void recordEvent({
-      eventType: "welcome_effect_final",
+      eventType: options.finalEventType || "welcome_effect_final",
       ticketId,
-      payload: { duration_seconds: durationSeconds, final_preview: finalText.slice(0, 120) }
+      payload: { duration_seconds: durationSeconds, final_preview: finalText.slice(0, 120), state: options.finalState || "final" }
     });
     void editMessageText(runtime.botToken, chatId, state.messageId, finalText).catch((error) => {
       console.error("failed to finalize welcome message", error);
+    });
+    void insertMessage({
+      ticket_id: ticketId,
+      direction: "admin_to_user",
+      telegram_message_id: state.messageId,
+      text: finalText,
+      payload: { source: "welcome_loop", state: options.finalState || "final" }
+    }).catch((error) => {
+      console.error("failed to persist final welcome message", error);
     });
   }, durationSeconds * 1000);
   state.timeoutIds.push(finalTimeoutId);
