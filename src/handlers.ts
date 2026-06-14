@@ -434,6 +434,55 @@ async function handleCallbackQuery(callbackQuery: any, runtime: RuntimeConfig) {
   return { ok: true };
 }
 
+function isMissingForumTopicError(error: unknown) {
+  if (!(error instanceof TelegramApiError)) return false;
+  const description = error.description.toLowerCase();
+  return (
+    description.includes("message thread not found") ||
+    description.includes("message thread is closed") ||
+    description.includes("topic not found") ||
+    description.includes("forum topic not found")
+  );
+}
+
+async function createOrReplaceForumTopic(ticket: any, fullName: string, runtime: RuntimeConfig, reason: string) {
+  const topicIdLabel = String(ticket.ticket_no || ticket.id || "TICKET");
+  const topicName = (ticket.manager_topic_name || `${fullName} - ${topicIdLabel}`).slice(0, 128);
+  try {
+    const created = await createForumTopic(runtime.botToken, runtime.managerGroupId, topicName, { iconColor: DEFAULT_FORUM_TOPIC_COLOR });
+    const threadId = Number(created.message_thread_id);
+    await updateTicketTopic(ticket.id, { managerTopicThreadId: threadId, managerTopicName: created.name || topicName });
+    await updateTicketNo(ticket.id, String(threadId));
+    await recordEvent({
+      eventType: reason === "stale_thread" ? "forum_topic_recreated" : "forum_topic_created",
+      ticketId: ticket.id,
+      payload: { message_thread_id: threadId, topic_name: created.name || topicName, reason }
+    });
+    ticket.manager_topic_thread_id = threadId;
+    ticket.manager_topic_name = created.name || topicName;
+    ticket.ticket_no = String(threadId);
+    return threadId;
+  } catch (error) {
+    const isTelegramError = error instanceof TelegramApiError;
+    await recordEvent({
+      level: "error",
+      eventType: reason === "stale_thread" ? "forum_topic_recreate_failed" : "forum_topic_create_failed",
+      ticketId: ticket.id,
+      message: isTelegramError ? error.description : error instanceof Error ? error.message : String(error),
+      payload: {
+        method: isTelegramError ? error.method : "createForumTopic",
+        status: isTelegramError ? error.status : null,
+        manager_group_id: runtime.managerGroupId,
+        support_mode: SUPPORT_INBOX_MODE_FORUM,
+        ticket_no: ticket.ticket_no,
+        topic_name: topicName,
+        reason
+      }
+    });
+    throw error;
+  }
+}
+
 async function relayUserMessageToManagerGroup(message: any, ticket: any, runtime: RuntimeConfig) {
   const template = (await getSetting("MANAGER_MESSAGE_TEMPLATE")) || DEFAULT_MANAGER_MESSAGE_TEMPLATE;
   const inboxMode = String((await getSetting(SUPPORT_INBOX_MODE_KEY)) || SUPPORT_INBOX_MODE_GROUP).toLowerCase();
@@ -441,32 +490,7 @@ async function relayUserMessageToManagerGroup(message: any, ticket: any, runtime
   const fullName = [from.first_name, from.last_name].filter(Boolean).join(" ") || from.username || "Unknown";
   let threadId = ticket.manager_topic_thread_id ? Number(ticket.manager_topic_thread_id) : null;
   if (inboxMode === SUPPORT_INBOX_MODE_FORUM && !threadId) {
-    const topicIdLabel = String(ticket.ticket_no || ticket.id || "TICKET");
-    const topicName = ticket.manager_topic_name || `${fullName} - ${topicIdLabel}`.slice(0, 128);
-    try {
-      const created = await createForumTopic(runtime.botToken, runtime.managerGroupId, topicName, { iconColor: DEFAULT_FORUM_TOPIC_COLOR });
-      threadId = Number(created.message_thread_id);
-      await updateTicketTopic(ticket.id, { managerTopicThreadId: threadId, managerTopicName: created.name || topicName });
-      await updateTicketNo(ticket.id, String(threadId));
-      await recordEvent({ eventType: "forum_topic_created", ticketId: ticket.id, payload: { message_thread_id: threadId, topic_name: created.name || topicName } });
-    } catch (error) {
-      const isTelegramError = error instanceof TelegramApiError;
-      await recordEvent({
-        level: "error",
-        eventType: "forum_topic_create_failed",
-        ticketId: ticket.id,
-        message: isTelegramError ? error.description : error instanceof Error ? error.message : String(error),
-        payload: {
-          method: isTelegramError ? error.method : "createForumTopic",
-          status: isTelegramError ? error.status : null,
-          manager_group_id: runtime.managerGroupId,
-          support_mode: inboxMode,
-          ticket_no: ticket.ticket_no,
-          topic_name: topicName
-        }
-      });
-      throw error;
-    }
+    threadId = await createOrReplaceForumTopic(ticket, fullName, runtime, "missing_thread");
   }
   const caption = escapeHtml(
     renderManagerMessageTemplate(template, {
@@ -480,10 +504,26 @@ async function relayUserMessageToManagerGroup(message: any, ticket: any, runtime
       reply_hint: "Reply to this message to answer the user."
     })
   );
-  const sent =
+  const sendToManager = (nextThreadId: number | null) =>
     message.text
-      ? await sendMessage(runtime.botToken, runtime.managerGroupId, caption, { messageThreadId: threadId ?? undefined })
-      : await copyMessage(runtime.botToken, runtime.managerGroupId, message.chat.id, message.message_id, { caption, messageThreadId: threadId ?? undefined });
+      ? sendMessage(runtime.botToken, runtime.managerGroupId, caption, { messageThreadId: nextThreadId ?? undefined })
+      : copyMessage(runtime.botToken, runtime.managerGroupId, message.chat.id, message.message_id, { caption, messageThreadId: nextThreadId ?? undefined });
+
+  let sent;
+  try {
+    sent = await sendToManager(threadId);
+  } catch (error) {
+    if (inboxMode !== SUPPORT_INBOX_MODE_FORUM || !threadId || !isMissingForumTopicError(error)) throw error;
+    await recordEvent({
+      level: "warn",
+      eventType: "forum_topic_stale_detected",
+      ticketId: ticket.id,
+      message: error instanceof TelegramApiError ? error.description : error instanceof Error ? error.message : String(error),
+      payload: { old_message_thread_id: threadId, ticket_no: ticket.ticket_no }
+    });
+    threadId = await createOrReplaceForumTopic(ticket, fullName, runtime, "stale_thread");
+    sent = await sendToManager(threadId);
+  }
 
   return sent;
 }
