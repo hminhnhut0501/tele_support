@@ -110,8 +110,11 @@
     <div class="brand">Tele Support<span>Admin Control</span></div>
     <div class="side-status"><span class="dot ok"></span><span id="connectionState">Ready</span></div>
     <div class="nav">
-      <button id="navTickets" class="active" onclick="setScreen('tickets')">Tickets</button>
-      <button id="navSettings" onclick="setScreen('settings')">Cài đặt</button>
+      <button id="navOverview" class="active" onclick="setScreen('overview')">Overview</button>
+      <button id="navTickets" onclick="setScreen('tickets')">Tickets</button>
+      <button id="navAutomation" onclick="setScreen('automation')">Automation</button>
+      <button id="navTemplates" onclick="setScreen('templates')">Templates</button>
+      <button id="navLogs" onclick="setScreen('logs')">Logs</button>
     </div>
     <p class="hint" id="status">Ready.</p>
   </aside>
@@ -144,11 +147,11 @@
         <button class="btn secondary" onclick="refreshTickets()">Làm mới</button>
       </div>
     </div>
-    <section id="ticketsScreen" class="screen">
+    <section id="overviewScreen" class="screen">
       <section class="hero">
         <div>
-          <p class="muted">Ticket inbox</p>
-          <h1>Tickets hỗ trợ.</h1>
+          <p class="muted">Overview</p>
+          <h1>System dashboard.</h1>
         </div>
       </section>
       <section class="metrics">
@@ -156,6 +159,28 @@
         <div class="metric"><small>Đang mở</small><strong id="mOpen">-</strong></div>
         <div class="metric"><small>Đã đóng</small><strong id="mClosed">-</strong></div>
         <div class="metric"><small>Lỗi gần đây</small><strong id="mErrors">-</strong></div>
+      </section>
+      <section class="grid">
+        <div class="panel">
+          <div class="panel-head"><h2>Support Online/Offline</h2><span class="muted">Live state</span></div>
+          <div class="panel-body settings-card">
+            <div class="mini-card"><strong id="overviewSupportState">SUPPORT</strong><span id="overviewSupportUntil">Không giới hạn</span></div>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><h2>Recent logs</h2><button class="btn secondary small" onclick="loadOverviewLogs()">Làm mới</button></div>
+          <div id="overviewLogs" class="panel-body settings-card">
+            <div class="empty"><strong>Chưa tải logs.</strong>Logs gần đây sẽ hiển thị tại đây.</div>
+          </div>
+        </div>
+      </section>
+    </section>
+    <section id="ticketsScreen" class="screen hidden">
+      <section class="hero">
+        <div>
+          <p class="muted">Ticket inbox</p>
+          <h1>Tickets hỗ trợ.</h1>
+        </div>
       </section>
       <section class="grid">
         <div class="panel">
@@ -403,7 +428,18 @@
           </div>
         </div>
         <div id="settingsPanelLogs" class="panel hidden">
-          <div class="panel-head"><h2>Logs</h2><button class="btn secondary small" onclick="loadLogs()">Làm mới</button></div>
+          <div class="panel-head">
+            <h2>Logs</h2>
+            <div class="actions">
+              <select id="logFilter" onchange="loadLogs()">
+                <option value="all">All</option>
+                <option value="welcome">welcome_*</option>
+                <option value="telegram">telegram_update_failed</option>
+                <option value="forum">forum_*</option>
+              </select>
+              <button class="btn secondary small" onclick="loadLogs()">Làm mới</button>
+            </div>
+          </div>
           <div id="logsList" class="panel-body settings-card">
             <div class="empty"><strong>Chưa tải logs.</strong>Mở tab này để xem event runtime gần đây.</div>
           </div>
@@ -479,11 +515,32 @@ function isTemplateBackendMissing(error){
   return message.includes('not found') || message.includes('route post:/admin-api/settings/message-template');
 }
 function setScreen(screen){
+  const settingsTarget = ['automation','templates','logs'].includes(screen);
+  $('overviewScreen')?.classList.toggle('hidden',screen!=='overview');
   $('ticketsScreen')?.classList.toggle('hidden',screen!=='tickets');
-  $('settingsScreen')?.classList.toggle('hidden',screen!=='settings');
+  $('settingsScreen')?.classList.toggle('hidden',!settingsTarget);
+  $('navOverview')?.classList.toggle('active',screen==='overview');
   $('navTickets')?.classList.toggle('active',screen==='tickets');
-  $('navSettings')?.classList.toggle('active',screen==='settings');
-  if(screen==='settings') loadSettings();
+  $('navAutomation')?.classList.toggle('active',screen==='automation');
+  $('navTemplates')?.classList.toggle('active',screen==='templates');
+  $('navLogs')?.classList.toggle('active',screen==='logs');
+  if(screen==='overview') {
+    void loadSummary();
+    void loadSettings();
+    void loadOverviewLogs();
+  }
+  if(screen==='automation') {
+    setSettingsTab('welcome');
+    loadSettings();
+  }
+  if(screen==='templates') {
+    setSettingsTab('messages');
+    loadSettings();
+  }
+  if(screen==='logs') {
+    setSettingsTab('logs');
+    loadSettings();
+  }
 }
 function setSettingsTab(tab){
   $('settingsTabConnection').classList.toggle('active',tab==='connection');
@@ -638,6 +695,10 @@ async function loadSettings(){
     countdownBadge.textContent = formatRemainingTime(supportOnlineUntilValue);
     countdownBadge.className = 'pill support-countdown ' + (supportOnlineUntilValue ? 'good' : '');
   }
+  const overviewSupportState = $('overviewSupportState');
+  if (overviewSupportState) overviewSupportState.textContent = supportOnlineValue ? 'SUPPORT ONLINE' : 'SUPPORT OFFLINE';
+  const overviewSupportUntil = $('overviewSupportUntil');
+  if (overviewSupportUntil) overviewSupportUntil.textContent = formatRemainingTime(supportOnlineUntilValue);
   if($('botTokens')) $('botTokens').value=data.data.botTokens || '';
   if($('managerMessageTemplate')){
     const currentTemplate=$('managerMessageTemplate').value.trim();
@@ -897,21 +958,44 @@ async function loadDetail(id){
   }
 }
 function summarize(payload){if(!payload)return'';if(payload.sent_message_id)return'Tin đã gửi #'+payload.sent_message_id;if(payload.manager_message_id)return'Tin trong group #'+payload.manager_message_id;if(payload.source)return'Nguồn: '+payload.source;return'Đã ghi nhận'}
+function matchesLogFilter(eventType, filter){
+  const type=String(eventType||'');
+  if(filter==='welcome') return type.startsWith('welcome_') || type==='support_offline_final_sent';
+  if(filter==='telegram') return type==='telegram_update_failed';
+  if(filter==='forum') return type.startsWith('forum_');
+  return true;
+}
+function renderLogRows(rows, limit){
+  const sliced=typeof limit==='number'?rows.slice(0,limit):rows;
+  return sliced.map(e=>{
+    const payload=e.payload?JSON.stringify(e.payload,null,2):'';
+    return '<div class="msg '+(e.level==='error'?'user':'')+'"><div class="msg-head"><strong>'+esc(e.event_type||'-')+'</strong><span>'+esc(fmtDate(e.created_at))+'</span></div><div class="msg-body">'+esc(e.message||payload||'-')+'</div></div>';
+  }).join('');
+}
+async function loadOverviewLogs(){
+  const box=$('overviewLogs');
+  if(!box||!backend()||!secret())return;
+  try{
+    const data=await api('/admin-api/events?limit=20');
+    const rows=data.data||[];
+    box.innerHTML=rows.length?renderLogRows(rows,5):'<div class="empty"><strong>Chưa có logs.</strong>Event mới sẽ xuất hiện sau khi bot xử lý update.</div>';
+  }catch(error){
+    box.innerHTML='<div class="empty"><strong>Không tải được logs.</strong>'+esc(error.message||String(error))+'</div>';
+  }
+}
 async function loadLogs(){
   const box=$('logsList');
   if(!box)return;
   box.innerHTML='<div class="empty"><strong>Đang tải logs...</strong>Đang lấy event runtime gần đây.</div>';
   try{
     const data=await api('/admin-api/events?limit=80');
-    const rows=data.data||[];
+    const filterValue=$('logFilter')?.value||'all';
+    const rows=(data.data||[]).filter(e=>matchesLogFilter(e.event_type,filterValue));
     if(!rows.length){
       box.innerHTML='<div class="empty"><strong>Chưa có logs.</strong>Event mới sẽ xuất hiện sau khi bot xử lý update.</div>';
       return;
     }
-    box.innerHTML=rows.map(e=>{
-      const payload=e.payload?JSON.stringify(e.payload,null,2):'';
-      return '<div class="msg '+(e.level==='error'?'user':'')+'"><div class="msg-head"><strong>'+esc(e.event_type||'-')+'</strong><span>'+esc(fmtDate(e.created_at))+'</span></div><div class="msg-body">'+esc(e.message||payload||'-')+'</div></div>';
-    }).join('');
+    box.innerHTML=renderLogRows(rows);
   }catch(error){
     box.innerHTML='<div class="empty"><strong>Không tải được logs.</strong>'+esc(error.message||String(error))+'</div>';
   }
@@ -1088,7 +1172,7 @@ async function refreshTickets(){
 }
 async function loadInitial(){
   try{
-    setScreen('tickets');
+    setScreen('overview');
     await loadSettings();
     await refreshTickets();
     await checkConnection();
