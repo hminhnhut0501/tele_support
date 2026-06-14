@@ -520,7 +520,17 @@ async function startWelcomeLoop(chatId: number, runtime: RuntimeConfig, ticketId
   await sendOnce();
 
   const finalText = finalTemplate.replace(/\{staff_name\}/g, staffName);
-  await recordEvent({ eventType: "welcome_started", ticketId, payload: { staff_name: staffName } });
+  await recordEvent({
+    eventType: "welcome_started",
+    ticketId,
+    payload: {
+      staff_name: staffName,
+      duration_seconds: durationSeconds,
+      interval_seconds: intervalSeconds,
+      template_preview: template.slice(0, 120),
+      final_preview: finalText.slice(0, 120)
+    }
+  });
   const frames = [
     template,
     `${template} ...`,
@@ -532,6 +542,11 @@ async function startWelcomeLoop(chatId: number, runtime: RuntimeConfig, ticketId
     const frame = frames[i % frames.length];
     const timeoutId = setTimeout(() => {
       if (!state.messageId) return;
+      void recordEvent({
+        eventType: "welcome_effect_tick",
+        ticketId,
+        payload: { tick: i, frame_preview: frame.slice(0, 120), duration_seconds: durationSeconds, interval_seconds: intervalSeconds }
+      });
       void editMessageText(runtime.botToken, chatId, state.messageId, frame).catch((error) => {
         console.error("failed to edit welcome message", error);
       });
@@ -540,6 +555,11 @@ async function startWelcomeLoop(chatId: number, runtime: RuntimeConfig, ticketId
   }
   const finalTimeoutId = setTimeout(() => {
     if (!state.messageId) return;
+    void recordEvent({
+      eventType: "welcome_effect_final",
+      ticketId,
+      payload: { duration_seconds: durationSeconds, final_preview: finalText.slice(0, 120) }
+    });
     void editMessageText(runtime.botToken, chatId, state.messageId, finalText).catch((error) => {
       console.error("failed to finalize welcome message", error);
     });
