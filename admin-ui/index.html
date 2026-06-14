@@ -570,6 +570,8 @@ const backend = () => (($('backendUrl')?.value || configuredBackendUrl || localS
 const secret = () => (($('adminSecret')?.value || localStorage.getItem('teleSupportAdminSecret') || '').trim());
 const configuredBackendUrl = String(window.__TELE_SUPPORT_CONFIG__?.backendUrl || '').trim().replace(/\/$/, '');
 const AUTO_REFRESH_MS = 180000;
+const LAST_SCREEN_KEY = 'teleSupportLastAdminScreen';
+const VALID_SCREENS = new Set(['overview','tickets','connection','bot','forum','automation','templates','logs']);
 let refreshInFlight = false;
 const defaultManagerMessageTemplate = `{ticket_no}
 New support message
@@ -601,6 +603,8 @@ function isTemplateBackendMissing(error){
   return message.includes('not found') || message.includes('route post:/admin-api/settings/message-template');
 }
 function setScreen(screen){
+  screen = VALID_SCREENS.has(screen) ? screen : 'overview';
+  localStorage.setItem(LAST_SCREEN_KEY, screen);
   const settingsTarget = ['connection','bot','forum','automation','templates','logs'].includes(screen);
   $('overviewScreen')?.classList.toggle('hidden',screen!=='overview');
   $('ticketsScreen')?.classList.toggle('hidden',screen!=='tickets');
@@ -1334,7 +1338,8 @@ async function refreshTickets(){
 }
 async function loadInitial(){
   try{
-    setScreen('overview');
+    const lastScreen = localStorage.getItem(LAST_SCREEN_KEY) || 'overview';
+    setScreen(lastScreen);
     await loadSettings();
     await refreshTickets();
     await checkConnection();
