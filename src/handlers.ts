@@ -521,16 +521,25 @@ async function startWelcomeLoop(chatId: number, runtime: RuntimeConfig, ticketId
 
   const finalText = finalTemplate.replace(/\{staff_name\}/g, staffName);
   await recordEvent({ eventType: "welcome_started", ticketId, payload: { staff_name: staffName } });
-  const frames = [template, `${template} ·`, `${template} ··`, finalText];
-  for (let i = 1; i < frames.length; i += 1) {
+  const frames = [template, `${template} ·`, `${template} ··`];
+  const tickCount = Math.max(1, Math.floor(durationSeconds / intervalSeconds));
+  for (let i = 1; i < tickCount; i += 1) {
+    const frame = frames[i % frames.length];
     const timeoutId = setTimeout(() => {
       if (!state.messageId) return;
-      void editMessageText(runtime.botToken, chatId, state.messageId, frames[i]).catch((error) => {
+      void editMessageText(runtime.botToken, chatId, state.messageId, frame).catch((error) => {
         console.error("failed to edit welcome message", error);
       });
     }, i * intervalSeconds * 1000);
     state.timeoutIds.push(timeoutId);
   }
+  const finalTimeoutId = setTimeout(() => {
+    if (!state.messageId) return;
+    void editMessageText(runtime.botToken, chatId, state.messageId, finalText).catch((error) => {
+      console.error("failed to finalize welcome message", error);
+    });
+  }, durationSeconds * 1000);
+  state.timeoutIds.push(finalTimeoutId);
 
   const cleanupId = setTimeout(() => {
     const current = activeWelcomeTimers.get(ticketId);
