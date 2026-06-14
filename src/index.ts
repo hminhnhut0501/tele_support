@@ -991,6 +991,13 @@ app.get("/admin-api/summary", async (request, reply) => {
   return { ok: true, data: { total, open, closed, errors } };
 });
 
+app.get("/admin-api/events", async (request, reply) => {
+  if (!requireAdmin(request, reply)) return;
+  const query = request.query as any;
+  const limit = Math.min(200, Math.max(1, Number(query.limit || 80)));
+  return { ok: true, data: await listEvents(undefined, limit) };
+});
+
 app.get("/admin-api/tickets", async (request, reply) => {
   if (!requireAdmin(request, reply)) return;
   const query = request.query as any;

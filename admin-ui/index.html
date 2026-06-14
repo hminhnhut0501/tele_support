@@ -190,6 +190,7 @@
           <button id="settingsTabMessages" onclick="setSettingsTab('messages')">Hiển thị tin nhắn</button>
           <button id="settingsTabForum" onclick="setSettingsTab('forum')">Forum topics</button>
           <button id="settingsTabWelcome" onclick="setSettingsTab('welcome')">Trạng thái kết nối</button>
+          <button id="settingsTabLogs" onclick="setSettingsTab('logs')">Logs</button>
         </div>
         <div id="settingsPanelConnection" class="panel">
           <div class="panel-head"><h2>Kết nối</h2><span class="muted">Admin CP & backend</span></div>
@@ -401,6 +402,12 @@
             <p class="muted" id="welcomeDetail">Chưa có cấu hình trạng thái kết nối.</p>
           </div>
         </div>
+        <div id="settingsPanelLogs" class="panel hidden">
+          <div class="panel-head"><h2>Logs</h2><button class="btn secondary small" onclick="loadLogs()">Làm mới</button></div>
+          <div id="logsList" class="panel-body settings-card">
+            <div class="empty"><strong>Chưa tải logs.</strong>Mở tab này để xem event runtime gần đây.</div>
+          </div>
+        </div>
       </section>
     </section>
   </main>
@@ -484,12 +491,14 @@ function setSettingsTab(tab){
   $('settingsTabMessages').classList.toggle('active',tab==='messages');
   if($('settingsTabForum')) $('settingsTabForum').classList.toggle('active',tab==='forum');
   if($('settingsTabWelcome')) $('settingsTabWelcome').classList.toggle('active',tab==='welcome');
+  if($('settingsTabLogs')) $('settingsTabLogs').classList.toggle('active',tab==='logs');
   $('settingsPanelConnection').classList.toggle('hidden',tab!=='connection');
   $('settingsPanelBot').classList.toggle('hidden',tab!=='bot');
   $('settingsPanelMessages').classList.toggle('hidden',tab!=='messages');
   if($('settingsPanelForum')) $('settingsPanelForum').classList.toggle('hidden',tab!=='forum');
   if($('settingsPanelWelcome')) $('settingsPanelWelcome').classList.toggle('hidden',tab!=='welcome');
-  ['settingsPanelConnection','settingsPanelBot','settingsPanelMessages','settingsPanelForum','settingsPanelWelcome'].forEach(id=>{
+  if($('settingsPanelLogs')) $('settingsPanelLogs').classList.toggle('hidden',tab!=='logs');
+  ['settingsPanelConnection','settingsPanelBot','settingsPanelMessages','settingsPanelForum','settingsPanelWelcome','settingsPanelLogs'].forEach(id=>{
     const node=$(id);
     if(node && !node.classList.contains('hidden')){
       node.classList.remove('entering');
@@ -498,6 +507,7 @@ function setSettingsTab(tab){
       setTimeout(()=>node.classList.remove('entering'),180);
     }
   });
+  if(tab==='logs') loadLogs();
 }
 function setDot(id,tone){const node=$(id);if(node)node.className='dot '+tone}
 function setCheck(id,tone,text){const node=$(id);if(node){node.className='check-state '+tone;node.textContent=text}}
@@ -887,6 +897,25 @@ async function loadDetail(id){
   }
 }
 function summarize(payload){if(!payload)return'';if(payload.sent_message_id)return'Tin đã gửi #'+payload.sent_message_id;if(payload.manager_message_id)return'Tin trong group #'+payload.manager_message_id;if(payload.source)return'Nguồn: '+payload.source;return'Đã ghi nhận'}
+async function loadLogs(){
+  const box=$('logsList');
+  if(!box)return;
+  box.innerHTML='<div class="empty"><strong>Đang tải logs...</strong>Đang lấy event runtime gần đây.</div>';
+  try{
+    const data=await api('/admin-api/events?limit=80');
+    const rows=data.data||[];
+    if(!rows.length){
+      box.innerHTML='<div class="empty"><strong>Chưa có logs.</strong>Event mới sẽ xuất hiện sau khi bot xử lý update.</div>';
+      return;
+    }
+    box.innerHTML=rows.map(e=>{
+      const payload=e.payload?JSON.stringify(e.payload,null,2):'';
+      return '<div class="msg '+(e.level==='error'?'user':'')+'"><div class="msg-head"><strong>'+esc(e.event_type||'-')+'</strong><span>'+esc(fmtDate(e.created_at))+'</span></div><div class="msg-body">'+esc(e.message||payload||'-')+'</div></div>';
+    }).join('');
+  }catch(error){
+    box.innerHTML='<div class="empty"><strong>Không tải được logs.</strong>'+esc(error.message||String(error))+'</div>';
+  }
+}
 function templateReply(){const t=selected;$('replyText').value='Xin chào '+(t?.full_name||'bạn')+', mình đang kiểm tra ticket '+(t?.ticket_no||'này')+'. Bạn cho mình thêm một chút thông tin nhé.'}
 async function act(id,action){await api('/admin-api/tickets/'+encodeURIComponent(id)+'/action',{method:'POST',body:JSON.stringify({action})});toast('Đã cập nhật ticket');await loadDetail(id);await loadTickets()}
 async function reply(id){const text=$('replyText').value.trim();if(!text)return;await api('/admin-api/tickets/'+encodeURIComponent(id)+'/reply',{method:'POST',body:JSON.stringify({text})});toast('Đã gửi trả lời');await loadDetail(id)}
