@@ -48,11 +48,11 @@ const SUPPORT_INBOX_MODE_KEY = "SUPPORT_INBOX_MODE";
 const SUPPORT_INBOX_MODE_GROUP = "group";
 const SUPPORT_INBOX_MODE_FORUM = "forum";
 
-function renderWelcomeFrame(template: string, frame: string) {
+export function renderWelcomeFrame(template: string, frame: string) {
   return frame.replace(/\{message\}/g, template);
 }
 
-function buildWelcomeFrames(template: string, preset: string, customFramesRaw: string) {
+export function buildWelcomeFrames(template: string, preset: string, customFramesRaw: string) {
   const customFrames = customFramesRaw
     .split(/\n+/)
     .map((item) => item.trim())
@@ -434,7 +434,7 @@ async function handleCallbackQuery(callbackQuery: any, runtime: RuntimeConfig) {
   return { ok: true };
 }
 
-function isMissingForumTopicError(error: unknown) {
+export function isMissingForumTopicError(error: unknown) {
   if (!(error instanceof TelegramApiError)) return false;
   const description = error.description.toLowerCase();
   return (
@@ -445,7 +445,7 @@ function isMissingForumTopicError(error: unknown) {
   );
 }
 
-async function createOrReplaceForumTopic(ticket: any, fullName: string, runtime: RuntimeConfig, reason: string) {
+export async function createOrReplaceForumTopic(ticket: any, fullName: string, runtime: RuntimeConfig, reason: string) {
   const topicIdLabel = String(ticket.ticket_no || ticket.id || "TICKET");
   const topicName = (ticket.manager_topic_name || `${fullName} - ${topicIdLabel}`).slice(0, 128);
   try {
