@@ -216,7 +216,17 @@ export async function listMessages(ticketId: string, limit = 20) {
     .order("created_at", { ascending: false })
     .limit(limit);
   if (error) throw error;
-  return data ?? [];
+  const rows = data ?? [];
+  const deduped = new Map<string, (typeof rows)[number]>();
+  for (const row of rows) {
+    const key = `${String(row.telegram_message_id ?? "")}:${String(row.direction ?? "")}`;
+    if (!deduped.has(key)) deduped.set(key, row);
+  }
+  return Array.from(deduped.values()).sort((a, b) => {
+    const at = new Date(a.created_at || 0).getTime();
+    const bt = new Date(b.created_at || 0).getTime();
+    return at - bt;
+  });
 }
 
 export async function listEvents(ticketId?: string, limit = 50) {
