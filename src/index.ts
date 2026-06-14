@@ -169,15 +169,15 @@ async function probeOpenForumTopics() {
   const openTickets = await listTickets(200, "open");
   const topicTickets = openTickets.filter((ticket) => ticket.manager_topic_thread_id);
   const chat = await getChat(runtime.botToken, runtime.managerGroupId);
-  if (!chat.is_forum) {
-    await recordEvent({
-      level: "warn",
-      eventType: "forum_topic_probe_skipped",
-      message: "Manager group is not a forum",
-      payload: { manager_group_id: runtime.managerGroupId }
-    });
-    return { scanned: topicTickets.length, healthy: 0, recreated: 0, skipped: topicTickets.length };
-  }
+      if (!chat.is_forum) {
+        await recordEvent({
+          level: "warn",
+          eventType: "forum_topic_probe_skipped",
+          message: "Manager group is not a forum",
+          payload: { manager_group_id: runtime.managerGroupId, reason: "not_forum" }
+        });
+        return { scanned: topicTickets.length, healthy: 0, recreated: 0, skipped: topicTickets.length };
+      }
   const me = await getMe(runtime.botToken);
   const member = await getChatMember(runtime.botToken, runtime.managerGroupId, me.id);
   const canManageTopics = member.can_manage_topics === true;
@@ -186,13 +186,13 @@ async function probeOpenForumTopics() {
   let recreated = 0;
   let skipped = 0;
   if (!canManageTopics) {
-    await recordEvent({
-      level: "warn",
-      eventType: "forum_topic_probe_skipped",
-      message: "Bot lacks can_manage_topics",
-      payload: { manager_group_id: runtime.managerGroupId, bot_status: member.status }
-    });
-    return { scanned: topicTickets.length, healthy: 0, recreated: 0, skipped: topicTickets.length };
+      await recordEvent({
+        level: "warn",
+        eventType: "forum_topic_probe_skipped",
+        message: "Bot lacks can_manage_topics",
+        payload: { manager_group_id: runtime.managerGroupId, bot_status: member.status, reason: "missing_manage_topics" }
+      });
+      return { scanned: topicTickets.length, healthy: 0, recreated: 0, skipped: topicTickets.length };
   }
   for (const ticket of topicTickets) {
     scanned += 1;
@@ -210,18 +210,32 @@ async function probeOpenForumTopics() {
       await recordEvent({
         eventType: "forum_topic_probe_ok",
         ticketId: ticket.id,
-        payload: { manager_group_id: runtime.managerGroupId, message_thread_id: threadId }
+        payload: { manager_group_id: runtime.managerGroupId, message_thread_id: threadId, ticket_no: ticket.ticket_no, topic_name: ticket.manager_topic_name || null }
       });
     } catch (error) {
       if (isProbeSafeTopicError(error) || isMissingForumTopicError(error)) {
+        const oldThreadId = threadId;
+        const oldTicketNo = ticket.ticket_no;
         await recordEvent({
           level: "warn",
           eventType: "forum_topic_probe_stale",
           ticketId: ticket.id,
           message: error instanceof Error ? error.message : String(error),
-          payload: { manager_group_id: runtime.managerGroupId, message_thread_id: threadId, ticket_no: ticket.ticket_no }
+          payload: { manager_group_id: runtime.managerGroupId, old_message_thread_id: oldThreadId, ticket_no: oldTicketNo, topic_name: ticket.manager_topic_name || null }
         });
-        await createOrReplaceForumTopic(ticket, String(ticket.full_name || ticket.username || "Unknown"), runtime, "probe_stale");
+        const newThreadId = await createOrReplaceForumTopic(ticket, String(ticket.full_name || ticket.username || "Unknown"), runtime, "probe_stale");
+        await recordEvent({
+          eventType: "forum_topic_probe_recreated",
+          ticketId: ticket.id,
+          payload: {
+            manager_group_id: runtime.managerGroupId,
+            old_message_thread_id: oldThreadId,
+            new_message_thread_id: newThreadId,
+            old_ticket_no: oldTicketNo,
+            new_ticket_no: ticket.ticket_no,
+            topic_name: ticket.manager_topic_name || null
+          }
+        });
         recreated += 1;
         continue;
       }
@@ -231,7 +245,7 @@ async function probeOpenForumTopics() {
         eventType: "forum_topic_probe_failed",
         ticketId: ticket.id,
         message: error instanceof Error ? error.message : String(error),
-        payload: { manager_group_id: runtime.managerGroupId, message_thread_id: threadId, ticket_no: ticket.ticket_no }
+        payload: { manager_group_id: runtime.managerGroupId, message_thread_id: threadId, ticket_no: ticket.ticket_no, topic_name: ticket.manager_topic_name || null }
       });
     }
   }

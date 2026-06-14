@@ -541,6 +541,7 @@
                 <option value="welcome">welcome_*</option>
                 <option value="telegram">telegram_update_failed</option>
                 <option value="forum">forum_*</option>
+                <option value="probe">forum_topic_probe_*</option>
               </select>
               <button class="btn secondary small" onclick="loadLogs()">Làm mới</button>
             </div>
@@ -1124,6 +1125,8 @@ function summarize(payload){
   if(payload.sent_message_id)return'Tin đã gửi #'+payload.sent_message_id;
   if(payload.manager_message_id)return'Tin trong group #'+payload.manager_message_id;
   if(payload.topic_id)return'Topic #'+payload.topic_id;
+  if(payload.old_message_thread_id && payload.new_message_thread_id)return'Topic recreate '+payload.old_message_thread_id+' → '+payload.new_message_thread_id;
+  if(payload.message_thread_id)return'Topic thread #'+payload.message_thread_id;
   if(payload.source)return'Nguồn: '+payload.source;
   return'Đã ghi nhận';
 }
@@ -1132,6 +1135,7 @@ function matchesLogFilter(eventType, filter){
   if(filter==='welcome') return type.startsWith('welcome_') || type==='support_offline_final_sent';
   if(filter==='telegram') return type==='telegram_update_failed';
   if(filter==='forum') return type.startsWith('forum_');
+  if(filter==='probe') return type.startsWith('forum_topic_probe_');
   return true;
 }
 function logDayLabel(value){
@@ -1151,7 +1155,7 @@ function compactPayload(payload){
   if(typeof payload === 'string') {
     try { payload = JSON.parse(payload); } catch { return [['payload', payload]]; }
   }
-  const wanted=['ticket_no','ticket_id','telegram_user_id','user_id','chat_id','subject','source','message_id','manager_message_id','sent_message_id','topic_id','final_state','duration_seconds','interval_seconds','error','description'];
+  const wanted=['ticket_no','old_ticket_no','new_ticket_no','ticket_id','telegram_user_id','user_id','chat_id','subject','source','message_id','manager_message_id','sent_message_id','topic_id','message_thread_id','old_message_thread_id','new_message_thread_id','final_state','duration_seconds','interval_seconds','error','description','reason','topic_name'];
   return wanted
     .filter(key=>payload[key]!==undefined&&payload[key]!==null&&String(payload[key]).trim()!=='')
     .map(key=>[key,String(payload[key])]);
