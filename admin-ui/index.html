@@ -344,7 +344,7 @@
           </div>
         </div>
         <div id="settingsPanelWelcome" class="panel hidden">
-          <div class="panel-head"><h2>Trạng thái kết nối</h2><span class="muted">1 tin ban đầu, rồi edit sang online/offline</span></div>
+          <div class="panel-head"><h2>Trạng thái kết nối</h2><span class="muted">Runtime: bot chờ đủ thời gian effect trước khi chốt final. Preview: hiển thị ngay các frame.</span></div>
           <div class="panel-body settings-card">
             <label style="display:flex;align-items:center;gap:10px;color:var(--ink);font-size:14px;font-weight:800">
               <input id="welcomeEnabled" type="checkbox" style="width:16px;height:16px;min-height:16px;box-shadow:none" />
@@ -665,7 +665,7 @@ async function loadSettings(){
   setCheck('ticketGroupState',data.data.managerGroupId?'ok':'bad',data.data.managerGroupId?'OK':'Thiếu');
   $('botStatus').textContent=data.data.hasBotToken?'Bot token đã lưu server-side. Token sẽ không hiển thị lại trên UI.':'Chưa có bot token.';
   if($('welcomeMessageTemplate')){
-    $('welcomeDetail').textContent='Welcome đang dùng: '+$('welcomeMessageTemplate').value;
+    $('welcomeDetail').textContent='Runtime: bot giữ tin này theo "Thời gian effect (giây)". Preview: xem các frame ngay bằng nút Preview.';
     setDot('welcomeDot', $('welcomeMessageTemplate').value ? 'ok' : 'bad');
     setCheck('welcomeState', $('welcomeMessageTemplate').value ? 'ok' : 'bad', $('welcomeMessageTemplate').value ? 'OK' : 'Thiếu');
   }
@@ -780,7 +780,7 @@ async function previewWelcomeTemplate(){
       welcomeIntervalSeconds:$('welcomeIntervalSeconds')?.value.trim() || ''
     })});
     const frames = data.data?.frames || [];
-    previewBox.innerHTML = '<strong>Preview:</strong><pre style="white-space:pre-wrap;margin:8px 0 0">'+esc(frames.join('\n\n---\n\n'))+'</pre>';
+    previewBox.innerHTML = '<strong>Preview:</strong><div class="muted" style="margin-top:6px">Đây là mô phỏng tức thì, không phản ánh thời gian chờ thật của bot.</div><pre style="white-space:pre-wrap;margin:8px 0 0">'+esc(frames.join('\n\n---\n\n'))+'</pre>';
     setDot('welcomeEnabledDot', welcomeEnabled ? 'ok' : 'bad');
     setCheck('welcomeEnabledState', welcomeEnabled ? 'ok' : 'bad', welcomeEnabled ? 'ON' : 'OFF');
   }catch(error){
