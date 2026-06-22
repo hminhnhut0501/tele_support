@@ -19,7 +19,7 @@ import {
   upsertUser
 } from "./repositories.js";
 import { formatTicketCard, renderSupportReplyTemplate } from "./telegram-format.js";
-import { answerCallbackQuery, closeForumTopic, copyMessage, createForumTopic, deleteForumTopic, editForumTopic, editMessageText, reopenForumTopic, sendMessage, TelegramApiError } from "./lib/telegram.js";
+import { answerCallbackQuery, closeForumTopic, copyMessage, createForumTopic, deleteForumTopic, editForumTopic, editMessageText, reopenForumTopic, sendMessage, setMessageReaction, TelegramApiError, deleteMessage } from "./lib/telegram.js";
 import { getRuntimeConfig, type RuntimeConfig } from "./runtime-config.js";
 import { DEFAULT_MANAGER_MESSAGE_TEMPLATE, renderManagerMessageTemplate } from "./message-template.js";
 
@@ -99,6 +99,28 @@ function ticketKeyboard(ticketId: string, status: string, userId: string): { inl
     { text: "Jump to user", url: `tg://user?id=${userId}` }
   ]);
   return { inline_keyboard: rows };
+}
+
+function managerMessageKeyboard(ticketId: string): { inline_keyboard: InlineButton[][] } {
+  return {
+    inline_keyboard: [
+      [
+        { text: "Delete this", callback_data: `gm:delete:${ticketId}` },
+        { text: "👍", callback_data: `gm:react:${ticketId}:👍` },
+        { text: "❤️", callback_data: `gm:react:${ticketId}:❤️` },
+        { text: "👀", callback_data: `gm:react:${ticketId}:👀` }
+      ]
+    ]
+  };
+}
+
+function pickReactionEmoji(reaction: string) {
+  const normalized = String(reaction || "").trim();
+  if (["👍", "❤️", "👀"].includes(normalized)) return normalized;
+  if (normalized === "like") return "👍";
+  if (normalized === "love") return "❤️";
+  if (normalized === "eyes") return "👀";
+  return "";
 }
 
 export async function handleTelegramUpdate(update: any) {
@@ -391,6 +413,44 @@ async function handleCallbackQuery(callbackQuery: any, runtime: RuntimeConfig) {
   if (chatId !== runtime.managerGroupId) return { ok: true, ignored: true };
 
   const parts = data.split(":");
+  if (parts[0] === "gm") {
+    const action = parts[1];
+    const ticketId = parts[2];
+    const callbackMessageId = callbackQuery.message?.message_id;
+    if (!ticketId || !callbackMessageId) return { ok: false, error: "Invalid callback data" };
+    if (action === "delete") {
+      await deleteMessage(runtime.botToken, chatId, callbackMessageId);
+      await recordEvent({
+        eventType: "bot_message_deleted",
+        ticketId,
+        payload: {
+          deleted_by: "group_inline_button",
+          chat_id: chatId,
+          telegram_message_id: callbackMessageId
+        }
+      });
+      if (callbackQuery.id) await answerCallbackQuery(runtime.botToken, callbackQuery.id, "Deleted");
+      return { ok: true };
+    }
+    if (action === "react") {
+      const reaction = pickReactionEmoji(parts[3] || "");
+      if (!reaction) return { ok: false, error: "Invalid reaction" };
+      await setMessageReaction(runtime.botToken, chatId, callbackMessageId, [{ type: "emoji", emoji: reaction }], { isBig: true });
+      await recordEvent({
+        eventType: "message_reacted",
+        ticketId,
+        payload: {
+          reacted_by: "group_inline_button",
+          chat_id: chatId,
+          telegram_message_id: callbackMessageId,
+          reaction
+        }
+      });
+      if (callbackQuery.id) await answerCallbackQuery(runtime.botToken, callbackQuery.id, `Reacted ${reaction}`);
+      return { ok: true };
+    }
+    return { ok: false, error: "Invalid callback data" };
+  }
   if (parts.length < 3 || parts[0] !== "ticket") return { ok: false, error: "Invalid callback data" };
   const action = parts[1];
   const ticketId = parts.slice(2).join(":");
@@ -506,9 +566,16 @@ async function relayUserMessageToManagerGroup(message: any, ticket: any, runtime
     })
   );
   const sendToManager = (nextThreadId: number | null) =>
-    message.text
-      ? sendMessage(runtime.botToken, runtime.managerGroupId, caption, { messageThreadId: nextThreadId ?? undefined })
-      : copyMessage(runtime.botToken, runtime.managerGroupId, message.chat.id, message.message_id, { caption, messageThreadId: nextThreadId ?? undefined });
+      message.text
+      ? sendMessage(runtime.botToken, runtime.managerGroupId, caption, {
+          messageThreadId: nextThreadId ?? undefined,
+          replyMarkup: managerMessageKeyboard(ticket.id)
+        })
+      : copyMessage(runtime.botToken, runtime.managerGroupId, message.chat.id, message.message_id, {
+          caption,
+          messageThreadId: nextThreadId ?? undefined,
+          replyMarkup: managerMessageKeyboard(ticket.id)
+        });
 
   let sent;
   try {
