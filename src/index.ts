@@ -98,7 +98,7 @@ async function scheduleForumCleanupJob() {
       const settings = await getSettings(["AUTO_CLEANUP_TOPIC_DAYS"]);
       const days = Number(settings.get("AUTO_CLEANUP_TOPIC_DAYS")?.value || DEFAULT_AUTO_CLEANUP_TOPIC_DAYS);
       if (!Number.isFinite(days) || days < 1) return;
-      await cleanupClosedForumTopics(Math.floor(days));
+      await cleanupInactiveTickets(Math.floor(days));
     } catch (error) {
       await recordEvent({
         level: "error",
@@ -118,6 +118,54 @@ function requireAdmin(request: any, reply: any) {
     return false;
   }
   return true;
+}
+
+async function cleanupInactiveTickets(olderThanDays: number) {
+  const runtime = await getRuntimeConfig();
+  const cutoff = new Date(Date.now() - olderThanDays * 24 * 60 * 60 * 1000).toISOString();
+  const openTickets = await listTickets(500, "open");
+  const staleTickets: any[] = [];
+  for (const ticket of openTickets) {
+    const lastMessage = (await listMessages(ticket.id, 1))[0];
+    const lastActiveAt = lastMessage?.created_at || ticket.updated_at || ticket.created_at;
+    if (lastActiveAt && new Date(lastActiveAt).toISOString() <= cutoff) {
+      staleTickets.push(ticket);
+    }
+  }
+  let archived = 0;
+  let deletedTopics = 0;
+  let skipped = 0;
+  for (const ticket of staleTickets) {
+    const threadId = ticket.manager_topic_thread_id;
+    try {
+      await closeTicket(ticket.id);
+      archived += 1;
+      if (threadId && runtime.managerGroupId != null) {
+        await import("./lib/telegram.js").then((m) => m.deleteForumTopic(runtime.botToken, runtime.managerGroupId, Number(threadId)));
+        deletedTopics += 1;
+      }
+      await recordEvent({
+        eventType: "ticket_auto_archived",
+        ticketId: ticket.id,
+        payload: {
+          manager_group_id: runtime.managerGroupId,
+          message_thread_id: threadId ?? null,
+          cutoff,
+          last_active_at: (await listMessages(ticket.id, 1))[0]?.created_at || ticket.updated_at || ticket.created_at
+        }
+      });
+    } catch (error) {
+      skipped += 1;
+      await recordEvent({
+        level: "error",
+        eventType: "ticket_auto_archive_failed",
+        ticketId: ticket.id,
+        message: error instanceof Error ? error.message : String(error),
+        payload: { manager_group_id: runtime.managerGroupId, message_thread_id: threadId ?? null }
+      });
+    }
+  }
+  return { cutoff, olderThanDays, scanned: openTickets.length, archived, deletedTopics, skipped, staleTickets: staleTickets.length };
 }
 
 async function cleanupClosedForumTopics(olderThanDays: number) {
@@ -1124,7 +1172,7 @@ app.post("/admin-api/settings/cleanup-forum-topics", async (request, reply) => {
   if (!Number.isFinite(parsedDays) || parsedDays < 1) {
     return reply.code(400).send({ ok: false, error: "days must be a positive number" });
   }
-  const result = await cleanupClosedForumTopics(Math.floor(parsedDays));
+  const result = await cleanupInactiveTickets(Math.floor(parsedDays));
   await recordEvent({
     eventType: "forum_topic_cleanup_run",
     payload: { manager_group_id: runtime.managerGroupId, ...result }

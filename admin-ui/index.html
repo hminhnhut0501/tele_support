@@ -438,12 +438,12 @@
               <button class="btn secondary" onclick="testForumTopic()">Test forum topic</button>
             </div>
             <div class="settings-field wide">
-              <label>Số ngày giữ topic đã đóng</label>
+              <label>Số ngày không nhắn tin</label>
               <input id="autoCleanupTopicDays" type="number" min="1" step="1" placeholder="30" />
-              <small>Topic đóng quá số ngày này sẽ được dọn tự động bằng job nền. Đặt 0 hoặc để trống nếu không muốn tự động dọn.</small>
+              <small>Ticket open không có tin mới quá số ngày này sẽ tự đóng và topic sẽ bị dọn nếu có. Đặt 0 hoặc để trống nếu không muốn tự động dọn.</small>
             </div>
             <div class="actions">
-              <button class="btn danger" onclick="cleanupForumTopics()">Dọn topic cũ ngay</button>
+              <button class="btn danger" onclick="cleanupForumTopics()">Dọn ticket/topic cũ ngay</button>
             </div>
             <div class="composer-card">
               <strong>Quy ước topic</strong>
