@@ -133,33 +133,51 @@ async function handleMessageReactionUpdate(update: any, runtime: RuntimeConfig) 
   const targetUserMessageId = Number(row.telegram_message_id || 0);
   if (!targetUserMessageId) return { ok: true, ignored: true };
 
-  const { data: ticket, error: ticketError } = await supabase
-    .from("tickets")
-    .select("user_id")
-    .eq("id", row.ticket_id)
-    .single();
-  if (ticketError) throw ticketError;
+  try {
+    const { data: ticket, error: ticketError } = await supabase
+      .from("tickets")
+      .select("user_id")
+      .eq("id", row.ticket_id)
+      .single();
+    if (ticketError) throw ticketError;
 
-  const { data: userRow, error: userError } = await supabase
-    .from("users")
-    .select("chat_id")
-    .eq("id", ticket.user_id)
-    .single();
-  if (userError) throw userError;
+    const { data: userRow, error: userError } = await supabase
+      .from("users")
+      .select("chat_id")
+      .eq("id", ticket.user_id)
+      .single();
+    if (userError) throw userError;
 
-  await setMessageReaction(runtime.botToken, Number(userRow.chat_id), targetUserMessageId, [{ type: "emoji", emoji: reaction }], { isBig: true });
-  await recordEvent({
-    eventType: "message_reacted",
-    ticketId: row.ticket_id,
-    payload: {
-      reacted_by: "group_reaction_sync",
-      chat_id: Number(userRow.chat_id),
-      source_group_message_id: messageId,
-      target_user_message_id: targetUserMessageId,
-      reaction
-    }
-  });
-  return { ok: true };
+    await setMessageReaction(runtime.botToken, Number(userRow.chat_id), targetUserMessageId, [{ type: "emoji", emoji: reaction }], { isBig: true });
+    await recordEvent({
+      eventType: "reaction_sync_success",
+      ticketId: row.ticket_id,
+      payload: {
+        reacted_by: "group_reaction_sync",
+        chat_id: Number(userRow.chat_id),
+        source_group_message_id: messageId,
+        target_user_message_id: targetUserMessageId,
+        reaction
+      }
+    });
+    return { ok: true };
+  } catch (error) {
+    await recordEvent({
+      level: "error",
+      eventType: "reaction_sync_failed",
+      ticketId: row.ticket_id,
+      message: error instanceof Error ? error.message : String(error),
+      payload: {
+        source_group_message_id: messageId,
+        target_user_message_id: targetUserMessageId,
+        reaction,
+        row_direction: row.direction || null,
+        row_telegram_message_id: row.telegram_message_id || null,
+        row_manager_group_message_id: row.manager_group_message_id || null
+      }
+    });
+    throw error;
+  }
 }
 
 export async function handleTelegramUpdate(update: any) {
