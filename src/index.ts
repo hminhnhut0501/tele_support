@@ -4,7 +4,7 @@ import helmet from "@fastify/helmet";
 import rateLimit from "@fastify/rate-limit";
 import { env } from "./config.js";
 import { createOrReplaceForumTopic, handleTelegramUpdate, isMissingForumTopicError } from "./handlers.js";
-import { closeTicket, countEvents, countTickets, getSettings, getTicketById, listEvents, listMessages, listTickets, reopenTicket, recordEvent, setSetting } from "./repositories.js";
+import { closeTicket, countEvents, countTickets, getSettings, getTicketById, listEvents, listMessages, listTickets, reopenTicket, recordEvent, setSetting, updateTicketTopic } from "./repositories.js";
 import { deleteMessage, getChat, getChatMember, getMe, getWebhookInfo, sendMessage, setWebhook, TelegramApiError } from "./lib/telegram.js";
 import { getRuntimeConfig } from "./runtime-config.js";
 import { getTelegramWebhookSecret } from "./webhook-secret.js";
@@ -223,16 +223,18 @@ async function probeOpenForumTopics() {
           message: error instanceof Error ? error.message : String(error),
           payload: { manager_group_id: runtime.managerGroupId, old_message_thread_id: oldThreadId, ticket_no: oldTicketNo, topic_name: ticket.manager_topic_name || null }
         });
-        const newThreadId = await createOrReplaceForumTopic(ticket, String(ticket.full_name || ticket.username || "Unknown"), runtime, "probe_stale");
+        await updateTicketTopic(ticket.id, {
+          managerTopicThreadId: null,
+          managerTopicName: null,
+          managerTopicMessageId: null
+        });
         await recordEvent({
-          eventType: "forum_topic_probe_recreated",
+          eventType: "forum_topic_probe_marked_stale",
           ticketId: ticket.id,
           payload: {
             manager_group_id: runtime.managerGroupId,
             old_message_thread_id: oldThreadId,
-            new_message_thread_id: newThreadId,
             old_ticket_no: oldTicketNo,
-            new_ticket_no: ticket.ticket_no,
             topic_name: ticket.manager_topic_name || null
           }
         });
