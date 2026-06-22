@@ -105,7 +105,7 @@ function managerMessageKeyboard(ticketId: string): { inline_keyboard: InlineButt
   return {
     inline_keyboard: [
       [
-        { text: "Delete this", callback_data: `gm:delete:${ticketId}` },
+        { text: "Delete bot msg", callback_data: `gm:delete:${ticketId}` },
         { text: "👍", callback_data: `gm:react:${ticketId}:👍` },
         { text: "❤️", callback_data: `gm:react:${ticketId}:❤️` },
         { text: "👀", callback_data: `gm:react:${ticketId}:👀` }
@@ -416,17 +416,24 @@ async function handleCallbackQuery(callbackQuery: any, runtime: RuntimeConfig) {
   if (parts[0] === "gm") {
     const action = parts[1];
     const ticketId = parts[2];
-    const callbackMessageId = callbackQuery.message?.message_id;
-    if (!ticketId || !callbackMessageId) return { ok: false, error: "Invalid callback data" };
+    if (!ticketId) return { ok: false, error: "Invalid callback data" };
+    const ticket = await getTicketById(ticketId);
+    const messages = await listMessages(ticketId, 50);
+    const lastBotMessage = [...messages].reverse().find((item) => item.direction === "admin_to_user" && Number(item.telegram_message_id || 0) > 0);
+    if (!lastBotMessage) return { ok: false, error: "No bot message available" };
+    const targetMessageId = Number(lastBotMessage.telegram_message_id || 0);
+    const targetChatId = Number(ticket.chat_id || 0);
+    if (!targetMessageId || !targetChatId) return { ok: false, error: "Missing bot message target" };
     if (action === "delete") {
-      await deleteMessage(runtime.botToken, chatId, callbackMessageId);
+      await deleteMessage(runtime.botToken, targetChatId, targetMessageId);
       await recordEvent({
         eventType: "bot_message_deleted",
         ticketId,
         payload: {
           deleted_by: "group_inline_button",
-          chat_id: chatId,
-          telegram_message_id: callbackMessageId
+          chat_id: targetChatId,
+          telegram_message_id: targetMessageId,
+          source_group_message_id: callbackQuery.message?.message_id ?? null
         }
       });
       if (callbackQuery.id) await answerCallbackQuery(runtime.botToken, callbackQuery.id, "Deleted");
@@ -435,14 +442,15 @@ async function handleCallbackQuery(callbackQuery: any, runtime: RuntimeConfig) {
     if (action === "react") {
       const reaction = pickReactionEmoji(parts[3] || "");
       if (!reaction) return { ok: false, error: "Invalid reaction" };
-      await setMessageReaction(runtime.botToken, chatId, callbackMessageId, [{ type: "emoji", emoji: reaction }], { isBig: true });
+      await setMessageReaction(runtime.botToken, targetChatId, targetMessageId, [{ type: "emoji", emoji: reaction }], { isBig: true });
       await recordEvent({
         eventType: "message_reacted",
         ticketId,
         payload: {
           reacted_by: "group_inline_button",
-          chat_id: chatId,
-          telegram_message_id: callbackMessageId,
+          chat_id: targetChatId,
+          telegram_message_id: targetMessageId,
+          source_group_message_id: callbackQuery.message?.message_id ?? null,
           reaction
         }
       });
