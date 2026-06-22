@@ -92,6 +92,7 @@
     .msg{background:#fff;border:1px solid var(--line);border-radius:8px;padding:12px 14px}.msg.user{border-left:3px solid var(--blue)}.msg.admin{border-left:3px solid var(--good)}
     .msg-head{display:flex;justify-content:space-between;color:var(--muted);font-size:12px;margin-bottom:7px}
     .msg-body{white-space:pre-wrap;line-height:1.55}
+    .msg-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
     .actions{display:flex;gap:9px;flex-wrap:wrap}
     .empty{background:var(--panel-soft);border:1px solid #eef2f6;border-radius:8px;color:var(--muted);font-weight:700;line-height:1.45;margin:16px;padding:18px;text-align:center}
     .empty strong{color:var(--text);display:block;margin-bottom:5px}
@@ -559,6 +560,7 @@
 <script>
 let tickets = [];
 let selected = null;
+let selectedDetail = null;
 let filter = 'open';
 const $ = (id) => document.getElementById(id);
 const esc = (v) => String(v ?? '').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'","&#039;");
@@ -1093,16 +1095,17 @@ async function loadDetail(id){
     const detailNode=$('detail'); if(detailNode) detailNode.innerHTML='<div class="empty"><strong>Đang mở ticket...</strong>Đang tải hội thoại và nhật ký xử lý.</div>';
     const data=await api('/admin-api/tickets/'+encodeURIComponent(id));
     selected=data.data.ticket;
+    selectedDetail=data.data;
     renderTickets();
     const d=data.data,t=d.ticket,userId=String(t.telegram_user_id||''),ticketId=String(t.id||'');
     if(detailStatusNode) detailStatusNode.textContent=t.status||'Selected';
     if(detailNode) detailNode.innerHTML='<div class="conversation">'+
       '<div class="ticket-summary"><div class="ticket-title"><div><h2>'+esc(t.ticket_no||'Ticket')+'</h2><p class="muted">'+esc(t.subject||'Không có tiêu đề')+'</p></div><span class="badge '+esc(String(t.status||'').toLowerCase())+'">'+esc(t.status||'-')+'</span></div>'+
       '<div class="facts"><div class="fact"><span>User</span><strong>'+esc(t.full_name||t.username||'Không rõ')+'</strong></div><div class="fact"><span>Telegram ID</span><strong>'+esc(userId||'-')+'</strong></div><div class="fact"><span>Tạo lúc</span><strong>'+esc(fmtDate(t.created_at))+'</strong></div><div class="fact"><span>Cập nhật</span><strong>'+esc(fmtDate(t.updated_at||t.created_at))+'</strong></div></div></div>'+
-      '<div class="actions"><button class="btn" onclick="act(&quot;'+ticketId+'&quot;,&quot;close&quot;)">Đóng ticket</button><button class="btn secondary" onclick="act(&quot;'+ticketId+'&quot;,&quot;reopen&quot;)">Mở lại</button><button class="btn secondary" onclick="copyText(&quot;'+userId+'&quot;)">Copy user ID</button><a class="btn secondary" href="tg://user?id='+esc(userId)+'">Mở user</a></div>'+
+      '<div class="actions"><button class="btn" onclick="act(&quot;'+ticketId+'&quot;,&quot;close&quot;)">Đóng ticket</button><button class="btn secondary" onclick="act(&quot;'+ticketId+'&quot;,&quot;reopen&quot;)">Mở lại</button><button class="btn secondary" onclick="copyText(&quot;'+userId+'&quot;)">Copy user ID</button><a class="btn secondary" href="tg://user?id='+esc(userId)+'">Mở user</a><button class="btn danger" onclick="deleteLastBotMessage(&quot;'+ticketId+'&quot;)">Delete my last message</button></div>'+
       '<div class="composer-card"><strong>Trả lời nhanh cho user</strong><textarea id="replyText" placeholder="Gõ câu trả lời ngắn gọn, rõ ý..."></textarea><div class="actions"><button class="btn" onclick="reply(&quot;'+ticketId+'&quot;)">Gửi trả lời</button><button class="btn secondary" onclick="templateReply()">Mẫu nhanh</button></div></div>'+
       '<div class="section-title">Hội thoại</div>'+
-      (d.messages||[]).map(m=>'<div class="msg '+(m.direction==='admin_to_user'?'admin':'user')+'"><div class="msg-head"><strong>'+esc(m.direction==='admin_to_user'?'Admin':'User')+'</strong><span>'+esc(new Date(m.created_at).toLocaleString())+'</span></div><div class="msg-body">'+esc(m.text||'Media/message')+'</div></div>').join('')+
+      (d.messages||[]).map(m=>renderMessageCard(t, m)).join('')+
       '<div class="section-title">Nhật ký xử lý gần đây</div>'+
       (d.events||[]).map(e=>'<div class="msg"><div class="msg-head"><strong>'+esc(e.event_type)+'</strong><span>'+esc(new Date(e.created_at).toLocaleString())+'</span></div><div class="msg-body">'+esc(e.message||summarize(e.payload))+'</div></div>').join('')+
     '</div>';
@@ -1112,6 +1115,15 @@ async function loadDetail(id){
     const detailNode=$('detail'); if(detailNode) detailNode.innerHTML='<div class="empty"><strong>Không mở được ticket.</strong>'+esc(error.message||String(error))+'</div>';
     toast('Không mở được ticket');
   }
+}
+function renderMessageCard(ticket, message){
+  const isAdmin = message.direction === 'admin_to_user';
+  const messageId = String(message.id || '');
+  const title = isAdmin ? 'Bot/Admin' : 'User';
+  const actions = isAdmin
+    ? '<div class="msg-actions"><button class="btn small secondary" onclick="reactTicketMessage(&quot;'+esc(ticket.id)+'&quot;,&quot;'+esc(messageId)+'&quot;,&quot;👍&quot;)">👍</button><button class="btn small secondary" onclick="reactTicketMessage(&quot;'+esc(ticket.id)+'&quot;,&quot;'+esc(messageId)+'&quot;,&quot;❤️&quot;)">❤️</button><button class="btn small secondary" onclick="reactTicketMessage(&quot;'+esc(ticket.id)+'&quot;,&quot;'+esc(messageId)+'&quot;,&quot;👀&quot;)">👀</button><button class="btn small danger" onclick="deleteTicketMessage(&quot;'+esc(ticket.id)+'&quot;,&quot;'+esc(messageId)+'&quot;)">Delete selected admin message</button></div>'
+    : '';
+  return '<div class="msg '+(isAdmin?'admin':'user')+'"><div class="msg-head"><strong>'+esc(title)+'</strong><span>'+esc(new Date(message.created_at).toLocaleString())+'</span></div><div class="msg-body">'+esc(message.text||'Media/message')+'</div>'+actions+'</div>';
 }
 function summarize(payload){
   if(!payload)return'';
@@ -1211,6 +1223,23 @@ async function loadLogs(){
 function templateReply(){const t=selected;$('replyText').value='Xin chào '+(t?.full_name||'bạn')+', mình đang kiểm tra ticket '+(t?.ticket_no||'này')+'. Bạn cho mình thêm một chút thông tin nhé.'}
 async function act(id,action){await api('/admin-api/tickets/'+encodeURIComponent(id)+'/action',{method:'POST',body:JSON.stringify({action})});toast('Đã cập nhật ticket');await loadDetail(id);await loadTickets()}
 async function reply(id){const text=$('replyText').value.trim();if(!text)return;await api('/admin-api/tickets/'+encodeURIComponent(id)+'/reply',{method:'POST',body:JSON.stringify({text})});toast('Đã gửi trả lời');await loadDetail(id)}
+async function deleteLastBotMessage(ticketId){
+  const messages = (selectedDetail?.messages || []).filter(m => m.direction === 'admin_to_user');
+  const last = messages[messages.length - 1];
+  if (!last) return toast('Không có tin bot để xóa');
+  await deleteTicketMessage(ticketId, last.id);
+}
+async function deleteTicketMessage(ticketId, messageId){
+  await api('/admin-api/tickets/'+encodeURIComponent(ticketId)+'/messages/'+encodeURIComponent(messageId)+'/delete',{method:'POST'});
+  toast('Đã xóa tin nhắn');
+  await loadDetail(ticketId);
+  await loadTickets();
+}
+async function reactTicketMessage(ticketId, messageId, reaction){
+  await api('/admin-api/tickets/'+encodeURIComponent(ticketId)+'/messages/'+encodeURIComponent(messageId)+'/react',{method:'POST',body:JSON.stringify({reaction})});
+  toast('Đã thả reaction '+reaction);
+  await loadDetail(ticketId);
+}
 async function copyText(text){await navigator.clipboard.writeText(String(text));toast('Đã copy')}
 async function saveSettings(){
   const supportOnlineValue = $('supportOnline') ? Boolean($('supportOnline').checked) : true;

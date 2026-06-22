@@ -118,6 +118,21 @@ export function deleteMessage(token: string, chatId: number, messageId: number) 
   });
 }
 
+export function setMessageReaction(
+  token: string,
+  chatId: number,
+  messageId: number,
+  reactions: Array<{ type: "emoji"; emoji: string }>,
+  options?: { isBig?: boolean }
+) {
+  return telegramFetch<boolean>(token, "setMessageReaction", {
+    chat_id: chatId,
+    message_id: messageId,
+    reaction: reactions,
+    ...(typeof options?.isBig === "boolean" ? { is_big: options.isBig } : {})
+  });
+}
+
 export function editMessageText(
   token: string,
   chatId: number,

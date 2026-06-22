@@ -229,6 +229,16 @@ export async function listMessages(ticketId: string, limit = 20) {
   });
 }
 
+export async function getMessageById(messageId: string) {
+  const { data, error } = await supabase
+    .from("messages")
+    .select("*")
+    .eq("id", messageId)
+    .maybeSingle();
+  if (error) throw error;
+  return data;
+}
+
 export async function listEvents(ticketId?: string, limit = 50) {
   let query = supabase.from("events").select("*").order("created_at", { ascending: false }).limit(limit);
   if (ticketId) query = query.eq("ticket_id", ticketId);

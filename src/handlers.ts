@@ -276,7 +276,8 @@ async function handleManagerGroupMessage(message: any, runtime: RuntimeConfig) {
   await insertMessage({
     ticket_id: original.ticket_id,
     direction: "admin_to_user",
-    telegram_message_id: message.message_id,
+    telegram_message_id: sent.message_id,
+    manager_group_message_id: message.message_id,
     reply_to_manager_message_id: message.reply_to_message.message_id,
     text: replyText,
     payload: message
@@ -301,7 +302,7 @@ async function handleTopicReply(message: any, runtime: RuntimeConfig, ticketRow:
   await insertMessage({
     ticket_id: ticketRow.id,
     direction: "admin_to_user",
-    telegram_message_id: message.message_id,
+    telegram_message_id: sent.message_id,
     manager_topic_message_id: message.message_id,
     text: replyText,
     payload: message

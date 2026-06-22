@@ -4,8 +4,8 @@ import helmet from "@fastify/helmet";
 import rateLimit from "@fastify/rate-limit";
 import { env } from "./config.js";
 import { createOrReplaceForumTopic, handleTelegramUpdate, isMissingForumTopicError } from "./handlers.js";
-import { closeTicket, countEvents, countTickets, getSettings, getTicketById, listEvents, listMessages, listTickets, reopenTicket, recordEvent, setSetting, updateTicketTopic } from "./repositories.js";
-import { deleteMessage, getChat, getChatMember, getMe, getWebhookInfo, sendMessage, setWebhook, TelegramApiError } from "./lib/telegram.js";
+import { closeTicket, countEvents, countTickets, getMessageById, getSettings, getTicketById, insertMessage, listEvents, listMessages, listTickets, reopenTicket, recordEvent, setSetting, updateTicketTopic } from "./repositories.js";
+import { deleteMessage, getChat, getChatMember, getMe, getWebhookInfo, sendMessage, setMessageReaction, setWebhook, TelegramApiError } from "./lib/telegram.js";
 import { getRuntimeConfig } from "./runtime-config.js";
 import { getTelegramWebhookSecret } from "./webhook-secret.js";
 import { DEFAULT_MANAGER_MESSAGE_TEMPLATE, renderManagerMessageTemplate } from "./message-template.js";
@@ -1164,6 +1164,77 @@ app.get("/admin-api/tickets/:id", async (request, reply) => {
   return { ok: true, data: { ticket: await getTicketById(ticketId), messages: await listMessages(ticketId, 20), events: await listEvents(ticketId, 20) } };
 });
 
+function pickReactionEmoji(reaction: string) {
+  const normalized = String(reaction || "").trim();
+  if (["👍", "❤️", "👀"].includes(normalized)) return normalized;
+  if (normalized === "like") return "👍";
+  if (normalized === "love") return "❤️";
+  if (normalized === "eyes") return "👀";
+  return "";
+}
+
+async function resolveTicketMessageChat(ticketId: string, messageRow: any, runtime: Awaited<ReturnType<typeof getRuntimeConfig>>) {
+  const ticket = await getTicketById(ticketId);
+  if (String(messageRow?.direction || "") === "admin_to_user") {
+    return { chatId: Number(ticket.chat_id), messageId: Number(messageRow.telegram_message_id || 0), scope: "bot_message" as const };
+  }
+  return { chatId: Number(runtime.managerGroupId), messageId: Number(messageRow.manager_group_message_id || messageRow.telegram_message_id || 0), scope: "admin_group_message" as const };
+}
+
+app.post("/admin-api/tickets/:id/messages/:messageId/delete", async (request, reply) => {
+  if (!requireAdmin(request, reply)) return;
+  const params = request.params as any;
+  const ticketId = String(params.id);
+  const messageId = String(params.messageId);
+  const messageRow = await getMessageById(messageId);
+  if (!messageRow || String(messageRow.ticket_id) !== ticketId) return reply.code(404).send({ ok: false, error: "Message not found" });
+  const runtime = await getRuntimeConfig();
+  const { chatId, messageId: telegramMessageId, scope } = await resolveTicketMessageChat(ticketId, messageRow, runtime);
+  if (!telegramMessageId) return reply.code(400).send({ ok: false, error: "Missing telegram message id" });
+  await deleteMessage(runtime.botToken, chatId, telegramMessageId);
+  await recordEvent({
+    eventType: scope === "bot_message" ? "bot_message_deleted" : "admin_message_deleted",
+    ticketId,
+    payload: {
+      deleted_by: "admin_panel",
+      message_row_id: messageRow.id,
+      telegram_message_id: telegramMessageId,
+      chat_id: chatId,
+      direction: messageRow.direction || null
+    }
+  });
+  return { ok: true };
+});
+
+app.post("/admin-api/tickets/:id/messages/:messageId/react", async (request, reply) => {
+  if (!requireAdmin(request, reply)) return;
+  const params = request.params as any;
+  const ticketId = String(params.id);
+  const messageId = String(params.messageId);
+  const body = request.body as any;
+  const reaction = pickReactionEmoji(String(body?.reaction || ""));
+  if (!reaction) return reply.code(400).send({ ok: false, error: "reaction must be one of 👍, ❤️, 👀" });
+  const messageRow = await getMessageById(messageId);
+  if (!messageRow || String(messageRow.ticket_id) !== ticketId) return reply.code(404).send({ ok: false, error: "Message not found" });
+  const runtime = await getRuntimeConfig();
+  const { chatId, messageId: telegramMessageId } = await resolveTicketMessageChat(ticketId, messageRow, runtime);
+  if (!telegramMessageId) return reply.code(400).send({ ok: false, error: "Missing telegram message id" });
+  await setMessageReaction(runtime.botToken, chatId, telegramMessageId, [{ type: "emoji", emoji: reaction }], { isBig: true });
+  await recordEvent({
+    eventType: "message_reacted",
+    ticketId,
+    payload: {
+      reaction,
+      message_row_id: messageRow.id,
+      telegram_message_id: telegramMessageId,
+      chat_id: chatId,
+      direction: messageRow.direction || null,
+      reacted_by: "admin_panel"
+    }
+  });
+  return { ok: true };
+});
+
 app.post("/admin-api/tickets/:id/action", async (request, reply) => {
   if (!requireAdmin(request, reply)) return;
   const { action } = request.body as any;
@@ -1183,7 +1254,14 @@ app.post("/admin-api/tickets/:id/reply", async (request, reply) => {
   const ticket = await getTicketById(ticketId);
   if (text) {
     const runtime = await getRuntimeConfig();
-    await sendMessage(runtime.botToken, Number(ticket.telegram_user_id), String(text));
+    const sent = await sendMessage(runtime.botToken, Number(ticket.chat_id || ticket.telegram_user_id), String(text));
+    await insertMessage({
+      ticket_id: ticketId,
+      direction: "admin_to_user",
+      telegram_message_id: sent.message_id,
+      text: String(text),
+      payload: { source: "admin_panel" }
+    });
     await recordEvent({ eventType: "admin_reply_delivered", ticketId, payload: { source: "admin_panel" } });
     return { ok: true };
   }
