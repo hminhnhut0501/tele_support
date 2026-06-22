@@ -114,6 +114,19 @@ function managerMessageKeyboard(ticketId: string): { inline_keyboard: InlineButt
   };
 }
 
+function relayControlKeyboard(ticketId: string, relayMessageId: number): { inline_keyboard: InlineButton[][] } {
+  return {
+    inline_keyboard: [
+      [
+        { text: "Delete relay", callback_data: `rm:delete:${ticketId}:${relayMessageId}` },
+        { text: "👍", callback_data: `rm:react:${ticketId}:${relayMessageId}:👍` },
+        { text: "❤️", callback_data: `rm:react:${ticketId}:${relayMessageId}:❤️` },
+        { text: "👀", callback_data: `rm:react:${ticketId}:${relayMessageId}:👀` }
+      ]
+    ]
+  };
+}
+
 function pickReactionEmoji(reaction: string) {
   const normalized = String(reaction || "").trim();
   if (["👍", "❤️", "👀"].includes(normalized)) return normalized;
@@ -413,6 +426,52 @@ async function handleCallbackQuery(callbackQuery: any, runtime: RuntimeConfig) {
   if (chatId !== runtime.managerGroupId) return { ok: true, ignored: true };
 
   const parts = data.split(":");
+  if (parts[0] === "rm") {
+    const action = parts[1];
+    const ticketId = parts[2];
+    const relayMessageId = Number(parts[3] || 0);
+    if (!ticketId || !relayMessageId) return { ok: false, error: "Invalid callback data" };
+    const ticket = await getTicketById(ticketId);
+    const controlMessageId = callbackQuery.message?.message_id;
+    const targetChatId = Number(runtime.managerGroupId);
+    if (action === "delete") {
+      await deleteMessage(runtime.botToken, targetChatId, relayMessageId);
+      if (controlMessageId) {
+        await deleteMessage(runtime.botToken, targetChatId, controlMessageId).catch(() => {});
+      }
+      await recordEvent({
+        eventType: "bot_message_deleted",
+        ticketId,
+        payload: {
+          deleted_by: "group_relay_control",
+          chat_id: targetChatId,
+          telegram_message_id: relayMessageId,
+          source_group_message_id: controlMessageId ?? null
+        }
+      });
+      if (callbackQuery.id) await answerCallbackQuery(runtime.botToken, callbackQuery.id, "Deleted");
+      return { ok: true };
+    }
+    if (action === "react") {
+      const reaction = pickReactionEmoji(parts[4] || "");
+      if (!reaction) return { ok: false, error: "Invalid reaction" };
+      await setMessageReaction(runtime.botToken, targetChatId, relayMessageId, [{ type: "emoji", emoji: reaction }], { isBig: true });
+      await recordEvent({
+        eventType: "message_reacted",
+        ticketId,
+        payload: {
+          reacted_by: "group_relay_control",
+          chat_id: targetChatId,
+          telegram_message_id: relayMessageId,
+          source_group_message_id: controlMessageId ?? null,
+          reaction
+        }
+      });
+      if (callbackQuery.id) await answerCallbackQuery(runtime.botToken, callbackQuery.id, `Reacted ${reaction}`);
+      return { ok: true };
+    }
+    return { ok: false, error: "Invalid callback data" };
+  }
   if (parts[0] === "gm") {
     const action = parts[1];
     const ticketId = parts[2];
@@ -574,15 +633,13 @@ async function relayUserMessageToManagerGroup(message: any, ticket: any, runtime
     })
   );
   const sendToManager = (nextThreadId: number | null) =>
-      message.text
+    message.text
       ? sendMessage(runtime.botToken, runtime.managerGroupId, caption, {
-          messageThreadId: nextThreadId ?? undefined,
-          replyMarkup: managerMessageKeyboard(ticket.id)
+          messageThreadId: nextThreadId ?? undefined
         })
       : copyMessage(runtime.botToken, runtime.managerGroupId, message.chat.id, message.message_id, {
           caption,
-          messageThreadId: nextThreadId ?? undefined,
-          replyMarkup: managerMessageKeyboard(ticket.id)
+          messageThreadId: nextThreadId ?? undefined
         });
 
   let sent;
@@ -599,6 +656,21 @@ async function relayUserMessageToManagerGroup(message: any, ticket: any, runtime
     });
     threadId = await createOrReplaceForumTopic(ticket, fullName, runtime, "stale_thread");
     sent = await sendToManager(threadId);
+  }
+
+  try {
+    await sendMessage(
+      runtime.botToken,
+      runtime.managerGroupId,
+      "Control this relay below.",
+      {
+        messageThreadId: threadId ?? undefined,
+        replyToMessageId: sent.message_id,
+        replyMarkup: relayControlKeyboard(ticket.id, sent.message_id)
+      }
+    );
+  } catch (error) {
+    console.error("failed to send relay control card", error);
   }
 
   return sent;
