@@ -111,6 +111,57 @@ function pickReactionEmoji(reaction: string) {
   return "";
 }
 
+function extractReactionEmoji(update: any) {
+  const list = Array.isArray(update?.new_reaction) ? update.new_reaction : Array.isArray(update?.reaction) ? update.reaction : [];
+  for (const item of list) {
+    if (item?.type === "emoji" && typeof item?.emoji === "string" && item.emoji.trim()) return item.emoji.trim();
+  }
+  return "";
+}
+
+async function handleMessageReactionUpdate(update: any, runtime: RuntimeConfig) {
+  const chatId = Number(update?.chat?.id || 0);
+  const messageId = Number(update?.message_id || 0);
+  if (!chatId || !messageId) return { ok: true, ignored: true };
+  if (chatId !== Number(runtime.managerGroupId)) return { ok: true, ignored: true };
+
+  const reaction = extractReactionEmoji(update);
+  if (!reaction) return { ok: true, ignored: true };
+
+  const row = await findMessageByTelegramOrManagerMessageId(messageId);
+  if (!row) return { ok: true, ignored: true };
+  const targetUserMessageId = Number(row.telegram_message_id || 0);
+  if (!targetUserMessageId) return { ok: true, ignored: true };
+
+  const { data: ticket, error: ticketError } = await supabase
+    .from("tickets")
+    .select("user_id")
+    .eq("id", row.ticket_id)
+    .single();
+  if (ticketError) throw ticketError;
+
+  const { data: userRow, error: userError } = await supabase
+    .from("users")
+    .select("chat_id")
+    .eq("id", ticket.user_id)
+    .single();
+  if (userError) throw userError;
+
+  await setMessageReaction(runtime.botToken, Number(userRow.chat_id), targetUserMessageId, [{ type: "emoji", emoji: reaction }], { isBig: true });
+  await recordEvent({
+    eventType: "message_reacted",
+    ticketId: row.ticket_id,
+    payload: {
+      reacted_by: "group_reaction_sync",
+      chat_id: Number(userRow.chat_id),
+      source_group_message_id: messageId,
+      target_user_message_id: targetUserMessageId,
+      reaction
+    }
+  });
+  return { ok: true };
+}
+
 export async function handleTelegramUpdate(update: any) {
   try {
     const runtime = await getRuntimeConfig();
@@ -130,6 +181,10 @@ export async function handleTelegramUpdate(update: any) {
 
     if (update.callback_query) {
       return handleCallbackQuery(update.callback_query, runtime);
+    }
+
+    if (update.message_reaction) {
+      return handleMessageReactionUpdate(update.message_reaction, runtime);
     }
 
     return { ok: true, ignored: true };

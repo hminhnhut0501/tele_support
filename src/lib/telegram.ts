@@ -198,6 +198,6 @@ export function setWebhook(token: string, url: string, secretToken: string) {
   return telegramFetch<boolean>(token, "setWebhook", {
     url,
     secret_token: secretToken,
-    allowed_updates: ["message", "edited_message", "callback_query"]
+    allowed_updates: ["message", "edited_message", "callback_query", "message_reaction", "message_reaction_count"]
   });
 }
