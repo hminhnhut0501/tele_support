@@ -1121,7 +1121,8 @@ function renderMessageCard(ticket, message){
   const messageId = String(message.id || '');
   const title = isAdmin ? 'Bot/Admin' : 'User';
   const actions = isAdmin
-    ? '<div class="msg-actions"><button class="btn small secondary" onclick="reactTicketMessage(&quot;'+esc(ticket.id)+'&quot;,&quot;'+esc(messageId)+'&quot;,&quot;👍&quot;)">👍</button><button class="btn small secondary" onclick="reactTicketMessage(&quot;'+esc(ticket.id)+'&quot;,&quot;'+esc(messageId)+'&quot;,&quot;❤️&quot;)">❤️</button><button class="btn small secondary" onclick="reactTicketMessage(&quot;'+esc(ticket.id)+'&quot;,&quot;'+esc(messageId)+'&quot;,&quot;👀&quot;)">👀</button><button class="btn small danger" onclick="deleteTicketMessage(&quot;'+esc(ticket.id)+'&quot;,&quot;'+esc(messageId)+'&quot;)">Delete selected admin message</button></div>'
+    ? '<div class="msg-actions"><button class="btn small danger" onclick="deleteTicketMessage(&quot;'+esc(ticket.id)+'&quot;,&quot;'+esc(messageId)+'&quot;)">Delete selected admin message</button></div>'
+    : '<div class="msg-actions"><button class="btn small secondary" onclick="reactTicketMessage(&quot;'+esc(ticket.id)+'&quot;,&quot;'+esc(messageId)+'&quot;,&quot;👍&quot;)">👍</button><button class="btn small secondary" onclick="reactTicketMessage(&quot;'+esc(ticket.id)+'&quot;,&quot;'+esc(messageId)+'&quot;,&quot;❤️&quot;)">❤️</button><button class="btn small secondary" onclick="reactTicketMessage(&quot;'+esc(ticket.id)+'&quot;,&quot;'+esc(messageId)+'&quot;,&quot;👀&quot;)">👀</button></div>'
     : '';
   return '<div class="msg '+(isAdmin?'admin':'user')+'"><div class="msg-head"><strong>'+esc(title)+'</strong><span>'+esc(new Date(message.created_at).toLocaleString())+'</span></div><div class="msg-body">'+esc(message.text||'Media/message')+'</div>'+actions+'</div>';
 }
