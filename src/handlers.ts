@@ -101,32 +101,6 @@ function ticketKeyboard(ticketId: string, status: string, userId: string): { inl
   return { inline_keyboard: rows };
 }
 
-function managerMessageKeyboard(ticketId: string): { inline_keyboard: InlineButton[][] } {
-  return {
-    inline_keyboard: [
-      [
-        { text: "Delete bot msg", callback_data: `gm:delete:${ticketId}` },
-        { text: "👍", callback_data: `gm:react:${ticketId}:👍` },
-        { text: "❤️", callback_data: `gm:react:${ticketId}:❤️` },
-        { text: "👀", callback_data: `gm:react:${ticketId}:👀` }
-      ]
-    ]
-  };
-}
-
-function relayControlKeyboard(ticketId: string, relayMessageId: number): { inline_keyboard: InlineButton[][] } {
-  return {
-    inline_keyboard: [
-      [
-        { text: "Delete relay", callback_data: `rm:delete:${ticketId}:${relayMessageId}` },
-        { text: "👍", callback_data: `rm:react:${ticketId}:${relayMessageId}:👍` },
-        { text: "❤️", callback_data: `rm:react:${ticketId}:${relayMessageId}:❤️` },
-        { text: "👀", callback_data: `rm:react:${ticketId}:${relayMessageId}:👀` }
-      ]
-    ]
-  };
-}
-
 function pickReactionEmoji(reaction: string) {
   const normalized = String(reaction || "").trim();
   if (["👍", "❤️", "👀"].includes(normalized)) return normalized;
@@ -388,7 +362,54 @@ async function handleReopenCommand(message: any) {
 
 async function handleDeleteCommand(message: any, runtime: RuntimeConfig) {
   const threadId = typeof message.message_thread_id === "number" ? message.message_thread_id : null;
-  if (!threadId) return { ok: false, error: "Use /delete inside a ticket topic." };
+  const replyId = message.reply_to_message?.message_id;
+  if (replyId) {
+    const original = await findMessageByManagerReplyMessageId(replyId);
+    if (!original) return { ok: false, error: "No ticket found for this reply." };
+    const ticket = await getTicketById(original.ticket_id);
+    const groupMessageId = Number(original.manager_group_message_id || replyId);
+    if (groupMessageId) {
+      await deleteMessage(runtime.botToken, runtime.managerGroupId, groupMessageId).catch(() => {});
+    }
+    await deleteMessage(runtime.botToken, runtime.managerGroupId, replyId).catch(() => {});
+    if (String(original.direction) === "user_to_admin") {
+      await recordEvent({
+        eventType: "bot_message_deleted",
+        ticketId: original.ticket_id,
+        payload: {
+          source: "telegram_command",
+          deleted_group_message_id: replyId,
+          deleted_relay_message_id: original.manager_group_message_id ?? null,
+          subject: ticket.subject || null
+        }
+      });
+      return { ok: true, deleted_ticket_id: original.ticket_id };
+    }
+    if (String(original.direction) === "admin_to_user") {
+      const { data: userRow, error: userError } = await supabase
+        .from("users")
+        .select("chat_id")
+        .eq("id", ticket.user_id)
+        .single();
+      if (userError) throw userError;
+      if (original.telegram_message_id) {
+        await deleteMessage(runtime.botToken, Number(userRow.chat_id), Number(original.telegram_message_id)).catch(() => {});
+      }
+      await recordEvent({
+        eventType: "bot_message_deleted",
+        ticketId: original.ticket_id,
+        payload: {
+          source: "telegram_command",
+          deleted_group_message_id: replyId,
+          deleted_user_message_id: original.telegram_message_id ?? null,
+          subject: ticket.subject || null
+        }
+      });
+      return { ok: true, deleted_ticket_id: original.ticket_id };
+    }
+    return { ok: true };
+  }
+  if (!threadId) return { ok: false, error: "Reply to a message and use /delete, or use it inside a ticket topic." };
   const ticket = await findTicketByManagerTopicThreadId(threadId);
   if (!ticket) return { ok: false, error: "No ticket found for this topic." };
   await deleteForumTopic(runtime.botToken, runtime.managerGroupId, threadId);
@@ -656,21 +677,6 @@ async function relayUserMessageToManagerGroup(message: any, ticket: any, runtime
     });
     threadId = await createOrReplaceForumTopic(ticket, fullName, runtime, "stale_thread");
     sent = await sendToManager(threadId);
-  }
-
-  try {
-    await sendMessage(
-      runtime.botToken,
-      runtime.managerGroupId,
-      "Control this relay below.",
-      {
-        messageThreadId: threadId ?? undefined,
-        replyToMessageId: sent.message_id,
-        replyMarkup: relayControlKeyboard(ticket.id, sent.message_id)
-      }
-    );
-  } catch (error) {
-    console.error("failed to send relay control card", error);
   }
 
   return sent;
