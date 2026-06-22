@@ -3,6 +3,7 @@ import {
   closeTicket,
   createTicket,
   findMessageByManagerReplyMessageId,
+  findMessageByTelegramOrManagerMessageId,
   findTicketByManagerTopicThreadId,
   getOpenTicketByUserId,
   getSetting,
@@ -364,10 +365,10 @@ async function handleDeleteCommand(message: any, runtime: RuntimeConfig) {
   const threadId = typeof message.message_thread_id === "number" ? message.message_thread_id : null;
   const replyId = message.reply_to_message?.message_id;
   if (replyId) {
-    const original = await findMessageByManagerReplyMessageId(replyId);
+    const original = await findMessageByTelegramOrManagerMessageId(replyId);
     if (!original) return { ok: false, error: "No ticket found for this reply." };
     const ticket = await getTicketById(original.ticket_id);
-    const groupMessageId = Number(original.manager_group_message_id || replyId);
+    const groupMessageId = Number(original.manager_group_message_id || original.manager_topic_message_id || replyId);
     if (groupMessageId) {
       await deleteMessage(runtime.botToken, runtime.managerGroupId, groupMessageId).catch(() => {});
     }

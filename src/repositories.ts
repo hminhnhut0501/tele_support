@@ -239,6 +239,18 @@ export async function getMessageById(messageId: string) {
   return data;
 }
 
+export async function findMessageByTelegramOrManagerMessageId(messageId: number) {
+  const { data, error } = await supabase
+    .from("messages")
+    .select("*")
+    .or(`telegram_message_id.eq.${messageId},manager_group_message_id.eq.${messageId},manager_topic_message_id.eq.${messageId}`)
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (error) throw error;
+  return data;
+}
+
 export async function listEvents(ticketId?: string, limit = 50) {
   let query = supabase.from("events").select("*").order("created_at", { ascending: false }).limit(limit);
   if (ticketId) query = query.eq("ticket_id", ticketId);
