@@ -850,7 +850,7 @@ async function stopWelcomeLoop(ticketId: string, runtime: RuntimeConfig, userCha
   if (state.messageId && Number.isFinite(finalChatId)) {
     try {
       const finalTemplate = (await getSetting(WELCOME_FINAL_TEMPLATE_KEY)) || DEFAULT_WELCOME_FINAL_TEMPLATE;
-      const finalText = finalTemplate.replace(/\{staff_name\}/g, String((await getSetting("SUPPORT_STAFF_NAME")).trim() || "Support"));
+      const finalText = finalTemplate.replace(/\{staff_name\}/g, String((await getConfiguredSupportStaffName()) || "Support"));
       await editMessageText(runtime.botToken, finalChatId, state.messageId, finalText);
       await insertMessage({
         ticket_id: ticketId,
@@ -869,7 +869,7 @@ async function relayManagerReplyToUser(message: any, userChatId: number, runtime
   const replyText = message.text ?? message.caption ?? "";
   const supportReplyTemplate = (await getSetting("SUPPORT_REPLY_TEMPLATE")) || DEFAULT_SUPPORT_REPLY_TEMPLATE;
   const supportStaffName =
-    (await resolveSupportStaffName(ticketId)) || (await getSetting("SUPPORT_STAFF_NAME")) || message.from?.first_name || message.from?.username || "Support";
+    (await resolveSupportStaffName(ticketId)) || (await getConfiguredSupportStaffName()) || "Support";
   const formattedReply = renderSupportReplyTemplate(supportReplyTemplate, {
     staff_name: String(supportStaffName),
     text: String(replyText)
@@ -890,6 +890,14 @@ async function resolveSupportStaffName(ticketId?: string) {
     return event.event_type === "welcome_started" && payload && typeof payload.staff_name === "string";
   });
   return String((welcomeEvent?.payload as any)?.staff_name || "");
+}
+
+async function getConfiguredSupportStaffName() {
+  const configured = String(await getSetting("SUPPORT_STAFF_NAME") || "").trim();
+  if (!configured) return "";
+  const lowered = configured.toLowerCase();
+  if (lowered === "group" || lowered === "bot" || lowered === "telegram" || lowered === "support") return "";
+  return configured;
 }
 
 function escapeHtml(value: string) {
