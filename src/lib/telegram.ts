@@ -201,3 +201,14 @@ export function setWebhook(token: string, url: string, secretToken: string) {
     allowed_updates: ["message", "edited_message", "callback_query", "message_reaction", "message_reaction_count"]
   });
 }
+
+export function sendChatAction(
+  token: string,
+  chatId: number,
+  action: "typing" | "upload_photo" | "upload_video" | "upload_document" = "typing"
+) {
+  return telegramFetch<boolean>(token, "sendChatAction", {
+    chat_id: chatId,
+    action
+  });
+}

@@ -21,9 +21,9 @@ import {
   upsertUser
 } from "./repositories.js";
 import { formatTicketCard, renderSupportReplyTemplate } from "./telegram-format.js";
-import { answerCallbackQuery, closeForumTopic, copyMessage, createForumTopic, deleteForumTopic, editForumTopic, editMessageText, reopenForumTopic, sendMessage, setMessageReaction, TelegramApiError, deleteMessage } from "./lib/telegram.js";
+import { answerCallbackQuery, closeForumTopic, copyMessage, createForumTopic, deleteForumTopic, editForumTopic, editMessageText, reopenForumTopic, sendChatAction, sendMessage, setMessageReaction, TelegramApiError, deleteMessage } from "./lib/telegram.js";
 import { getRuntimeConfig, type RuntimeConfig } from "./runtime-config.js";
-import { DEFAULT_MANAGER_MESSAGE_TEMPLATE, renderManagerMessageTemplate } from "./message-template.js";
+import { DEFAULT_MANAGER_MESSAGE_TEMPLATE, DEFAULT_SUPPORT_REPLY_TEMPLATE, renderManagerMessageTemplate } from "./message-template.js";
 
 type InlineButton = { text: string; callback_data?: string; url?: string };
 const WELCOME_MESSAGE_KEY = "WELCOME_MESSAGE_TEMPLATE";
@@ -36,7 +36,6 @@ const WELCOME_EFFECT_PRESET_KEY = "WELCOME_EFFECT_PRESET";
 const WELCOME_CUSTOM_FRAMES_KEY = "WELCOME_CUSTOM_FRAMES";
 const DEFAULT_WELCOME_MESSAGE_TEMPLATE = "⏳Đang kết nối với nhân viên hổ trợ...";
 const DEFAULT_WELCOME_STAFF_NAMES = ["Minh Nhựt", "Cún Support", "An Nhiên", "Hà My", "Khải Hoàn"];
-const DEFAULT_SUPPORT_REPLY_TEMPLATE = "👤 {staff_name}\n\nSupport reply:\n{text}";
 const DEFAULT_WELCOME_DURATION_SECONDS = 15;
 const DEFAULT_WELCOME_INTERVAL_SECONDS = 5;
 const DEFAULT_WELCOME_FINAL_TEMPLATE = "✅Đã kết nối với nhân viên hỗ trợ.\n👤 Nhân viên: {staff_name}\n💬 Nhân viên sẽ phản hồi ngay khi sẵn sàng.";
@@ -117,30 +116,67 @@ async function handleMessageReactionUpdate(update: any, runtime: RuntimeConfig) 
   const chatId = Number(update?.chat?.id || 0);
   const messageId = Number(update?.message_id || 0);
   if (!chatId || !messageId) return { ok: true, ignored: true };
-  if (chatId !== Number(runtime.managerGroupId)) return { ok: true, ignored: true };
 
   const reaction = extractReactionEmoji(update);
-  if (!reaction) return { ok: true, ignored: true };
+  const reactionPayload: Array<{ type: "emoji"; emoji: string }> = reaction ? [{ type: "emoji", emoji: String(reaction) }] : [];
+  const isFromManagerGroup = chatId === Number(runtime.managerGroupId);
 
   const row = await findMessageByTelegramOrManagerMessageId(messageId);
   if (!row) return { ok: true, ignored: true };
-  const targetUserMessageId = Number(row.telegram_message_id || 0);
-  if (!targetUserMessageId) return { ok: true, ignored: true };
+
+  if (isFromManagerGroup) {
+    const targetUserMessageId = Number(row.telegram_message_id || 0);
+    if (!targetUserMessageId) return { ok: true, ignored: true };
+
+    try {
+      const ticket = await getTicketById(row.ticket_id);
+      const userRow = await getUserById(ticket.user_id);
+
+      await setMessageReaction(runtime.botToken, Number(userRow.chat_id), targetUserMessageId, reactionPayload, { isBig: Boolean(reaction) });
+      await recordEvent({
+        eventType: "reaction_sync_success",
+        ticketId: row.ticket_id,
+        payload: {
+          reacted_by: "group_reaction_sync",
+          chat_id: Number(userRow.chat_id),
+          source_group_message_id: messageId,
+          target_user_message_id: targetUserMessageId,
+          reaction: reaction || null
+        }
+      });
+      return { ok: true };
+    } catch (error) {
+      await recordEvent({
+        level: "error",
+        eventType: "reaction_sync_failed",
+        ticketId: row.ticket_id,
+        message: error instanceof Error ? error.message : String(error),
+        payload: {
+          reacted_by: "group_reaction_sync",
+          source_group_message_id: messageId,
+          target_user_message_id: targetUserMessageId,
+          reaction: reaction || null
+        }
+      });
+      throw error;
+    }
+  }
+
+  // User Private Chat -> Manager Group/Topic
+  const targetManagerMessageId = Number(row.manager_group_message_id || row.manager_topic_message_id || 0);
+  if (!targetManagerMessageId) return { ok: true, ignored: true };
 
   try {
-    const ticket = await getTicketById(row.ticket_id);
-    const userRow = await getUserById(ticket.user_id);
-
-    await setMessageReaction(runtime.botToken, Number(userRow.chat_id), targetUserMessageId, [{ type: "emoji", emoji: reaction }], { isBig: true });
+    await setMessageReaction(runtime.botToken, Number(runtime.managerGroupId), targetManagerMessageId, reactionPayload, { isBig: Boolean(reaction) });
     await recordEvent({
       eventType: "reaction_sync_success",
       ticketId: row.ticket_id,
       payload: {
-        reacted_by: "group_reaction_sync",
-        chat_id: Number(userRow.chat_id),
-        source_group_message_id: messageId,
-        target_user_message_id: targetUserMessageId,
-        reaction
+        reacted_by: "user_reaction_sync",
+        chat_id: Number(runtime.managerGroupId),
+        source_user_message_id: messageId,
+        target_manager_message_id: targetManagerMessageId,
+        reaction: reaction || null
       }
     });
     return { ok: true };
@@ -151,12 +187,10 @@ async function handleMessageReactionUpdate(update: any, runtime: RuntimeConfig) 
       ticketId: row.ticket_id,
       message: error instanceof Error ? error.message : String(error),
       payload: {
-        source_group_message_id: messageId,
-        target_user_message_id: targetUserMessageId,
-        reaction,
-        row_direction: row.direction || null,
-        row_telegram_message_id: row.telegram_message_id || null,
-        row_manager_group_message_id: row.manager_group_message_id || null
+        reacted_by: "user_reaction_sync",
+        source_user_message_id: messageId,
+        target_manager_message_id: targetManagerMessageId,
+        reaction: reaction || null
       }
     });
     throw error;
@@ -271,8 +305,22 @@ async function handlePrivateMessage(message: any, runtime: RuntimeConfig) {
     }));
   const isNewTicket = !existingOpenTicket;
   const managerMessage = await relayUserMessageToManagerGroup(message, ticket, runtime);
-  if (isNewTicket && supportOnline) {
-    void startWelcomeLoop(message.chat.id, runtime, ticket.id);
+  if (isNewTicket) {
+    if (supportOnline) {
+      void startWelcomeLoop(message.chat.id, runtime, ticket.id);
+    } else {
+      const offlineMsg = (await getSetting(SUPPORT_OFFLINE_MESSAGE_KEY)) || DEFAULT_SUPPORT_OFFLINE_MESSAGE;
+      const sent = await sendMessage(runtime.botToken, message.chat.id, offlineMsg).catch(() => null);
+      if (sent?.message_id) {
+        await insertMessage({
+          ticket_id: ticket.id,
+          direction: "admin_to_user",
+          telegram_message_id: sent.message_id,
+          text: offlineMsg,
+          payload: { source: "support_offline_notice" }
+        });
+      }
+    }
   }
 
   await insertMessage({
@@ -299,6 +347,25 @@ async function isSupportOnline() {
 }
 
 async function handleManagerGroupMessage(message: any, runtime: RuntimeConfig) {
+  const isAnonymousAdmin = message.from?.id === 1087968824 || message.sender_chat?.id === message.chat?.id;
+  if (message.from?.is_bot && !isAnonymousAdmin) {
+    return { ok: true, ignored: true, reason: "bot_message" };
+  }
+  if (
+    message.forum_topic_created ||
+    message.forum_topic_edited ||
+    message.forum_topic_closed ||
+    message.forum_topic_reopened ||
+    message.pinned_message ||
+    message.new_chat_members ||
+    message.left_chat_member ||
+    message.new_chat_title ||
+    message.new_chat_photo ||
+    message.delete_chat_photo
+  ) {
+    return { ok: true, ignored: true, reason: "service_message" };
+  }
+
   if (message.text?.startsWith("/close")) return handleCloseCommand(message);
   if (message.text?.startsWith("/reopen")) return handleReopenCommand(message);
   if (message.text?.startsWith("/delete")) return handleDeleteCommand(message, runtime);
@@ -324,7 +391,17 @@ async function handleManagerGroupMessage(message: any, runtime: RuntimeConfig) {
   const ticketRow = await getTicketById(original.ticket_id);
   const userRow = await getUserById(ticketRow.user_id);
 
-  const sent = await relayManagerReplyToUser(message, Number(userRow.chat_id), runtime, original.ticket_id);
+  let sent: any;
+  try {
+    sent = await relayManagerReplyToUser(message, Number(userRow.chat_id), runtime, original.ticket_id);
+  } catch (error) {
+    const errMsg = error instanceof Error ? error.message : String(error);
+    await sendMessage(runtime.botToken, message.chat.id, `⚠️ Không gửi được tới user: ${errMsg}`, {
+      replyToMessageId: message.message_id
+    }).catch(() => {});
+    await recordEvent({ level: "error", eventType: "admin_reply_failed", ticketId: original.ticket_id, message: errMsg });
+    return { ok: false, error: errMsg };
+  }
   const replyText = message.text ?? message.caption ?? "";
   await stopWelcomeLoop(original.ticket_id, runtime, Number(userRow.chat_id));
 
@@ -343,10 +420,41 @@ async function handleManagerGroupMessage(message: any, runtime: RuntimeConfig) {
 }
 
 async function handleTopicReply(message: any, runtime: RuntimeConfig, ticketRow: any) {
+  const replyText = String(message.text ?? message.caption ?? "");
+  const trimmed = replyText.trimStart();
+  if (trimmed.startsWith("#") || trimmed.startsWith("!")) {
+    await recordEvent({
+      eventType: "internal_note",
+      ticketId: ticketRow.id,
+      payload: { text: replyText.slice(0, 200) }
+    });
+    return { ok: true, internal_note: true };
+  }
+
+  if (String(ticketRow.status || "").toLowerCase() === "closed") {
+    await sendMessage(
+      runtime.botToken,
+      message.chat.id,
+      "⚠️ Ticket đã đóng. Dùng /reopen để mở lại trước khi trả lời.",
+      { messageThreadId: message.message_thread_id, replyToMessageId: message.message_id }
+    ).catch(() => {});
+    return { ok: true, ignored: true, reason: "ticket_closed" };
+  }
+
   const userRow = await getUserById(ticketRow.user_id);
 
-  const sent = await relayManagerReplyToUser(message, Number(userRow.chat_id), runtime, ticketRow.id);
-  const replyText = message.text ?? message.caption ?? "";
+  let sent: any;
+  try {
+    sent = await relayManagerReplyToUser(message, Number(userRow.chat_id), runtime, ticketRow.id);
+  } catch (error) {
+    const errMsg = error instanceof Error ? error.message : String(error);
+    await sendMessage(runtime.botToken, message.chat.id, `⚠️ Không gửi được tới user: ${errMsg}`, {
+      messageThreadId: message.message_thread_id,
+      replyToMessageId: message.message_id
+    }).catch(() => {});
+    await recordEvent({ level: "error", eventType: "admin_reply_failed", ticketId: ticketRow.id, message: errMsg });
+    return { ok: false, error: errMsg };
+  }
   await stopWelcomeLoop(ticketRow.id, runtime, Number(userRow.chat_id));
 
   await insertMessage({
@@ -631,7 +739,7 @@ export function isMissingForumTopicError(error: unknown) {
 }
 
 export async function createOrReplaceForumTopic(ticket: any, fullName: string, runtime: RuntimeConfig, reason: string) {
-  const topicIdLabel = String(ticket.ticket_no || ticket.id || "TICKET");
+  const topicIdLabel = String(ticket.telegram_user_id || ticket.ticket_no || ticket.id || "TICKET");
   const topicName = (ticket.manager_topic_name || `${fullName} - ${topicIdLabel}`).slice(0, 128);
   try {
     const created = await createForumTopic(runtime.botToken, runtime.managerGroupId, topicName, { iconColor: DEFAULT_FORUM_TOPIC_COLOR });
@@ -746,6 +854,7 @@ async function startWelcomeLoop(
   activeWelcomeTimers.set(ticketId, state);
 
   const sendOnce = async () => {
+    void sendChatAction(runtime.botToken, chatId, "typing").catch(() => {});
     const sent = await sendMessage(runtime.botToken, chatId, template);
     state.messageId = sent.message_id;
     await insertMessage({
@@ -782,6 +891,7 @@ async function startWelcomeLoop(
         await sleep(intervalSeconds * 1000);
         if (state.cancelled || !state.messageId) return;
         const frame = frames[i % frames.length];
+        void sendChatAction(runtime.botToken, chatId, "typing").catch(() => {});
         await recordEvent({
           eventType: "welcome_effect_tick",
           ticketId,
@@ -878,6 +988,8 @@ async function relayManagerReplyToUser(message: any, userChatId: number, runtime
     staff_name: String(supportStaffName),
     text: String(replyText)
   });
+  await sendChatAction(runtime.botToken, Number(userChatId), "typing").catch(() => {});
+  await sleep(500);
   if (message.text) {
     return sendMessage(runtime.botToken, Number(userChatId), formattedReply);
   }

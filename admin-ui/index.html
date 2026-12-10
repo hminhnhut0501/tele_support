@@ -1142,16 +1142,16 @@
               <div class="form-grid">
                 <div class="field wide">
                   <label for="managerMessageTemplate">Template gửi vào Manager Group</label>
-                  <textarea id="managerMessageTemplate"></textarea>
+                  <textarea id="managerMessageTemplate" oninput="renderLiveTemplatePreview()"></textarea>
                   <small>Biến: {ticket_no}, {subject}, {full_name}, {username}, {user_id}, {chat_id}, {message}, {reply_hint}</small>
                 </div>
                 <div class="field">
                   <label for="supportStaffName">Tên nhân viên mặc định khi reply</label>
-                  <input id="supportStaffName" placeholder="Khải Hoàn" />
+                  <input id="supportStaffName" placeholder="Khải Hoàn" oninput="renderLiveTemplatePreview()" />
                 </div>
                 <div class="field">
                   <label for="supportReplyTemplate">Template trả lời user ({staff_name}, {text})</label>
-                  <textarea id="supportReplyTemplate"></textarea>
+                  <textarea id="supportReplyTemplate" oninput="renderLiveTemplatePreview()"></textarea>
                 </div>
               </div>
               <div class="actions">
@@ -1213,7 +1213,8 @@
       settings: 'Cài đặt hệ thống',
       logs: 'Nhật ký hệ thống'
     };
-    const defaultManagerMessageTemplate = `{ticket_no}\nNew support message\nFrom: {full_name}\nSubject: {subject}\nUser ID: {user_id}\nChat ID: {chat_id}\n\n{message}\n\n{reply_hint}`;
+    const defaultManagerMessageTemplate = `📩 {full_name} ({username}) · {ticket_no}\n🏷 {subject} · ID: {user_id}\n\n{message}`;
+    const defaultSupportReplyTemplate = `👤 {staff_name}\n\n{text}`;
     const templatePreviewValues = {
       ticket_no: 'T20260611141702',
       subject: 'Mua gói: premium',
@@ -1454,7 +1455,7 @@
       $('supportOfflineMessage').value = d.supportOfflineMessage || 'Hiện tại nhân viên đang bận. Vui lòng để lại lời nhắn, bot sẽ ghi nhận và phản hồi sớm nhất có thể.';
       $('managerMessageTemplate').value = d.managerMessageTemplate || defaultManagerMessageTemplate;
       $('supportStaffName').value = d.supportStaffName || '';
-      $('supportReplyTemplate').value = (typeof d.supportReplyTemplate === 'string' && d.supportReplyTemplate.length) ? d.supportReplyTemplate : '👤 {staff_name}\n\nSupport reply:\n{text}';
+      $('supportReplyTemplate').value = (typeof d.supportReplyTemplate === 'string' && d.supportReplyTemplate.length) ? d.supportReplyTemplate : defaultSupportReplyTemplate;
       $('welcomeMessageTemplate').value = d.welcomeMessageTemplate || '⏳Đang kết nối với nhân viên hổ trợ...';
       $('welcomeFinalTemplate').value = d.welcomeFinalTemplate || '✅Đã kết nối với nhân viên hỗ trợ.\n👤 Nhân viên: {staff_name}\n💬 Nhân viên sẽ phản hồi ngay khi sẵn sàng.';
       $('welcomeStaffNames').value = d.welcomeStaffNames || 'Minh Nhựt\nCún Support\nAn Nhiên\nHà My\nKhải Hoàn';
@@ -1614,24 +1615,38 @@
       await previewMessageTemplate({ silent: true });
     }
 
+    function renderLiveTemplatePreview(groupPreviewText) {
+      const groupText = typeof groupPreviewText === 'string'
+        ? groupPreviewText
+        : String($('managerMessageTemplate').value || defaultManagerMessageTemplate)
+            .replace(/\{([a-zA-Z0-9_]+)\}/g, (m, k) => templatePreviewValues[k] ?? m);
+      const staff = $('supportStaffName').value.trim() || 'Khải Hoàn';
+      const replyTpl = String($('supportReplyTemplate').value || defaultSupportReplyTemplate);
+      const replyText = replyTpl
+        .replace(/\{staff_name\}/g, staff)
+        .replace(/\{text\}/g, 'Chào bạn, mình đã kiểm tra và hỗ trợ xong cho bạn nhé!');
+      $('messageTemplatePreview').textContent =
+        `[Tin vào Manager Group]\n${groupText}\n\n────────────────────────\n\n[Tin trả lời User]\n${replyText}`;
+    }
+
     async function previewMessageTemplate(options = {}) {
       try {
         const data = await api('/admin-api/settings/message-template/preview', {
           method: 'POST',
           body: JSON.stringify({ managerMessageTemplate: $('managerMessageTemplate').value })
         });
-        $('messageTemplatePreview').textContent = data.data.preview;
+        renderLiveTemplatePreview(data.data.preview);
       } catch (e) {
-        $('messageTemplatePreview').textContent = String($('managerMessageTemplate').value || defaultManagerMessageTemplate)
-          .replace(/\{([a-zA-Z0-9_]+)\}/g, (m, k) => templatePreviewValues[k] ?? m);
+        renderLiveTemplatePreview();
         if (!options.silent) toast(e.message);
       }
     }
 
     async function resetMessageTemplate() {
       const data = await api('/admin-api/settings/message-template/reset', { method: 'POST', body: '{}' });
-      $('managerMessageTemplate').value = data.data.managerMessageTemplate;
-      toast('Đã khôi phục mặc định');
+      $('managerMessageTemplate').value = data.data.managerMessageTemplate || defaultManagerMessageTemplate;
+      $('supportReplyTemplate').value = data.data.supportReplyTemplate || defaultSupportReplyTemplate;
+      toast('Đã khôi phục mẫu tin gọn mặc định');
       await previewMessageTemplate({ silent: true });
     }
 

@@ -10,7 +10,7 @@ import { closeTicket, countEvents, countTickets, getMessageById, getSettings, ge
 import { deleteMessage, getChat, getChatMember, getMe, getWebhookInfo, sendMessage, setMessageReaction, setWebhook, TelegramApiError } from "./lib/telegram.js";
 import { getRuntimeConfig } from "./runtime-config.js";
 import { getTelegramWebhookSecret } from "./webhook-secret.js";
-import { DEFAULT_MANAGER_MESSAGE_TEMPLATE, renderManagerMessageTemplate } from "./message-template.js";
+import { DEFAULT_MANAGER_MESSAGE_TEMPLATE, DEFAULT_SUPPORT_REPLY_TEMPLATE, renderManagerMessageTemplate } from "./message-template.js";
 
 const ADMIN_SECRET_PLACEHOLDER = "ADMIN_SECRET";
 const BOT_TOKEN_PLACEHOLDER = "BOT_TOKEN mới nếu muốn đổi";
@@ -268,7 +268,7 @@ app.get("/admin-api/settings", async (request, reply) => {
       botTokens: storedTokens || storedToken || env.BOT_TOKEN || "",
       managerGroupId: storedManagerGroupId || (env.MANAGER_GROUP_ID != null ? String(env.MANAGER_GROUP_ID) : ""),
       managerMessageTemplate: storedMessageTemplate || DEFAULT_MANAGER_MESSAGE_TEMPLATE,
-      supportReplyTemplate: storedSupportReplyTemplate || "👤 {staff_name}\n\nSupport reply:\n{text}",
+      supportReplyTemplate: storedSupportReplyTemplate || DEFAULT_SUPPORT_REPLY_TEMPLATE,
       welcomeMessageTemplate: storedWelcomeTemplate || DEFAULT_WELCOME_MESSAGE_TEMPLATE,
       welcomeFinalTemplate: storedWelcomeFinalTemplate || "✅Đã kết nối với nhân viên hỗ trợ.\n👤 Nhân viên: {staff_name}\n💬 Nhân viên sẽ phản hồi ngay khi sẵn sàng.",
       welcomeEnabled: storedWelcomeEnabled ? storedWelcomeEnabled === "true" : true,
@@ -384,8 +384,15 @@ app.post("/admin-api/settings", async (request, reply) => {
 app.post("/admin-api/settings/message-template/reset", async (request, reply) => {
   if (!requireAdmin(request, reply)) return;
   await setSetting("MANAGER_MESSAGE_TEMPLATE", DEFAULT_MANAGER_MESSAGE_TEMPLATE);
+  await setSetting("SUPPORT_REPLY_TEMPLATE", DEFAULT_SUPPORT_REPLY_TEMPLATE);
   await recordEvent({ eventType: "message_template_reset", payload: { source: "admin_panel" } });
-  return { ok: true, data: { managerMessageTemplate: DEFAULT_MANAGER_MESSAGE_TEMPLATE } };
+  return {
+    ok: true,
+    data: {
+      managerMessageTemplate: DEFAULT_MANAGER_MESSAGE_TEMPLATE,
+      supportReplyTemplate: DEFAULT_SUPPORT_REPLY_TEMPLATE
+    }
+  };
 });
 
 app.post("/admin-api/settings/welcome-template/reset", async (request, reply) => {
