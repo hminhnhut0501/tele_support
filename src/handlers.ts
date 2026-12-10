@@ -1,3 +1,4 @@
+import { waitUntil } from "@vercel/functions";
 import { supabase } from "./lib/supabase.js";
 import {
   closeTicket,
@@ -43,7 +44,24 @@ const SUPPORT_ONLINE_KEY = "SUPPORT_ONLINE";
 const SUPPORT_ONLINE_UNTIL_KEY = "SUPPORT_ONLINE_UNTIL";
 const SUPPORT_OFFLINE_MESSAGE_KEY = "SUPPORT_OFFLINE_MESSAGE";
 const DEFAULT_SUPPORT_OFFLINE_MESSAGE = "Hiện tại nhân viên đang bận. Vui lòng để lại lời nhắn, bot sẽ ghi nhận và phản hồi sớm nhất có thể.";
-const activeWelcomeTimers = new Map<string, { timeoutIds: NodeJS.Timeout[]; messageId?: number; chatId: number }>();
+const activeWelcomeTimers = new Map<string, { cancelled: boolean; messageId?: number; chatId: number }>();
+
+function sleep(ms: number) {
+  return new Promise<void>((resolve) => setTimeout(resolve, ms));
+}
+
+async function hasWelcomeLoopStopped(ticketId: string, startedAtMs: number): Promise<boolean> {
+  try {
+    const events = await listEvents(ticketId, 10);
+    return events.some((event) => {
+      if (event.event_type !== "welcome_stopped" && event.event_type !== "welcome_effect_final") return false;
+      const createdMs = event.created_at ? new Date(event.created_at).getTime() : 0;
+      return createdMs >= startedAtMs - 1000;
+    });
+  } catch {
+    return false;
+  }
+}
 const DEFAULT_FORUM_TOPIC_COLOR = 0x6FB9F0;
 const SUPPORT_INBOX_MODE_KEY = "SUPPORT_INBOX_MODE";
 const SUPPORT_INBOX_MODE_GROUP = "group";
@@ -777,10 +795,10 @@ async function startWelcomeLoop(
   const staffName = staffNames[Math.floor(Math.random() * staffNames.length)] || "Nhân viên";
   const existing = activeWelcomeTimers.get(ticketId);
   if (existing) {
-    for (const timeoutId of existing.timeoutIds) clearTimeout(timeoutId);
+    existing.cancelled = true;
   }
 
-  const state = { timeoutIds: [] as NodeJS.Timeout[], messageId: undefined as number | undefined, chatId };
+  const state = { cancelled: false, messageId: undefined as number | undefined, chatId };
   activeWelcomeTimers.set(ticketId, state);
 
   const sendOnce = async () => {
@@ -797,6 +815,7 @@ async function startWelcomeLoop(
 
   await sendOnce();
 
+  const startedAtMs = Date.now();
   const finalText = finalTemplate.replace(/\{staff_name\}/g, staffName);
   await recordEvent({
     eventType: "welcome_started",
@@ -812,74 +831,105 @@ async function startWelcomeLoop(
   });
   const frames = buildWelcomeFrames(template, effectPreset, customFramesRaw);
   const tickCount = Math.max(1, Math.floor(durationSeconds / intervalSeconds));
-  for (let i = 1; i < tickCount; i += 1) {
-    const frame = frames[i % frames.length];
-    const timeoutId = setTimeout(() => {
-      if (!state.messageId) return;
-      void recordEvent({
-        eventType: "welcome_effect_tick",
-        ticketId,
-        payload: { tick: i, frame_preview: frame.slice(0, 120), duration_seconds: durationSeconds, interval_seconds: intervalSeconds }
-      });
-      void editMessageText(runtime.botToken, chatId, state.messageId, frame).catch((error) => {
-        console.error("failed to edit welcome message", error);
-      });
-    }, i * intervalSeconds * 1000);
-    state.timeoutIds.push(timeoutId);
-  }
-  const finalTimeoutId = setTimeout(() => {
-    if (!state.messageId) return;
-    void recordEvent({
-      eventType: options.finalEventType || "welcome_effect_final",
-      ticketId,
-      payload: { duration_seconds: durationSeconds, final_preview: finalText.slice(0, 120), state: options.finalState || "final" }
-    });
-    void editMessageText(runtime.botToken, chatId, state.messageId, finalText).catch((error) => {
-      console.error("failed to finalize welcome message", error);
-    });
-    void insertMessage({
-      ticket_id: ticketId,
-      direction: "admin_to_user",
-      telegram_message_id: state.messageId,
-      text: finalText,
-      payload: { source: "welcome_loop", state: options.finalState || "final" }
-    }).catch((error) => {
-      console.error("failed to persist final welcome message", error);
-    });
-  }, durationSeconds * 1000);
-  state.timeoutIds.push(finalTimeoutId);
 
-  const cleanupId = setTimeout(() => {
-    const current = activeWelcomeTimers.get(ticketId);
-    if (current) {
-      for (const timeoutId of current.timeoutIds) clearTimeout(timeoutId);
-      activeWelcomeTimers.delete(ticketId);
-    }
-  }, durationSeconds * 1000 + 1000);
-  state.timeoutIds.push(cleanupId);
-}
-
-async function stopWelcomeLoop(ticketId: string, runtime: RuntimeConfig, userChatId?: number) {
-  const state = activeWelcomeTimers.get(ticketId);
-  if (!state) return;
-  for (const timeoutId of state.timeoutIds) clearTimeout(timeoutId);
-  activeWelcomeTimers.delete(ticketId);
-  const finalChatId = userChatId ?? state.chatId;
-  if (state.messageId && Number.isFinite(finalChatId)) {
+  const runWelcomeSequence = async () => {
     try {
-      const finalTemplate = (await getSetting(WELCOME_FINAL_TEMPLATE_KEY)) || DEFAULT_WELCOME_FINAL_TEMPLATE;
-      const finalText = finalTemplate.replace(/\{staff_name\}/g, String((await getConfiguredSupportStaffName()) || "Support"));
-      await editMessageText(runtime.botToken, finalChatId, state.messageId, finalText);
+      for (let i = 1; i < tickCount; i += 1) {
+        await sleep(intervalSeconds * 1000);
+        if (state.cancelled || !state.messageId) return;
+        if (await hasWelcomeLoopStopped(ticketId, startedAtMs)) {
+          state.cancelled = true;
+          return;
+        }
+        const frame = frames[i % frames.length];
+        await recordEvent({
+          eventType: "welcome_effect_tick",
+          ticketId,
+          payload: { tick: i, frame_preview: frame.slice(0, 120), duration_seconds: durationSeconds, interval_seconds: intervalSeconds }
+        });
+        await editMessageText(runtime.botToken, chatId, state.messageId, frame).catch((error) => {
+          console.error("failed to edit welcome message", error);
+        });
+      }
+
+      const remainingMs = Math.max(0, startedAtMs + durationSeconds * 1000 - Date.now());
+      if (remainingMs > 0) {
+        await sleep(remainingMs);
+      }
+      if (state.cancelled || !state.messageId) return;
+      if (await hasWelcomeLoopStopped(ticketId, startedAtMs)) {
+        state.cancelled = true;
+        return;
+      }
+
+      await recordEvent({
+        eventType: options.finalEventType || "welcome_effect_final",
+        ticketId,
+        payload: { duration_seconds: durationSeconds, final_preview: finalText.slice(0, 120), state: options.finalState || "final" }
+      });
+      await editMessageText(runtime.botToken, chatId, state.messageId, finalText).catch((error) => {
+        console.error("failed to finalize welcome message", error);
+      });
       await insertMessage({
         ticket_id: ticketId,
         direction: "admin_to_user",
         telegram_message_id: state.messageId,
         text: finalText,
-        payload: { source: "welcome_loop", state: "final" }
+        payload: { source: "welcome_loop", state: options.finalState || "final" }
+      }).catch((error) => {
+        console.error("failed to persist final welcome message", error);
       });
-    } catch (error) {
-      console.error("failed to finalize welcome message", error);
+    } finally {
+      if (activeWelcomeTimers.get(ticketId) === state) {
+        activeWelcomeTimers.delete(ticketId);
+      }
     }
+  };
+
+  waitUntil(runWelcomeSequence());
+}
+
+async function stopWelcomeLoop(ticketId: string, runtime: RuntimeConfig, userChatId?: number) {
+  const state = activeWelcomeTimers.get(ticketId);
+  if (state) {
+    state.cancelled = true;
+    activeWelcomeTimers.delete(ticketId);
+  }
+
+  let messageId = state?.messageId;
+  const finalChatId = userChatId ?? state?.chatId;
+
+  if (!messageId) {
+    const recentMessages = await listMessages(ticketId, 20);
+    const hasFinalized = recentMessages.some((m: any) => m.payload?.source === "welcome_loop" && m.payload?.state === "final");
+    if (hasFinalized) return;
+    const connectingMsg = recentMessages.find((m: any) => m.payload?.source === "welcome_loop" && m.payload?.state === "connecting" && m.telegram_message_id);
+    if (connectingMsg) {
+      messageId = Number(connectingMsg.telegram_message_id);
+    }
+  }
+
+  if (!messageId || !Number.isFinite(finalChatId)) return;
+
+  await recordEvent({
+    eventType: "welcome_stopped",
+    ticketId,
+    payload: { message_id: messageId }
+  }).catch(() => {});
+
+  try {
+    const finalTemplate = (await getSetting(WELCOME_FINAL_TEMPLATE_KEY)) || DEFAULT_WELCOME_FINAL_TEMPLATE;
+    const finalText = finalTemplate.replace(/\{staff_name\}/g, String((await getConfiguredSupportStaffName()) || "Support"));
+    await editMessageText(runtime.botToken, finalChatId as number, messageId, finalText);
+    await insertMessage({
+      ticket_id: ticketId,
+      direction: "admin_to_user",
+      telegram_message_id: messageId,
+      text: finalText,
+      payload: { source: "welcome_loop", state: "final" }
+    });
+  } catch (error) {
+    console.error("failed to finalize welcome message", error);
   }
 }
 

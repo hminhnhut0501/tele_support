@@ -310,7 +310,7 @@
             <div class="settings-grid">
               <div class="settings-field wide">
                 <label>Render backend URL</label>
-                <input id="backendUrl" placeholder="https://your-render-backend.onrender.com" />
+                <input id="backendUrl" placeholder="Mặc định dùng cùng domain hiện tại" />
                 <small>URL backend chạy trên Render. Nếu đã cố định bằng config Vercel thì chỉ cần giữ nguyên.</small>
               </div>
               <div class="settings-field wide">
@@ -588,7 +588,7 @@ function remainingMinutes(untilValue){
   const diff = Math.ceil((untilMs - Date.now()) / 60000);
   return diff > 0 ? String(diff) : '';
 }
-const backend = () => (($('backendUrl')?.value || configuredBackendUrl || localStorage.getItem('teleSupportBackendUrl') || '').trim().replace(/\/$/, ''));
+const backend = () => (($('backendUrl')?.value || configuredBackendUrl || localStorage.getItem('teleSupportBackendUrl') || window.location.origin || '').trim().replace(/\/$/, ''));
 const secret = () => (($('adminSecret')?.value || localStorage.getItem('teleSupportAdminSecret') || '').trim());
 const configuredBackendUrl = String(window.__TELE_SUPPORT_CONFIG__?.backendUrl || '').trim().replace(/\/$/, '');
 const AUTO_REFRESH_MS = 180000;
@@ -1424,7 +1424,7 @@ async function loadInitial(){
     toast(e.message);
   }
 }
-$('backendUrl').value=configuredBackendUrl || localStorage.getItem('teleSupportBackendUrl') || '';
+$('backendUrl').value=configuredBackendUrl || localStorage.getItem('teleSupportBackendUrl') || window.location.origin || '';
 $('adminSecret').value=localStorage.getItem('teleSupportAdminSecret')||'';
 toggleConnectionReadonly(Boolean(backend() && secret()));
 if(backend()&&secret()) loadInitial();

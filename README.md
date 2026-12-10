@@ -44,6 +44,28 @@ npm test
 
 Run [`supabase/schema.sql`](./supabase/schema.sql) in your Supabase SQL editor.
 
+## Vercel + Supabase (All-in-One)
+
+Deploy the entire repo (backend API, Telegram webhook, Vercel Cron, and Admin UI) directly to Vercel from the repository root (`/`):
+
+- Framework preset: `Other` (uses root [`vercel.json`](./vercel.json))
+- Build command: `npm run vercel-build`
+- Output directory: `public`
+- Environment variables on Vercel:
+  - `BOT_TOKEN`: Telegram BotFather token
+  - `TELEGRAM_WEBHOOK_SECRET`: random secret used by Telegram webhook
+  - `MANAGER_GROUP_ID`: Telegram manager group id (usually starts with `-100`)
+  - `SUPABASE_URL`: Supabase project URL
+  - `SUPABASE_SERVICE_ROLE_KEY`: Supabase service role key (server-side only)
+  - `ADMIN_SECRET`: password/secret for admin panel and admin APIs (minimum 12 chars)
+  - `SETUP_SECRET` (optional): secret for `/telegram/set-webhook`
+  - `CRON_SECRET` (optional): secret sent by Vercel Cron to `/api/cron/cleanup-topics`
+  - `PUBLIC_BASE_URL` (optional): auto-detected from `VERCEL_PROJECT_PRODUCTION_URL` / `VERCEL_URL` / request host if omitted
+
+After deploying:
+- Open `https://<your-vercel-domain>/` for the Admin Dashboard (Backend URL automatically defaults to the same Vercel domain).
+- Enter `ADMIN_SECRET` and click `Set webhook` (or call `POST /telegram/set-webhook`).
+
 ## Render
 
 Deploy with [`render.yaml`](./render.yaml). After deploy, call:
