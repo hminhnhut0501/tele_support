@@ -5,1431 +5,1930 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Tele Support Control</title>
   <style>
-    :root{
-      color-scheme:light;--bg:#f3f5f7;--panel:#fff;--panel-soft:#f8fafb;--line:#e5eaf0;
-      --text:#172033;--muted:#667085;--accent:#0d6b5d;--accent-dark:#084f45;--good:#067647;
-      --warn:#b54708;--danger:#b42318;--ink:#101828;--blue:#2563eb;
+    :root {
+      color-scheme: dark;
+      --bg: #0c0e14;
+      --glass: rgba(18, 22, 34, 0.76);
+      --glass-strong: rgba(15, 19, 30, 0.92);
+      --surface: rgba(255, 255, 255, 0.04);
+      --surface-hover: rgba(255, 255, 255, 0.075);
+      --border: rgba(255, 255, 255, 0.08);
+      --border-strong: rgba(255, 255, 255, 0.14);
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --dim: #64748b;
+      --sky: #38bdf8;
+      --sky-dark: #0284c7;
+      --indigo: #6366f1;
+      --good: #34d399;
+      --warn: #fbbf24;
+      --danger: #fb7185;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      --sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     }
-    *{box-sizing:border-box}
-    .hidden{display:none!important}
-    body{margin:0;background:var(--bg);color:var(--text);font-family:Arial,Helvetica,sans-serif;min-height:100vh}
-    button,input,textarea{font:inherit}button{border:0;cursor:pointer}button:disabled{cursor:not-allowed;opacity:.65}
-    .app{display:grid;grid-template-columns:260px minmax(0,1fr);min-height:100vh}
-    .side{background:#111827;color:#f9fafb;padding:22px 16px;display:flex;flex-direction:column;gap:16px;position:sticky;top:0;height:100vh;overflow:auto}
-    .brand{font-size:21px;font-weight:800;line-height:1.15}.brand span{display:block;color:#d0d5dd;font-size:13px;font-weight:700;margin-top:5px}
-    .side-status{align-items:center;background:#1f2937;border:1px solid rgba(255,255,255,.1);border-radius:8px;color:#d0d5dd;display:flex;font-size:13px;gap:8px;min-height:38px;padding:8px 10px}
-    .dot{border-radius:999px;display:inline-block;height:9px;width:9px}.dot.ok{background:#12b76a}.dot.bad{background:#f04438}.dot.warn{background:#f79009}
-    .hint{color:#d0d5dd;font-size:13px;line-height:1.45}
-    .box{background:#1f2937;border:1px solid rgba(255,255,255,.1);border-radius:8px;padding:12px;display:grid;gap:9px}
-    .box.hidden{display:none}
-    .nav{display:grid;gap:7px}.nav button{align-items:center;background:transparent;border-radius:7px;color:#d0d5dd;display:flex;font-weight:800;gap:10px;min-height:42px;padding:10px 12px;text-align:left}.nav button.active,.nav button:hover{background:#263244;color:#fff}
-    .header-meta{align-items:center;display:flex;gap:10px;flex-wrap:nowrap;justify-content:space-between;width:100%}
-    .header-left,.header-right{align-items:center;display:flex;gap:10px;flex-wrap:nowrap;min-width:0}
-    .header-left{justify-content:flex-start}
-    .header-right{justify-content:flex-end;margin-left:auto}
-    .pill{align-items:center;background:#eef2f7;border:1px solid var(--line);border-radius:999px;color:var(--text);display:inline-flex;font-size:12px;font-weight:800;gap:6px;min-height:30px;padding:4px 10px}
-    .pill.good{background:#ecfdf3;border-color:#abefc6;color:var(--good)}
-    .pill.bad{background:#fef3f2;border-color:#fecdca;color:var(--danger)}
-    .support-stack{display:flex;gap:8px;align-items:center;flex-wrap:nowrap}
-    .status-banner{align-self:stretch;display:grid;gap:6px;border-radius:18px;border:1px solid transparent;min-width:260px;padding:14px 16px;position:relative;overflow:hidden}
-    .status-banner::before{content:"";position:absolute;inset:0;opacity:.14;pointer-events:none;background:radial-gradient(circle at 20% 20%, rgba(255,255,255,.35), transparent 35%), linear-gradient(135deg, rgba(255,255,255,.08), transparent 55%)}
-    .status-banner.online{background:linear-gradient(135deg,#0f5132,#046c4e);border-color:#15803d;color:#eafff3;animation:onlinePulse 3.6s ease-in-out infinite}
-    .status-banner.offline{background:linear-gradient(135deg,#7f1d1d,#4c1d95);border-color:#dc2626;color:#fff5f5;animation:offlinePulse 4.5s ease-in-out infinite}
-    .status-banner strong{font-size:20px;letter-spacing:.04em}
-    .status-banner span{font-size:13px;font-weight:800;opacity:.92}
-    .status-switch{display:flex;align-items:center;gap:10px;background:#111827;border:1px solid rgba(255,255,255,.08);border-radius:999px;padding:8px 12px}
-    .status-switch .label{font-size:12px;font-weight:900;letter-spacing:.06em;color:#d1d5db}
-    .switch{position:relative;display:inline-flex;align-items:center;width:56px;height:30px}
-    .switch input{opacity:0;width:0;height:0}
-    .slider{position:absolute;inset:0;cursor:pointer;background:#374151;border-radius:999px;transition:.2s ease}
-    .slider:before{content:"";position:absolute;height:22px;width:22px;left:4px;top:4px;background:white;border-radius:50%;transition:.2s ease;box-shadow:0 1px 2px rgba(0,0,0,.25)}
-    .switch input:checked + .slider{background:#0f766e}
-    .switch input:checked + .slider:before{transform:translateX(26px)}
-    .time-control{display:flex;align-items:center;gap:8px;min-width:0;max-width:none;flex-wrap:nowrap}
-    .time-control input{background:#fff;border:1px solid var(--line);border-radius:10px;padding:9px 10px;width:86px;min-width:86px}
-    .support-menu-actions{display:flex;gap:8px;flex-wrap:nowrap;align-items:center}
-    .support-menu-actions .btn{min-width:52px;padding-left:8px;padding-right:8px}
-    @keyframes onlinePulse{0%,100%{transform:translateY(0);box-shadow:0 0 0 0 rgba(16,185,129,.18)}50%{transform:translateY(-1px);box-shadow:0 0 0 10px rgba(16,185,129,.06)}}
-    @keyframes offlinePulse{0%,100%{transform:translateY(0);box-shadow:0 0 0 0 rgba(239,68,68,.12)}50%{transform:translateY(-1px);box-shadow:0 0 0 10px rgba(239,68,68,.05)}}
-    .mini-card{background:#fff;border:1px solid var(--line);border-radius:8px;display:grid;gap:6px;padding:12px}
-    .mini-card strong{font-size:13px}
-    .mini-card span{color:var(--muted);font-size:12px;line-height:1.35}
-    label{font-size:12px;font-weight:800;color:#d0d5dd}
-    input,textarea{width:100%;border:1px solid var(--line);background:#fff;border-radius:7px;color:var(--text);min-height:40px;outline:none;padding:9px 11px}
-    input:focus,textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(13,107,93,.12)}
-    .side input{background:#111827;border-color:rgba(255,255,255,.16);color:#fff}.side input::placeholder{color:#98a2b3}
-    textarea{min-height:112px;resize:vertical}
-    .btn{align-items:center;background:var(--accent);border-radius:7px;color:#fff;display:inline-flex;font-weight:800;gap:8px;justify-content:center;min-height:39px;padding:8px 13px}
-    .btn:hover{background:var(--accent-dark)}.btn.secondary{background:#eef2f6;color:var(--text)}.btn.secondary:hover,.btn.ghost:hover{background:#dfe6ee}
-    .btn.ghost{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.14);color:#f9fafb}.btn.warn{background:#fffaeb;color:var(--warn)}.btn.danger{background:#fef3f2;border:1px solid #fecdca;color:var(--danger)}
-    .btn.small{font-size:12px;min-height:32px;padding:6px 9px}
-    .main{background:var(--bg);padding:24px 28px;display:grid;gap:18px;align-content:start}
-    .screen{display:grid;gap:18px}.screen.hidden{display:none}
-    .hero{align-items:center;display:flex;gap:16px;justify-content:space-between}
-    h1,h2,h3,p{margin:0}h1{font-size:26px;line-height:1.2}h2{font-size:16px}
-    .muted{color:var(--muted);font-size:14px;line-height:1.45}
-    .top-meta{align-items:center;display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end}
-    .status-pill{align-items:center;background:#fff;border:1px solid var(--line);border-radius:999px;color:var(--muted);display:inline-flex;font-size:13px;font-weight:800;gap:7px;min-height:34px;padding:6px 11px}
-    .metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
-    .metric{background:var(--panel);border:1px solid var(--line);border-radius:8px;min-height:96px;overflow:hidden;padding:14px 16px 12px;position:relative;box-shadow:0 1px 2px rgba(16,24,40,.04)}
-    .metric::before{content:"";height:3px;inset:0 0 auto 0;position:absolute;background:linear-gradient(90deg,var(--accent),#14b8a6)}
-    .metric small{display:block;color:var(--muted);font-size:13px}.metric strong{display:block;color:var(--ink);font-size:28px;font-weight:800;margin-top:7px}.metric span{color:var(--muted);display:block;font-size:12px;margin-top:5px}
-    .grid{display:grid;grid-template-columns:390px minmax(0,1fr);gap:16px;align-items:start}
-    .panel{background:var(--panel);border:1px solid var(--line);border-radius:8px;box-shadow:0 1px 2px rgba(16,24,40,.04);overflow:hidden}
-    .panel-head{align-items:center;background:#fbfcfd;border-bottom:1px solid var(--line);display:flex;gap:16px;justify-content:space-between;padding:15px 16px}
-    .panel-body{padding:16px}.filters{display:grid;gap:12px;padding:14px 16px;border-bottom:1px solid var(--line)}
-    .tabs{display:grid;gap:8px;grid-template-columns:repeat(3,minmax(0,1fr))}
-    .tab{background:#f2f5f8;border:1px solid transparent;border-radius:7px;color:var(--text);font-weight:800;min-height:40px;padding:9px 10px}
-    .tab.active,.tab:hover{background:var(--accent);border-color:var(--accent);color:#fff}
-    .tickets{display:grid;gap:8px;max-height:650px;overflow:auto;padding:14px 16px}
-    .ticket{background:#fff;border:1px solid var(--line);border-radius:8px;color:var(--text);cursor:pointer;display:grid;gap:6px;padding:11px 12px;text-align:left;transition:background .12s ease,border-color .12s ease}
-    .ticket:hover,.ticket.active{background:#eef6f3;border-color:#9ed5c8}
-    .ticket:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(13,107,93,.12);outline:none}
-    .row{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap}
-    .badge{align-items:center;border-radius:999px;display:inline-flex;font-size:12px;font-weight:800;line-height:1;min-height:25px;padding:3px 9px;text-transform:uppercase;white-space:nowrap}
-    .badge.open{background:#ecfdf3;color:var(--good)}.badge.closed{background:#eef2f7;color:#5b6472}
-    .conversation{display:grid;gap:12px}
-    .msg{background:#fff;border:1px solid var(--line);border-radius:8px;padding:12px 14px}.msg.user{border-left:3px solid var(--blue)}.msg.admin{border-left:3px solid var(--good)}
-    .msg-head{display:flex;justify-content:space-between;color:var(--muted);font-size:12px;margin-bottom:7px}
-    .msg-body{white-space:pre-wrap;line-height:1.55}
-    .msg-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
-    .actions{display:flex;gap:9px;flex-wrap:wrap}
-    .empty{background:var(--panel-soft);border:1px solid #eef2f6;border-radius:8px;color:var(--muted);font-weight:700;line-height:1.45;margin:16px;padding:18px;text-align:center}
-    .empty strong{color:var(--text);display:block;margin-bottom:5px}
-    .checklist{display:grid;gap:7px;margin-top:2px}.check-row{align-items:center;color:#d0d5dd;display:flex;font-size:13px;gap:8px;justify-content:space-between}.check-row span:first-child{align-items:center;display:flex;gap:7px}.check-state{border-radius:999px;font-size:11px;font-weight:900;padding:3px 7px;text-transform:uppercase}.check-state.ok{background:#054f31;color:#abefc6}.check-state.warn{background:#4e1d09;color:#fedf89}.check-state.bad{background:#55160c;color:#fecdca}
-    .side-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}.side-actions .btn{width:100%}
-    .ticket-summary{display:grid;gap:12px}.ticket-title{align-items:flex-start;display:flex;gap:12px;justify-content:space-between}.facts{display:grid;gap:10px;grid-template-columns:repeat(4,minmax(0,1fr))}.fact{background:#f8fafc;border:1px solid #edf1f5;border-radius:8px;padding:10px}.fact span{color:var(--muted);display:block;font-size:12px;margin-bottom:3px}.fact strong{font-size:13px}.composer-card{background:#f8fafc;border:1px solid #edf1f5;border-radius:8px;display:grid;gap:10px;padding:12px}.section-title{color:var(--ink);font-size:14px;font-weight:900;margin-top:4px}
-    .settings-layout{display:grid;grid-template-columns:250px minmax(0,1fr);gap:16px;align-items:start}.settings-nav{background:#fff;border:1px solid var(--line);border-radius:8px;padding:10px;display:grid;gap:7px}.settings-nav button{background:#f2f5f8;border-radius:7px;color:var(--text);font-weight:800;min-height:40px;padding:9px 10px;text-align:left}.settings-nav button.active,.settings-nav button:hover{background:var(--accent);color:#fff}.settings-layout > .panel{grid-column:2}.settings-card{display:grid;gap:14px}.settings-grid{display:grid;gap:12px;grid-template-columns:repeat(2,minmax(0,1fr))}.settings-field{display:grid;gap:7px}.settings-field.wide{grid-column:1/-1}.settings-field label{color:var(--ink)}.settings-field small{color:var(--muted);font-size:12px;line-height:1.4}.settings-checklist{background:#f8fafc;border:1px solid #edf1f5;border-radius:8px;display:grid;gap:9px;padding:12px}.settings-checklist .check-row{color:var(--text)}.settings-panel{transition:opacity .18s ease,transform .18s ease}.settings-panel.entering{opacity:.35;transform:translateY(6px)}
-    .toast{align-items:center;border-radius:8px;box-shadow:0 18px 48px rgba(15,23,42,.24);display:flex;gap:8px;left:50%;max-width:min(520px,calc(100vw - 32px));min-width:min(360px,calc(100vw - 32px));opacity:0;padding:12px 14px;position:fixed;text-align:left;top:50%;transform:translate(-50%,-46%);transition:.16s ease;z-index:100;background:#ecfdf3;border:1px solid #abefc6;color:var(--good)}
-    .toast.show{opacity:1;transform:translate(-50%,-50%)}
-    /* Dark finance-dashboard polish. Kept as an override layer to preserve existing IDs/JS. */
-    :root{
-      color-scheme:dark;
-      --bg:#0d0e0c;
-      --panel:#171816;
-      --panel-soft:#20211f;
-      --line:#2d2e2b;
-      --text:#f4f1ea;
-      --muted:#a9a198;
-      --accent:#ff5a1f;
-      --accent-dark:#d94712;
-      --good:#2dd47a;
-      --warn:#ffb020;
-      --danger:#ff6b5f;
-      --ink:#fff7ed;
-      --blue:#6ba6ff;
+
+    * { box-sizing: border-box; }
+    .hidden { display: none !important; }
+
+    html, body {
+      margin: 0;
+      min-height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 14px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
     }
-    body{background:radial-gradient(circle at 16% 0%,rgba(255,90,31,.13),transparent 28%),linear-gradient(145deg,#151713 0%,#0d0e0c 45%,#080908 100%);color:var(--text);font-family:Inter,Manrope,Arial,Helvetica,sans-serif}
-    .app{grid-template-columns:220px minmax(0,1fr)}
-    .side{background:linear-gradient(180deg,#0b0c0a,#0e1414);border-right:1px solid rgba(255,255,255,.07);box-shadow:18px 0 55px rgba(0,0,0,.3);gap:14px;padding:18px 14px}
-    .brand{font-size:19px;letter-spacing:-.03em}.brand span{color:#8f9694;font-size:12px}
-    .side-status,.box{background:rgba(255,255,255,.055);border-color:rgba(255,255,255,.08);color:#d7d0c7}
-    .nav{gap:6px}.nav button{border:1px solid transparent;color:#999f9c;font-size:14px;min-height:38px;padding:8px 10px}
-    .nav button.active,.nav button:hover{background:linear-gradient(135deg,rgba(255,90,31,.2),rgba(255,255,255,.06));border-color:rgba(255,90,31,.28);box-shadow:inset 3px 0 0 var(--accent);color:#fff7ed}
-    .hint{color:#9ea39f;font-size:12px}
-    .main{background:transparent;gap:18px;padding:22px 28px 34px}
-    .top-meta{background:rgba(14,15,13,.68);border:1px solid rgba(255,255,255,.07);border-radius:8px;box-shadow:0 22px 70px rgba(0,0,0,.32);padding:12px 14px;position:sticky;top:14px;z-index:10}
-    .pill,.status-pill{background:rgba(255,255,255,.055);border-color:rgba(255,255,255,.11);color:#d8d1c8}
-    .pill.good{background:rgba(34,197,94,.12);border-color:rgba(34,197,94,.35);color:#83f3b1}
-    .pill.bad{background:rgba(255,90,31,.12);border-color:rgba(255,90,31,.36);color:#ff8b6d}
-    #inboxModeBadge{background:rgba(255,90,31,.14);border-color:rgba(255,90,31,.35);color:#ffb199}
-    .status-switch{background:rgba(18,27,45,.7);border-color:rgba(255,255,255,.09)}
-    .switch input:checked + .slider{background:linear-gradient(135deg,#ff5a1f,#ff8a3d)}
-    .slider{background:#303641}
-    .time-control input,
-    input,
-    textarea,
-    select{background:#111210!important;border-color:#353631!important;color:#f5efe6!important}
-    input::placeholder,textarea::placeholder{color:#766f68}
-    input:focus,textarea:focus,select:focus{border-color:rgba(255,90,31,.75)!important;box-shadow:0 0 0 3px rgba(255,90,31,.16)}
-    label{color:#d7d0c7}
-    .btn{background:linear-gradient(135deg,#ff5a1f,#ff7a2d);box-shadow:0 10px 24px rgba(255,90,31,.18);color:#fff7ed}
-    .btn:hover{background:linear-gradient(135deg,#ff6b2c,#e34c12)}
-    .btn.secondary,.btn.ghost{background:rgba(255,255,255,.065);border:1px solid rgba(255,255,255,.09);box-shadow:none;color:#f0ebe3}
-    .btn.secondary:hover,.btn.ghost:hover{background:rgba(255,90,31,.16);border-color:rgba(255,90,31,.28)}
-    .btn.warn{background:rgba(255,176,32,.14);border:1px solid rgba(255,176,32,.28);color:#ffd089}
-    .btn.danger{background:rgba(255,107,95,.14);border:1px solid rgba(255,107,95,.28);color:#ff9c93}
-    h1{color:#fff7ed;font-size:28px;letter-spacing:-.04em}.muted{color:var(--muted)}
-    .screen{gap:16px}.hero{padding:4px 2px 0}
-    .metrics{gap:12px}.metric{background:linear-gradient(180deg,#1d1e1b,#151614);border-color:rgba(255,255,255,.09);box-shadow:0 24px 70px rgba(0,0,0,.22);min-height:104px}
-    .metric:first-child{background:linear-gradient(135deg,#ff5a1f 0%,#ff7430 52%,#342017 100%);border-color:rgba(255,122,45,.55)}
-    .metric::before{background:linear-gradient(90deg,#ff5a1f,#ffb15d)}
-    .metric:first-child::before{background:rgba(255,255,255,.32)}
-    .metric small{color:#bdb5ab}.metric strong{color:#fff7ed}.metric span{color:#c9c0b5}
-    .grid{grid-template-columns:360px minmax(0,1fr);gap:14px}
-    .panel{background:linear-gradient(180deg,rgba(27,28,25,.97),rgba(18,19,17,.97));border-color:rgba(255,255,255,.09);box-shadow:0 24px 70px rgba(0,0,0,.28)}
-    .panel-head{background:rgba(255,255,255,.035);border-bottom-color:rgba(255,255,255,.08);padding:14px 16px}
-    .panel-head h2{color:#fff7ed;letter-spacing:-.02em}.panel-body{padding:14px 16px}
-    .filters{background:rgba(255,255,255,.025);border-bottom-color:rgba(255,255,255,.08)}
-    .tab{background:rgba(255,255,255,.055);color:#d8d1c8}.tab.active,.tab:hover{background:linear-gradient(135deg,#ff5a1f,#ff7a2d);border-color:transparent;color:#fff}
-    .tickets{scrollbar-color:rgba(255,90,31,.55) rgba(255,255,255,.04)}
-    .ticket{background:#151614;border-color:rgba(255,255,255,.09);color:#f4f1ea}
-    .ticket:hover,.ticket.active{background:linear-gradient(135deg,rgba(255,90,31,.16),rgba(255,255,255,.04));border-color:rgba(255,90,31,.42)}
-    .badge.open{background:rgba(45,212,122,.14);color:#77edaa}.badge.closed{background:rgba(255,255,255,.08);color:#aaa39b}
-    .msg,.mini-card,.composer-card,.fact,.settings-checklist,.empty{background:rgba(255,255,255,.04);border-color:rgba(255,255,255,.09);color:#e9e2d8}
-    .msg.user{border-left-color:#ff5a1f}.msg.admin{border-left-color:#2dd47a}
-    .empty strong,.section-title,.settings-field label{color:#fff7ed}
-    .facts{gap:8px}.fact span{color:#9f978f}
-    .settings-layout{grid-template-columns:210px minmax(0,1fr);gap:14px}
-    .settings-nav{background:rgba(255,255,255,.04);border-color:rgba(255,255,255,.09);padding:8px}
-    .settings-nav button{background:transparent;border:1px solid transparent;color:#a9a198;font-size:14px;min-height:38px;padding:8px 10px}
-    .settings-nav button.active,.settings-nav button:hover{background:rgba(255,90,31,.16);border-color:rgba(255,90,31,.28);color:#fff7ed}
-    .settings-card{gap:12px}
-    .settings-grid{gap:12px}
-    .settings-field{background:rgba(255,255,255,.025);border:1px solid rgba(255,255,255,.07);border-radius:8px;padding:12px}
-    .settings-field small{color:#9f978f}
-    .settings-field:has(textarea){padding:12px}
-    textarea{min-height:94px}
-    .check-row{color:#d8d1c8}.settings-checklist .check-row{color:#d8d1c8}
-    .check-state.ok{background:rgba(45,212,122,.16);color:#83f3b1}.check-state.warn{background:rgba(255,176,32,.15);color:#ffd089}.check-state.bad{background:rgba(255,107,95,.15);color:#ff9c93}
-    .settings-layout{display:block}.settings-nav{display:none}
-    .log-day{display:grid;gap:10px}.log-day-title{align-items:center;color:#fff7ed;display:flex;font-size:13px;font-weight:900;gap:10px;letter-spacing:.02em;text-transform:uppercase}.log-day-title::after{background:rgba(255,255,255,.08);content:"";flex:1;height:1px}.log-meta{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.log-chip{background:rgba(255,90,31,.1);border:1px solid rgba(255,90,31,.22);border-radius:999px;color:#ffc1a8;font-size:12px;font-weight:800;padding:4px 8px}.log-chip.neutral{background:rgba(255,255,255,.055);border-color:rgba(255,255,255,.1);color:#cfc7bd}
-    .toast{background:#1f160f;border-color:rgba(255,90,31,.42);box-shadow:0 22px 80px rgba(0,0,0,.48);color:#ffd7c6}
-    @media (max-width:980px){.app{grid-template-columns:1fr}.side{position:static;height:auto}.top-meta{position:static}.header-left,.header-right{flex-wrap:wrap}.metrics{grid-template-columns:repeat(2,1fr)}.grid,.settings-layout{grid-template-columns:1fr}.settings-layout > .panel{grid-column:auto}.hero{align-items:flex-start;flex-direction:column}.main{padding:16px}.facts,.settings-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+    body {
+      position: relative;
+      overflow-x: hidden;
+    }
+
+    .ambient-bg {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: 0;
+    }
+    .blob {
+      position: absolute;
+      width: 460px;
+      height: 460px;
+      border-radius: 9999px;
+      filter: blur(130px);
+      opacity: 0.16;
+    }
+    .blob-1 { top: -180px; left: -140px; background: #0284c7; }
+    .blob-2 { bottom: -180px; right: -140px; background: #4f46e5; }
+
+    button, input, textarea, select {
+      font: inherit;
+      color: inherit;
+    }
+    button {
+      border: 0;
+      cursor: pointer;
+      background: none;
+    }
+    button:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    input, textarea, select {
+      width: 100%;
+      background: rgba(9, 12, 20, 0.75);
+      border: 1px solid var(--border-strong);
+      border-radius: 12px;
+      color: var(--text);
+      padding: 10px 12px;
+      min-height: 42px;
+      outline: none;
+      transition: border-color 0.16s ease, box-shadow 0.16s ease;
+    }
+    input::placeholder, textarea::placeholder { color: var(--dim); }
+    input:focus, textarea:focus, select:focus {
+      border-color: rgba(56, 189, 248, 0.65);
+      box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.14);
+    }
+    textarea {
+      min-height: 96px;
+      resize: vertical;
+      line-height: 1.5;
+    }
+    select option {
+      background: #121622;
+      color: var(--text);
+    }
+
+    .mono { font-family: var(--mono); }
+    .muted { color: var(--muted); font-size: 13px; }
+    h1, h2, h3, p { margin: 0; }
+
+    .apple-glass {
+      background: var(--glass);
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+      border: 1px solid var(--border);
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.45), 0 1px 0 rgba(255, 255, 255, 0.06) inset;
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      min-height: 38px;
+      padding: 8px 14px;
+      border-radius: 11px;
+      font-weight: 600;
+      font-size: 13px;
+      transition: all 0.15s ease;
+      white-space: nowrap;
+      text-decoration: none;
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, #0ea5e9, #4f46e5);
+      color: #fff;
+      box-shadow: 0 8px 22px rgba(14, 165, 233, 0.25);
+    }
+    .btn-primary:hover { filter: brightness(1.08); transform: translateY(-1px); }
+    .btn-primary:active { transform: scale(0.98); }
+
+    .btn-secondary {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid var(--border-strong);
+      color: var(--text);
+    }
+    .btn-secondary:hover { background: rgba(255, 255, 255, 0.11); }
+
+    .btn-danger {
+      background: rgba(244, 63, 94, 0.12);
+      border: 1px solid rgba(244, 63, 94, 0.3);
+      color: #fda4af;
+    }
+    .btn-danger:hover { background: rgba(244, 63, 94, 0.2); }
+
+    .btn-sm {
+      min-height: 31px;
+      padding: 5px 10px;
+      border-radius: 9px;
+      font-size: 12px;
+    }
+
+    /* Pills & Dots */
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 9999px;
+      display: inline-block;
+      flex-shrink: 0;
+    }
+    .dot.ok { background: var(--good); box-shadow: 0 0 8px rgba(52, 211, 153, 0.55); }
+    .dot.warn { background: var(--warn); box-shadow: 0 0 8px rgba(251, 191, 36, 0.45); }
+    .dot.bad { background: var(--danger); box-shadow: 0 0 8px rgba(251, 113, 133, 0.55); }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      min-height: 28px;
+      border-radius: 9999px;
+      font-size: 12px;
+      font-weight: 600;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      white-space: nowrap;
+    }
+    .pill.good {
+      background: rgba(52, 211, 153, 0.12);
+      border-color: rgba(52, 211, 153, 0.3);
+      color: #6ee7b7;
+    }
+    .pill.bad {
+      background: rgba(251, 113, 133, 0.12);
+      border-color: rgba(251, 113, 133, 0.3);
+      color: #fda4af;
+    }
+    .pill.sky {
+      background: rgba(56, 189, 248, 0.12);
+      border-color: rgba(56, 189, 248, 0.3);
+      color: #7dd3fc;
+    }
+
+    /* Auth Gate */
+    .auth-gate {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      position: relative;
+      z-index: 10;
+    }
+    .auth-card {
+      width: 100%;
+      max-width: 400px;
+      border-radius: 24px;
+      padding: 32px 28px;
+      display: grid;
+      gap: 18px;
+    }
+    .brand-icon {
+      width: 52px;
+      height: 52px;
+      border-radius: 16px;
+      background: linear-gradient(135deg, #0ea5e9, #4f46e5);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 0 auto 4px;
+      box-shadow: 0 12px 30px rgba(14, 165, 233, 0.28);
+    }
+    .auth-head { text-align: center; display: grid; gap: 4px; }
+    .auth-head h1 { font-size: 20px; font-weight: 700; letter-spacing: -0.02em; }
+    .input-wrap { position: relative; }
+    .input-wrap .toggle-vis {
+      position: absolute;
+      right: 10px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--muted);
+      font-size: 12px;
+      padding: 4px 6px;
+      border-radius: 6px;
+    }
+    .input-wrap .toggle-vis:hover { color: var(--text); background: var(--surface); }
+    .auth-error {
+      color: var(--danger);
+      font-size: 12px;
+      font-weight: 500;
+      text-align: center;
+      min-height: 18px;
+    }
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20%, 60% { transform: translateX(-7px); }
+      40%, 80% { transform: translateX(7px); }
+    }
+    .shake { animation: shake 0.38s ease-in-out; }
+
+    /* App Shell */
+    .shell {
+      position: relative;
+      z-index: 1;
+      display: grid;
+      grid-template-columns: 240px minmax(0, 1fr);
+      min-height: 100vh;
+    }
+    .sidebar {
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      padding: 20px 14px;
+      background: rgba(12, 15, 24, 0.85);
+      backdrop-filter: blur(24px);
+      border-right: 1px solid var(--border);
+    }
+    .side-brand {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      padding: 4px 6px;
+    }
+    .side-logo {
+      width: 36px;
+      height: 36px;
+      border-radius: 11px;
+      background: linear-gradient(135deg, #0ea5e9, #4f46e5);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      box-shadow: 0 6px 18px rgba(14, 165, 233, 0.25);
+    }
+    .side-brand strong { display: block; font-size: 15px; font-weight: 700; letter-spacing: -0.02em; }
+    .side-brand span { display: block; font-size: 11px; color: var(--muted); }
+
+    .nav { display: grid; gap: 5px; }
+    .nav-btn {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 12px;
+      color: var(--muted);
+      font-weight: 600;
+      font-size: 13.5px;
+      border: 1px solid transparent;
+      transition: all 0.15s ease;
+      text-align: left;
+    }
+    .nav-btn-left { display: flex; align-items: center; gap: 10px; }
+    .nav-btn:hover { background: var(--surface); color: var(--text); }
+    .nav-btn.active {
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.16), rgba(99, 102, 241, 0.12));
+      border-color: rgba(56, 189, 248, 0.28);
+      color: #fff;
+    }
+    .nav-badge {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 9999px;
+      background: rgba(56, 189, 248, 0.18);
+      color: #7dd3fc;
+    }
+
+    .side-footer {
+      margin-top: auto;
+      display: grid;
+      gap: 10px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+    }
+    .side-status {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 9px 11px;
+      border-radius: 11px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    /* Main Content */
+    .main {
+      padding: 18px 24px 36px;
+      display: grid;
+      gap: 18px;
+      align-content: start;
+      min-width: 0;
+    }
+    .topbar {
+      position: sticky;
+      top: 14px;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 14px;
+      border-radius: 16px;
+    }
+    .topbar-left, .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+    .topbar-title { font-size: 15px; font-weight: 700; letter-spacing: -0.01em; }
+    .mobile-menu-btn {
+      display: none;
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* Support Popover */
+    .support-wrap { position: relative; }
+    .support-trigger {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      border-radius: 9999px;
+      font-size: 12.5px;
+      font-weight: 600;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      transition: all 0.15s ease;
+    }
+    .support-trigger.online {
+      background: rgba(52, 211, 153, 0.12);
+      border-color: rgba(52, 211, 153, 0.35);
+      color: #6ee7b7;
+    }
+    .support-trigger.offline {
+      background: rgba(251, 113, 133, 0.12);
+      border-color: rgba(251, 113, 133, 0.35);
+      color: #fda4af;
+    }
+    .support-popover {
+      position: absolute;
+      right: 0;
+      top: calc(100% + 8px);
+      width: 280px;
+      border-radius: 16px;
+      padding: 14px;
+      display: grid;
+      gap: 12px;
+      z-index: 40;
+      background: var(--glass-strong);
+    }
+
+    .switch-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .switch {
+      position: relative;
+      display: inline-flex;
+      width: 46px;
+      height: 26px;
+      flex-shrink: 0;
+    }
+    .switch input { opacity: 0; width: 0; height: 0; min-height: 0; }
+    .slider {
+      position: absolute;
+      inset: 0;
+      border-radius: 9999px;
+      background: #334155;
+      cursor: pointer;
+      transition: 0.2s ease;
+    }
+    .slider:before {
+      content: "";
+      position: absolute;
+      width: 20px;
+      height: 20px;
+      left: 3px;
+      top: 3px;
+      border-radius: 50%;
+      background: #fff;
+      transition: 0.2s ease;
+    }
+    .switch input:checked + .slider {
+      background: linear-gradient(135deg, #0ea5e9, #10b981);
+    }
+    .switch input:checked + .slider:before {
+      transform: translateX(20px);
+    }
+
+    /* Screens & Cards */
+    .screen { display: grid; gap: 16px; }
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+    }
+    .metric {
+      border-radius: 16px;
+      padding: 16px 18px;
+      display: grid;
+      gap: 6px;
+      position: relative;
+      overflow: hidden;
+    }
+    .metric.highlight {
+      background: linear-gradient(135deg, rgba(14, 165, 233, 0.2), rgba(79, 70, 229, 0.16));
+      border-color: rgba(56, 189, 248, 0.35);
+    }
+    .metric small { color: var(--muted); font-size: 12.5px; font-weight: 500; }
+    .metric strong { font-size: 28px; font-weight: 800; letter-spacing: -0.03em; }
+
+    .panel {
+      border-radius: 18px;
+      overflow: hidden;
+    }
+    .panel-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.02);
+    }
+    .panel-head h2 { font-size: 15px; font-weight: 700; }
+    .panel-body { padding: 16px 18px; display: grid; gap: 14px; }
+
+    .overview-grid {
+      display: grid;
+      grid-template-columns: 1fr 1.25fr;
+      gap: 14px;
+      align-items: start;
+    }
+
+    .status-list { display: grid; gap: 9px; }
+    .status-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      font-size: 13px;
+    }
+    .status-item-left { display: flex; align-items: center; gap: 9px; }
+
+    /* Tickets */
+    .tickets-grid {
+      display: grid;
+      grid-template-columns: 340px minmax(0, 1fr);
+      gap: 14px;
+      align-items: start;
+    }
+    .seg-tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      padding: 4px;
+      border-radius: 12px;
+      background: rgba(9, 12, 20, 0.65);
+      border: 1px solid var(--border);
+    }
+    .seg-tab {
+      padding: 7px 10px;
+      border-radius: 9px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--muted);
+      transition: all 0.15s ease;
+    }
+    .seg-tab.active {
+      background: linear-gradient(135deg, rgba(14, 165, 233, 0.25), rgba(79, 70, 229, 0.25));
+      color: #fff;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+    }
+    .ticket-list {
+      display: grid;
+      gap: 8px;
+      max-height: 620px;
+      overflow-y: auto;
+      padding: 12px 16px 16px;
+    }
+    .ticket-card {
+      text-align: left;
+      padding: 12px 13px;
+      border-radius: 14px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      display: grid;
+      gap: 5px;
+      transition: all 0.15s ease;
+      cursor: pointer;
+    }
+    .ticket-card:hover { background: var(--surface-hover); border-color: var(--border-strong); }
+    .ticket-card.active {
+      background: rgba(56, 189, 248, 0.1);
+      border-color: rgba(56, 189, 248, 0.42);
+    }
+    .row-between { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+    .actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+    .facts {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 8px;
+    }
+    .fact {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 9px 11px;
+    }
+    .fact span { display: block; font-size: 11px; color: var(--muted); margin-bottom: 2px; }
+    .fact strong { font-size: 12.5px; word-break: break-word; }
+
+    .chat-stream {
+      display: grid;
+      gap: 10px;
+      max-height: 390px;
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+    .msg {
+      padding: 11px 13px;
+      border-radius: 14px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--dim);
+      display: grid;
+      gap: 6px;
+    }
+    .msg.user { border-left-color: var(--sky); }
+    .msg.admin { border-left-color: var(--good); background: rgba(52, 211, 153, 0.04); }
+    .msg.err { border-left-color: var(--danger); background: rgba(251, 113, 133, 0.05); }
+    .msg-head { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--muted); }
+    .msg-body { white-space: pre-wrap; word-break: break-word; font-size: 13.5px; }
+
+    .composer {
+      background: rgba(9, 12, 20, 0.55);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px;
+      display: grid;
+      gap: 10px;
+    }
+
+    /* Settings Sub-tabs */
+    .subtabs {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .subtab {
+      padding: 8px 14px;
+      border-radius: 11px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--muted);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      transition: all 0.15s ease;
+    }
+    .subtab:hover { color: var(--text); background: var(--surface-hover); }
+    .subtab.active {
+      background: linear-gradient(135deg, rgba(14, 165, 233, 0.2), rgba(79, 70, 229, 0.16));
+      border-color: rgba(56, 189, 248, 0.4);
+      color: #fff;
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+    .field { display: grid; gap: 6px; }
+    .field.wide { grid-column: 1 / -1; }
+    .field label { font-size: 12.5px; font-weight: 600; color: #cbd5e1; }
+    .field small { font-size: 12px; color: var(--muted); }
+
+    .preview-box {
+      background: rgba(9, 12, 20, 0.7);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      white-space: pre-wrap;
+      font-size: 13px;
+      color: #e2e8f0;
+      margin: 0;
+    }
+
+    /* Logs */
+    .log-day { display: grid; gap: 8px; }
+    .log-day-title {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 11.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+    }
+    .log-day-title::after {
+      content: "";
+      flex: 1;
+      height: 1px;
+      background: var(--border);
+    }
+    .log-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+    .log-chip {
+      font-family: var(--mono);
+      font-size: 11px;
+      padding: 3px 8px;
+      border-radius: 9999px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+    .log-chip.err {
+      background: rgba(251, 113, 133, 0.12);
+      border-color: rgba(251, 113, 133, 0.3);
+      color: #fda4af;
+    }
+
+    .empty {
+      padding: 28px 18px;
+      text-align: center;
+      border-radius: 14px;
+      background: var(--surface);
+      border: 1px dashed var(--border-strong);
+      color: var(--muted);
+      display: grid;
+      gap: 5px;
+    }
+    .empty strong { color: var(--text); font-size: 14px; }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 22px;
+      right: 22px;
+      z-index: 100;
+      padding: 11px 16px;
+      border-radius: 14px;
+      background: var(--glass-strong);
+      backdrop-filter: blur(20px);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.5);
+      color: #e0f2fe;
+      font-size: 13px;
+      font-weight: 600;
+      opacity: 0;
+      transform: translateY(10px);
+      pointer-events: none;
+      transition: all 0.2s ease;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+
+    .drawer-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.6);
+      z-index: 45;
+    }
+
+    @media (max-width: 980px) {
+      .shell { grid-template-columns: 1fr; }
+      .sidebar {
+        position: fixed;
+        left: 0;
+        top: 0;
+        bottom: 0;
+        width: 260px;
+        z-index: 50;
+        transform: translateX(-105%);
+        transition: transform 0.22s ease;
+      }
+      .sidebar.open { transform: translateX(0); }
+      .drawer-backdrop.open { display: block; }
+      .mobile-menu-btn { display: inline-flex; }
+      .main { padding: 14px 14px 28px; }
+      .metrics { grid-template-columns: repeat(2, 1fr); }
+      .overview-grid, .tickets-grid, .form-grid, .facts { grid-template-columns: 1fr; }
+    }
   </style>
 </head>
 <body>
-<div class="app">
-  <aside class="side">
-    <div class="brand">Tele Support<span>Admin Control</span></div>
-    <div class="side-status"><span class="dot ok"></span><span id="connectionState">Ready</span></div>
-    <div class="nav">
-      <button id="navOverview" class="active" onclick="setScreen('overview')">Overview</button>
-      <button id="navTickets" onclick="setScreen('tickets')">Tickets</button>
-      <button id="navConnection" onclick="setScreen('connection')">Kết nối</button>
-      <button id="navBot" onclick="setScreen('bot')">Bot</button>
-      <button id="navForum" onclick="setScreen('forum')">Forum topics</button>
-      <button id="navAutomation" onclick="setScreen('automation')">Trạng thái kết nối</button>
-      <button id="navTemplates" onclick="setScreen('templates')">Templates</button>
-      <button id="navLogs" onclick="setScreen('logs')">Logs</button>
-    </div>
-    <p class="hint" id="status">Ready.</p>
-  </aside>
-  <main class="main">
-    <div class="top-meta">
-      <div class="header-left">
-        <span id="inboxModeBadge" class="pill">GROUP</span>
-        <span class="status-pill"><span class="dot warn" id="settingsBackendDot"></span><span>Kiểm tra bot và webhook tại đây</span></span>
+  <div class="ambient-bg">
+    <div class="blob blob-1"></div>
+    <div class="blob blob-2"></div>
+  </div>
+
+  <!-- Auth Gate (Apple Glass Login Card) -->
+  <section id="authGate" class="auth-gate">
+    <form id="authCard" class="apple-glass auth-card" onsubmit="event.preventDefault(); loginAdmin();">
+      <div class="brand-icon">
+        <svg width="26" height="26" fill="none" stroke="#fff" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/>
+        </svg>
       </div>
-      <div class="header-right">
-        <div class="support-stack">
-          <span id="supportOnlineHeaderBadge" class="pill support-state">SUPPORT ON</span>
-          <span id="supportOnlineCountdownBadge" class="pill support-countdown">Còn 0m</span>
-        </div>
-        <label class="status-switch">
-          <span class="label">Support</span>
-          <div class="switch">
-            <input id="supportOnline" type="checkbox" onchange="toggleSupportOnline()" />
-            <span class="slider"></span>
-          </div>
-        </label>
-        <div class="time-control">
-          <input id="supportOnlineDurationMinutes" type="number" min="1" step="5" placeholder="60 phút" style="background:#fff;border:1px solid var(--line);border-radius:10px;padding:9px 10px;width:86px;min-width:86px" />
-          <div class="support-menu-actions">
-            <button class="btn secondary" onclick="saveSettings()">Lưu</button>
-            <button class="btn secondary" onclick="setSupportOnlineFor(1)">+1h</button>
-            <button class="btn secondary" onclick="setSupportOnlineFor(4)">+4h</button>
-          </div>
-        </div>
-        <button class="btn secondary" onclick="refreshTickets()">Làm mới</button>
+      <div class="auth-head">
+        <h1>Tele Support Control</h1>
+        <p class="muted">Nhập Admin Secret để truy cập hệ thống</p>
       </div>
-    </div>
-    <section id="overviewScreen" class="screen">
-      <section class="hero">
+      <div class="field">
+        <label for="loginSecret">Admin Secret</label>
+        <div class="input-wrap">
+          <input id="loginSecret" type="password" placeholder="Nhập ADMIN_SECRET..." autocomplete="current-password" />
+          <button type="button" class="toggle-vis" onclick="toggleSecretVisibility()">Hiện</button>
+        </div>
+      </div>
+      <details>
+        <summary class="muted" style="cursor:pointer;font-size:12px">Tùy chọn nâng cao (Backend URL)</summary>
+        <div class="field" style="margin-top:8px">
+          <input id="loginBackendUrl" placeholder="Mặc định dùng cùng domain hiện tại" />
+        </div>
+      </details>
+      <div id="authError" class="auth-error"></div>
+      <button id="loginBtn" type="submit" class="btn btn-primary" style="width:100%;min-height:44px">Đăng nhập</button>
+    </form>
+  </section>
+
+  <!-- Main Dashboard -->
+  <div id="appShell" class="shell hidden">
+    <div id="drawerBackdrop" class="drawer-backdrop" onclick="toggleMobileMenu(false)"></div>
+
+    <aside id="sidebar" class="sidebar">
+      <div class="side-brand">
+        <div class="side-logo">
+          <svg width="19" height="19" fill="none" stroke="#fff" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"/>
+          </svg>
+        </div>
         <div>
-          <p class="muted">Overview</p>
-          <h1>System dashboard.</h1>
+          <strong>Tele Support</strong>
+          <span id="sideHost" class="mono">Admin Control</span>
+        </div>
+      </div>
+
+      <nav class="nav">
+        <button id="navOverview" class="nav-btn active" onclick="setScreen('overview')">
+          <span class="nav-btn-left">Tổng quan</span>
+        </button>
+        <button id="navTickets" class="nav-btn" onclick="setScreen('tickets')">
+          <span class="nav-btn-left">Tickets</span>
+          <span id="openTicketsBadge" class="nav-badge">0</span>
+        </button>
+        <button id="navSettings" class="nav-btn" onclick="setScreen('settings')">
+          <span class="nav-btn-left">Cài đặt</span>
+        </button>
+        <button id="navLogs" class="nav-btn" onclick="setScreen('logs')">
+          <span class="nav-btn-left">Nhật ký</span>
+        </button>
+      </nav>
+
+      <div class="side-footer">
+        <div class="side-status">
+          <span id="sideDot" class="dot ok"></span>
+          <span id="sideStatusText">Đã kết nối</span>
+        </div>
+        <button class="btn btn-secondary btn-sm" style="width:100%" onclick="logoutAdmin()">Đăng xuất</button>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="apple-glass topbar">
+        <div class="topbar-left">
+          <button class="mobile-menu-btn" onclick="toggleMobileMenu(true)" aria-label="Mở menu">
+            <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" d="M4 7h16M4 12h16M4 17h16"/>
+            </svg>
+          </button>
+          <span id="pageTitle" class="topbar-title">Tổng quan</span>
+          <span id="inboxModeBadge" class="pill sky">GROUP</span>
+        </div>
+
+        <div class="topbar-right">
+          <div class="support-wrap">
+            <button id="supportTrigger" class="support-trigger online" onclick="toggleSupportPopover(event)">
+              <span id="supportTriggerDot" class="dot ok"></span>
+              <span id="supportTriggerText">SUPPORT ON</span>
+              <span id="supportTriggerCountdown" class="muted" style="font-size:11px"></span>
+            </button>
+            <div id="supportPopover" class="apple-glass support-popover hidden" onclick="event.stopPropagation()">
+              <div class="switch-row">
+                <div>
+                  <strong style="font-size:13px">Trạng thái Support</strong>
+                  <div class="muted" style="font-size:11.5px">Bật/tắt nhận hỗ trợ trực tiếp</div>
+                </div>
+                <label class="switch">
+                  <input id="supportOnline" type="checkbox" onchange="toggleSupportOnline()" />
+                  <span class="slider"></span>
+                </label>
+              </div>
+              <div class="field">
+                <label for="supportOnlineDurationMinutes">Hẹn giờ tự offline (phút)</label>
+                <div class="actions">
+                  <input id="supportOnlineDurationMinutes" type="number" min="1" step="5" placeholder="Không giới hạn" style="flex:1" />
+                  <button class="btn btn-primary btn-sm" onclick="saveSettings()">Lưu</button>
+                </div>
+              </div>
+              <div class="actions">
+                <button class="btn btn-secondary btn-sm" style="flex:1" onclick="setSupportOnlineFor(1)">Bật +1h</button>
+                <button class="btn btn-secondary btn-sm" style="flex:1" onclick="setSupportOnlineFor(4)">Bật +4h</button>
+              </div>
+            </div>
+          </div>
+          <button class="btn btn-secondary btn-sm" onclick="refreshAll()">Làm mới</button>
+        </div>
+      </header>
+
+      <!-- SCREEN 1: OVERVIEW -->
+      <section id="overviewScreen" class="screen">
+        <div id="setupBanner" class="apple-glass panel hidden" style="border-color:rgba(251,191,36,0.4);background:rgba(251,191,36,0.08)">
+          <div class="panel-body row-between">
+            <div>
+              <strong style="color:#fde68a">Chưa hoàn tất cấu hình Bot & Group ID</strong>
+              <p class="muted">Hãy nhập BOT_TOKEN và MANAGER_GROUP_ID để bot bắt đầu nhận và chuyển tiếp ticket.</p>
+            </div>
+            <button class="btn btn-primary btn-sm" onclick="setScreen('settings');setSettingsSubtab('bot')">Cài đặt ngay</button>
+          </div>
+        </div>
+        <div class="metrics">
+          <div class="apple-glass metric highlight">
+            <small>Đang mở (Open)</small>
+            <strong id="mOpen">-</strong>
+          </div>
+          <div class="apple-glass metric">
+            <small>Tổng ticket</small>
+            <strong id="mTotal">-</strong>
+          </div>
+          <div class="apple-glass metric">
+            <small>Đã đóng</small>
+            <strong id="mClosed">-</strong>
+          </div>
+          <div class="apple-glass metric">
+            <small>Lỗi gần đây</small>
+            <strong id="mErrors">-</strong>
+          </div>
+        </div>
+
+        <div class="overview-grid">
+          <div class="apple-glass panel">
+            <div class="panel-head">
+              <h2>Trạng thái hệ thống</h2>
+              <button class="btn btn-secondary btn-sm" onclick="setTelegramWebhook()">Set Webhook</button>
+            </div>
+            <div class="panel-body">
+              <div class="status-list">
+                <div class="status-item">
+                  <span class="status-item-left"><span id="ovSupportDot" class="dot warn"></span>Support Online</span>
+                  <span id="ovSupportText" class="pill">Chờ</span>
+                </div>
+                <div class="status-item">
+                  <span class="status-item-left"><span id="ovBotDot" class="dot warn"></span>Bot Token</span>
+                  <span id="ovBotText" class="pill">Chờ</span>
+                </div>
+                <div class="status-item">
+                  <span class="status-item-left"><span id="ovGroupDot" class="dot warn"></span>Manager Group</span>
+                  <span id="ovGroupText" class="pill">Chờ</span>
+                </div>
+                <div class="status-item">
+                  <span class="status-item-left"><span id="ovWebhookDot" class="dot warn"></span>Telegram Webhook</span>
+                  <span id="ovWebhookText" class="pill">Chờ</span>
+                </div>
+              </div>
+              <p id="ovWebhookDetail" class="muted mono" style="font-size:11.5px;word-break:break-all"></p>
+            </div>
+          </div>
+
+          <div class="apple-glass panel">
+            <div class="panel-head">
+              <h2>Nhật ký gần đây</h2>
+              <button class="btn btn-secondary btn-sm" onclick="setScreen('logs')">Xem tất cả</button>
+            </div>
+            <div id="overviewLogs" class="panel-body">
+              <div class="empty"><strong>Đang tải...</strong>Logs mới nhất sẽ hiển thị tại đây.</div>
+            </div>
+          </div>
         </div>
       </section>
-      <section class="metrics">
-        <div class="metric"><small>Tổng ticket</small><strong id="mTotal">-</strong></div>
-        <div class="metric"><small>Đang mở</small><strong id="mOpen">-</strong></div>
-        <div class="metric"><small>Đã đóng</small><strong id="mClosed">-</strong></div>
-        <div class="metric"><small>Lỗi gần đây</small><strong id="mErrors">-</strong></div>
-      </section>
-      <section class="grid">
-        <div class="panel">
-          <div class="panel-head"><h2>Support Online/Offline</h2><span class="muted">Live state</span></div>
-          <div class="panel-body settings-card">
-            <div class="mini-card"><strong id="overviewSupportState">SUPPORT</strong><span id="overviewSupportUntil">Không giới hạn</span></div>
-          </div>
-        </div>
-        <div class="panel">
-          <div class="panel-head"><h2>Recent logs</h2><button class="btn secondary small" onclick="loadOverviewLogs()">Làm mới</button></div>
-          <div id="overviewLogs" class="panel-body settings-card">
-            <div class="empty"><strong>Chưa tải logs.</strong>Logs gần đây sẽ hiển thị tại đây.</div>
-          </div>
-        </div>
-      </section>
-    </section>
-    <section id="ticketsScreen" class="screen hidden">
-      <section class="hero">
-        <div>
-          <p class="muted">Ticket inbox</p>
-          <h1>Tickets hỗ trợ.</h1>
-        </div>
-      </section>
-      <section class="grid">
-        <div class="panel">
-          <div class="panel-head"><h2>Hàng đợi ticket</h2><span class="muted" id="queueCount">0</span></div>
-          <div class="filters">
-            <div class="tabs">
-              <button id="tab-open" class="tab active" onclick="setFilter('open')">Open</button>
-              <button id="tab-closed" class="tab" onclick="setFilter('closed')">Closed</button>
-              <button id="tab-all" class="tab" onclick="setFilter('all')">All</button>
+
+      <!-- SCREEN 2: TICKETS -->
+      <section id="ticketsScreen" class="screen hidden">
+        <div class="tickets-grid">
+          <div class="apple-glass panel">
+            <div class="panel-head">
+              <h2>Hàng đợi</h2>
+              <span id="queueCount" class="pill">0</span>
             </div>
-            <input id="search" placeholder="Tìm ticket, tên user, nội dung..." oninput="renderTickets()" />
+            <div class="panel-body" style="padding-bottom:8px">
+              <div class="seg-tabs">
+                <button id="tab-open" class="seg-tab active" onclick="setFilter('open')">Open</button>
+                <button id="tab-closed" class="seg-tab" onclick="setFilter('closed')">Closed</button>
+                <button id="tab-all" class="seg-tab" onclick="setFilter('all')">All</button>
+              </div>
+              <input id="search" placeholder="Tìm ticket, user, nội dung..." oninput="renderTickets()" />
+            </div>
+            <div id="tickets" class="ticket-list"></div>
           </div>
-          <div id="tickets" class="tickets"></div>
-        </div>
-        <div class="panel">
-          <div class="panel-head"><h2>Chi tiết ticket</h2><span class="muted" id="detailStatus">Chưa chọn ticket</span></div>
-          <div id="detail" class="panel-body"><div class="empty"><strong>Chọn một ticket để bắt đầu.</strong>Bạn sẽ thấy thông tin user, khung trả lời nhanh, lịch sử hội thoại và nhật ký xử lý tại đây.</div></div>
+
+          <div class="apple-glass panel">
+            <div class="panel-head">
+              <h2>Chi tiết ticket</h2>
+              <span id="detailStatus" class="pill">Chưa chọn</span>
+            </div>
+            <div id="detail" class="panel-body">
+              <div class="empty">
+                <strong>Chọn một ticket để bắt đầu</strong>
+                <span>Xem thông tin user, lịch sử hội thoại và trả lời trực tiếp tại đây.</span>
+              </div>
+            </div>
+          </div>
         </div>
       </section>
-    </section>
-    <section id="settingsScreen" class="screen hidden">
-      <section class="hero">
-        <div>
-          <p class="muted" id="settingsEyebrow">Thiết lập vận hành</p>
-          <h1 id="settingsTitle">Cài đặt hệ thống support.</h1>
+
+      <!-- SCREEN 3: SETTINGS (Unified 3 sub-tabs) -->
+      <section id="settingsScreen" class="screen hidden">
+        <div class="subtabs">
+          <button id="subtabBot" class="subtab active" onclick="setSettingsSubtab('bot')">Bot & Webhook</button>
+          <button id="subtabForum" class="subtab" onclick="setSettingsSubtab('forum')">Forum & Dọn dẹp</button>
+          <button id="subtabTemplates" class="subtab" onclick="setSettingsSubtab('templates')">Hiệu ứng & Mẫu tin</button>
         </div>
-      </section>
-      <section class="settings-layout">
-        <div class="settings-nav">
-          <button id="settingsTabConnection" class="active" onclick="setSettingsTab('connection')">Kết nối</button>
-          <button id="settingsTabBot" onclick="setSettingsTab('bot')">Bot</button>
-          <button id="settingsTabMessages" onclick="setSettingsTab('messages')">Hiển thị tin nhắn</button>
-          <button id="settingsTabForum" onclick="setSettingsTab('forum')">Forum topics</button>
-          <button id="settingsTabWelcome" onclick="setSettingsTab('welcome')">Trạng thái kết nối</button>
-          <button id="settingsTabLogs" onclick="setSettingsTab('logs')">Logs</button>
-        </div>
-        <div id="settingsPanelConnection" class="panel">
-          <div class="panel-head"><h2>Kết nối</h2><span class="muted">Admin CP & backend</span></div>
-          <div class="panel-body settings-card">
-            <div class="settings-grid">
-              <div class="settings-field wide">
-                <label>Render backend URL</label>
-                <input id="backendUrl" placeholder="Mặc định dùng cùng domain hiện tại" />
-                <small>URL backend chạy trên Render. Nếu đã cố định bằng config Vercel thì chỉ cần giữ nguyên.</small>
-              </div>
-              <div class="settings-field wide">
-                <label>Admin secret</label>
-                <input id="adminSecret" type="password" placeholder="ADMIN_SECRET" autocomplete="off" />
-                <small>Secret chỉ lưu local trên trình duyệt để đăng nhập admin CP.</small>
-              </div>
-            </div>
-            <div class="actions">
-              <button class="btn ghost" onclick="saveConnection()">Đăng nhập admin CP</button>
-              <button class="btn secondary" onclick="logoutAdmin()">Đổi admin secret</button>
-              <button class="btn secondary" onclick="checkConnection()">Kiểm tra kết nối</button>
-            </div>
-            <div class="settings-checklist">
-              <div class="check-row"><span><span class="dot warn" id="backendUrlDot"></span>Backend URL</span><b class="check-state warn" id="backendUrlState">Chờ</b></div>
-              <div class="check-row"><span><span class="dot warn" id="adminSecretDot"></span>Admin secret</span><b class="check-state warn" id="adminSecretState">Chờ</b></div>
-              <div class="check-row"><span><span class="dot warn" id="connectionCheckDot"></span>Kết nối admin</span><b class="check-state warn" id="connectionCheckState">Chờ</b></div>
-            </div>
-            <p class="muted" id="connectionDetail">Chưa kiểm tra kết nối.</p>
-          </div>
-        </div>
-        <div id="settingsPanelBot" class="panel hidden">
-          <div class="panel-head"><h2>Bot</h2><span class="muted">Cấu hình bắt buộc</span></div>
-          <div class="panel-body settings-card">
-            <div class="settings-grid">
-              <div class="settings-field wide">
-                <label>Trạng thái hỗ trợ</label>
-                <div class="pill support-state" style="justify-content:flex-start;width:max-content">Chỉ dùng nút gạt ở header</div>
-                <small>Trạng thái support được điều khiển ở thanh trên cùng để tránh lệch state.</small>
-              </div>
-              <div class="settings-field wide">
-                <label>Online trong bao lâu</label>
-                <input id="supportOnlineDurationMinutes" type="number" min="1" step="5" placeholder="60 phút" />
-                <small>Nhập số phút để bot tự về offline sau khoảng thời gian này. Để trống nếu online vô thời hạn.</small>
-              </div>
-              <div class="settings-field wide">
-                <label>BOT_TOKEN</label>
-                <input id="botToken" type="password" placeholder="Token mới nếu muốn đổi" autocomplete="off" />
-                <small>Token được lưu server-side, không bao giờ render ngược lại UI.</small>
-              </div>
-              <div class="settings-field wide">
-                <label>Danh sách BOT_TOKENS</label>
-                <textarea id="botTokens" placeholder="Mỗi dòng một token bot"></textarea>
-                <small>Có thể lưu nhiều token để quản lý. Hệ thống hiện dùng token đầu tiên làm token chạy chính.</small>
-              </div>
-              <div class="settings-field wide">
-                <label>ID nhóm nhận ticket</label>
-                <input id="managerGroupId" placeholder="Ví dụ -1003942912314" />
-                <small>Bot cần có quyền gửi tin nhắn/media trong nhóm này.</small>
-              </div>
-            </div>
-            <div class="actions">
-              <button class="btn" onclick="saveSettings()">Lưu cấu hình bot</button>
-              <button class="btn secondary" onclick="toggleSupportOnline()">Bật/tắt online</button>
-              <button class="btn secondary" onclick="setSupportOnlineFor(1)">Bật 1h</button>
-              <button class="btn secondary" onclick="setSupportOnlineFor(4)">Bật 4h</button>
-              <button class="btn secondary" onclick="addBotToken()">Add bot</button>
-              <button class="btn secondary" onclick="removeBotToken()">Remove bot</button>
-              <button class="btn secondary" onclick="testBot()">Test bot</button>
-              <button class="btn secondary" onclick="testGroup()">Test nhóm</button>
-              <button class="btn secondary" onclick="setTelegramWebhook()">Set webhook Telegram</button>
-            </div>
-            <div class="settings-checklist">
-              <div class="check-row"><span><span class="dot warn" id="supportOnlineDot"></span>Support online</span><b class="check-state warn" id="supportOnlineState">Chờ</b></div>
-              <div class="check-row"><span><span class="dot warn" id="supportOnlineUntilDot"></span>Online đến</span><b class="check-state warn" id="supportOnlineUntilState">Chờ</b></div>
-              <div class="check-row"><span><span class="dot warn" id="botTokenDot"></span>Bot token</span><b class="check-state warn" id="botTokenState">Chờ</b></div>
-              <div class="check-row"><span><span class="dot warn" id="ticketGroupDot"></span>Nhóm ticket</span><b class="check-state warn" id="ticketGroupState">Chờ</b></div>
-              <div class="check-row"><span><span class="dot warn" id="webhookDot"></span>Webhook</span><b class="check-state warn" id="webhookState">Chờ</b></div>
-              <div class="check-row"><span><span class="dot warn" id="backendDot"></span>Backend</span><b class="check-state warn" id="backendState">Chờ</b></div>
-            </div>
-            <p class="muted" id="webhookDetail">Webhook chưa được kiểm tra.</p>
-            <p class="muted" id="botStatus">Đang chờ kiểm tra cấu hình.</p>
-          </div>
-        </div>
-        <div id="settingsPanelMessages" class="panel hidden">
-          <div class="panel-head"><h2>Hiển thị tin nhắn</h2><span class="muted">Format gửi vào group support</span></div>
-          <div class="panel-body settings-card">
-            <div class="settings-field wide">
-              <label>Template tin nhắn gửi vào group</label>
-              <textarea id="managerMessageTemplate" placeholder="{ticket_no}&#10;New support message&#10;From: {full_name}"></textarea>
-              <small>Biến hỗ trợ: {ticket_no}, {subject}, {full_name}, {username}, {user_id}, {chat_id}, {message}, {reply_hint}</small>
-            </div>
-            <div class="settings-field wide">
-              <label>Nhân viên hỗ trợ hiển thị khi reply</label>
-              <input id="supportStaffName" placeholder="Khải Hoàn" />
-              <small>Tên này sẽ hiện trong tin nhắn phản hồi gửi về user. Nếu để trống, bot sẽ tự lấy tên admin đang reply khi có thể.</small>
-            </div>
-            <div class="settings-field wide">
-              <label>Template tin nhắn phản hồi user</label>
-              <textarea id="supportReplyTemplate" placeholder="👤 {staff_name}&#10;&#10;Support reply:&#10;{text}"></textarea>
-              <small>Biến hỗ trợ: {staff_name}, {text}. Dùng để đồng bộ tên nhân viên hiển thị với nội dung phản hồi.</small>
-            </div>
-            <div class="actions">
-              <button class="btn" onclick="saveMessageTemplate()">Lưu format</button>
-              <button class="btn secondary" onclick="previewMessageTemplate()">Xem preview</button>
-              <button class="btn secondary" onclick="resetMessageTemplate()">Khôi phục mặc định</button>
-            </div>
-            <div class="settings-checklist">
-              <div class="check-row"><span><span class="dot warn" id="supportReplyDot"></span>Reply template</span><b class="check-state warn" id="supportReplyState">Chờ</b></div>
-              <div class="check-row"><span><span class="dot warn" id="supportStaffDisplayDot"></span>Staff display</span><b class="check-state warn" id="supportStaffDisplayState">Chờ</b></div>
-            </div>
-            <div class="composer-card">
-              <strong>Preview</strong>
-              <pre id="messageTemplatePreview" style="white-space:pre-wrap;margin:0;color:var(--text);font:inherit"></pre>
-            </div>
-            <div class="composer-card">
-              <strong>Ví dụ media</strong>
-              <p class="muted">Ảnh/video/file sẽ được copy sang group bằng Telegram copyMessage. Caption sẽ chứa header ticket, caption gốc nếu có, và hướng dẫn reply.</p>
-            </div>
-          </div>
-        </div>
-        <div id="settingsPanelForum" class="panel hidden">
-          <div class="panel-head"><h2>Forum topics</h2><span class="muted">Mỗi ticket một topic</span></div>
-          <div class="panel-body settings-card">
-            <div class="settings-field wide">
-              <label>Chế độ inbox support</label>
-              <select id="supportInboxMode">
-                <option value="group">Group cũ - reply theo message</option>
-                <option value="forum">Forum topic - mỗi ticket một topic</option>
-              </select>
-              <small>Chọn forum khi group manager đã bật Topics và bot có quyền manage topics. Ticket mới sẽ tự tạo topic riêng.</small>
-            </div>
-            <div class="actions">
-              <button class="btn" onclick="saveSettings()">Lưu chế độ inbox</button>
-              <button class="btn secondary" onclick="testForumTopic()">Test forum topic</button>
-            </div>
-            <div class="settings-field wide">
-              <label>Số ngày không nhắn tin</label>
-              <input id="autoCleanupTopicDays" type="number" min="1" step="1" placeholder="30" />
-              <small>Ticket open không có tin mới quá số ngày này sẽ tự đóng và topic sẽ bị dọn nếu có. Đặt 0 hoặc để trống nếu không muốn tự động dọn.</small>
-            </div>
-            <div class="actions">
-              <button class="btn danger" onclick="cleanupForumTopics()">Dọn ticket/topic cũ ngay</button>
-            </div>
-            <div class="composer-card">
-              <strong>Quy ước topic</strong>
-              <p class="muted">Trong topic bạn chỉ cần reply bình thường. `/close` đóng ticket và topic, `/reopen` mở lại, `/delete` xóa topic kèm đóng ticket.</p>
-            </div>
-            <div class="mini-card">
-              <strong>Forum topic test</strong>
-              <span id="forumTopicCardText">Chưa kiểm tra. Bấm nút test ở sidebar để xác minh group hỗ trợ.</span>
-              <span id="forumTopicCardState" class="pill">PENDING</span>
-            </div>
-          </div>
-        </div>
-        <div id="settingsPanelWelcome" class="panel hidden">
-          <div class="panel-head"><h2>Trạng thái kết nối</h2><span class="muted">Runtime: bot chờ đủ thời gian effect trước khi chốt final. Preview: hiển thị ngay các frame.</span></div>
-          <div class="panel-body settings-card">
-            <label style="display:flex;align-items:center;gap:10px;color:var(--ink);font-size:14px;font-weight:800">
-              <input id="welcomeEnabled" type="checkbox" style="width:16px;height:16px;min-height:16px;box-shadow:none" />
-              Bật hiệu ứng trạng thái kết nối
-            </label>
-            <div class="settings-grid">
-              <div class="settings-field">
-                <label>Kiểu hiệu ứng</label>
-                <select id="welcomeEffectPreset" onchange="toggleWelcomeCustomFrames()">
-                  <option value="dots">Dots - chấm động</option>
-                  <option value="pulse">Pulse - chạy điểm sáng</option>
-                  <option value="typing">Typing - gõ chữ</option>
-                  <option value="scanning">Scanning - thanh tiến trình</option>
-                  <option value="queue">Queue - mô phỏng tìm nhân viên</option>
-                  <option value="custom">Custom - tự định nghĩa frame</option>
-                </select>
-                <small>Preset này là logic runtime thật, không chỉ preview.</small>
-              </div>
-              <div class="settings-field">
-                <label>Custom frames</label>
-                <textarea id="welcomeCustomFrames" placeholder="{message} ...&#10;{message} ..&#10;{message} ."></textarea>
-                <small>Mỗi dòng là một frame edit. Dùng {message} để chèn tin nhắn ban đầu.</small>
-              </div>
-            </div>
-            <div class="settings-field wide">
-              <label>Tin nhắn trạng thái ban đầu</label>
-              <textarea id="welcomeMessageTemplate" placeholder="⏳Đang kết nối với nhân viên hổ trợ..."></textarea>
-              <small>Được gửi vào chat user ngay khi nhấn /start. Sau đó bot sẽ edit chính tin này sang trạng thái final.</small>
-            </div>
-            <div class="settings-field wide">
-              <label>Format final khi nhân viên sẵn sàng</label>
-              <textarea id="welcomeFinalTemplate" placeholder="✅Đã kết nối với nhân viên hỗ trợ.&#10;👤 Nhân viên: {staff_name}&#10;💬 Nhân viên sẽ phản hồi ngay khi sẵn sàng."></textarea>
-              <small>Biến hỗ trợ: {staff_name}. Đây là nội dung edit cuối khi admin online và đã sẵn sàng hỗ trợ.</small>
-            </div>
-            <div class="settings-field wide">
-              <label>Danh sách nhân viên</label>
-              <textarea id="welcomeStaffNames" placeholder="Minh Nhựt&#10;Cún Support&#10;An Nhiên"></textarea>
-              <small>Mỗi dòng một tên. Preview sẽ lấy ngẫu nhiên 1 tên từ danh sách này để gắn vào final state.</small>
-            </div>
-            <div class="settings-grid">
-              <div class="settings-field">
-                <label>Thời gian effect (giây)</label>
-                <input id="welcomeDurationSeconds" type="number" min="1" step="1" placeholder="15" />
-                <small>Tổng thời gian giữ trạng thái “đang kết nối” trước khi chốt final.</small>
-              </div>
-              <div class="settings-field">
-                <label>Khoảng cách giữa các lần edit (giây)</label>
-                <input id="welcomeIntervalSeconds" type="number" min="1" step="1" placeholder="5" />
-                <small>Mỗi bao lâu bot sẽ sửa lại tin nhắn để tạo cảm giác đang kết nối.</small>
-              </div>
-            </div>
-            <div class="settings-field wide">
-              <label>Final khi bận/offline</label>
-              <textarea id="supportOfflineMessage" placeholder="Hiện tại nhân viên đang bận. Vui lòng để lại lời nhắn..."></textarea>
-              <small>Nội dung edit cuối khi bot xác định support đang offline/bận.</small>
-            </div>
-            <div class="actions">
-              <button class="btn" onclick="saveWelcomeTemplate()">Lưu trạng thái kết nối</button>
-              <button class="btn secondary" onclick="previewWelcomeTemplate()">Preview</button>
-              <button class="btn secondary" onclick="resetWelcomeTemplate()">Khôi phục mặc định</button>
-              <button class="btn secondary" onclick="resetWelcomeFinal()">Reset final online</button>
-              <button class="btn secondary" onclick="resetWelcomeStaff()">Reset nhân viên</button>
-              <button class="btn secondary" onclick="resetWelcomeTiming()">Reset thời gian</button>
-            </div>
-            <div class="settings-checklist">
-              <div class="check-row"><span><span class="dot warn" id="welcomeEnabledDot"></span>Hiệu ứng kết nối</span><b class="check-state warn" id="welcomeEnabledState">Chờ</b></div>
-              <div class="check-row"><span><span class="dot warn" id="welcomeDot"></span>Message ban đầu</span><b class="check-state warn" id="welcomeState">Chờ</b></div>
-              <div class="check-row"><span><span class="dot warn" id="welcomeFinalDot"></span>Final online</span><b class="check-state warn" id="welcomeFinalState">Chờ</b></div>
-              <div class="check-row"><span><span class="dot warn" id="welcomeStaffDot"></span>Danh sách nhân viên</span><b class="check-state warn" id="welcomeStaffState">Chờ</b></div>
-              <div class="check-row"><span><span class="dot warn" id="welcomeDurationDot"></span>Thời gian effect</span><b class="check-state warn" id="welcomeDurationState">Chờ</b></div>
-              <div class="check-row"><span><span class="dot warn" id="welcomeIntervalDot"></span>Khoảng cách edit</span><b class="check-state warn" id="welcomeIntervalState">Chờ</b></div>
-            </div>
-            <p class="muted" id="welcomeDetail">Chưa có cấu hình trạng thái kết nối.</p>
-          </div>
-        </div>
-        <div id="settingsPanelLogs" class="panel hidden">
+
+        <!-- Sub-tab 1: Bot & Webhook -->
+        <div id="panelBot" class="apple-glass panel">
           <div class="panel-head">
-            <h2>Logs</h2>
+            <h2>Cấu hình Bot & Webhook</h2>
+            <span id="botStatus" class="muted">Đang kiểm tra...</span>
+          </div>
+          <div class="panel-body">
+            <div class="form-grid">
+              <div class="field wide">
+                <label for="botToken">BOT_TOKEN (Token chính)</label>
+                <input id="botToken" type="password" placeholder="Nhập token mới nếu muốn đổi" autocomplete="off" />
+                <small>Token được lưu bảo mật ở server, không hiển thị lại trên giao diện.</small>
+              </div>
+              <div class="field">
+                <label for="managerGroupId">MANAGER_GROUP_ID (Nhóm nhận ticket)</label>
+                <input id="managerGroupId" placeholder="Ví dụ: -1003942912314" />
+                <small>Bot cần quyền gửi tin nhắn & quản lý topic trong nhóm này.</small>
+              </div>
+              <div class="field">
+                <label for="botTokens">Danh sách BOT_TOKENS (dự phòng)</label>
+                <textarea id="botTokens" placeholder="Mỗi dòng một token bot" style="min-height:42px"></textarea>
+              </div>
+            </div>
             <div class="actions">
-              <select id="logFilter" onchange="loadLogs()">
-                <option value="all">All</option>
+              <button class="btn btn-primary" onclick="saveSettings()">Lưu cấu hình</button>
+              <button class="btn btn-secondary" onclick="testBot()">Test Bot</button>
+              <button class="btn btn-secondary" onclick="testGroup()">Test Nhóm</button>
+              <button class="btn btn-secondary" onclick="setTelegramWebhook()">Set Webhook</button>
+              <button class="btn btn-secondary" onclick="loadWebhookInfo()">Kiểm tra Webhook</button>
+            </div>
+            <p id="webhookDetail" class="muted mono" style="font-size:12px">Webhook chưa kiểm tra.</p>
+          </div>
+        </div>
+
+        <!-- Sub-tab 2: Forum & Cleanup -->
+        <div id="panelForum" class="apple-glass panel hidden">
+          <div class="panel-head">
+            <h2>Forum Topics & Tự động dọn dẹp</h2>
+            <span id="forumTopicCardState" class="pill">GROUP</span>
+          </div>
+          <div class="panel-body">
+            <div class="form-grid">
+              <div class="field">
+                <label for="supportInboxMode">Chế độ nhận ticket</label>
+                <select id="supportInboxMode">
+                  <option value="group">Group thường (reply theo tin nhắn)</option>
+                  <option value="forum">Forum topic (mỗi ticket một topic)</option>
+                </select>
+                <small>Chọn Forum khi group đã bật Topics và bot có quyền Manage Topics.</small>
+              </div>
+              <div class="field">
+                <label for="autoCleanupTopicDays">Tự đóng & xóa topic cũ (ngày)</label>
+                <input id="autoCleanupTopicDays" type="number" min="0" step="1" placeholder="30" />
+                <small>Đặt 0 hoặc bỏ trống để tắt tự động dọn.</small>
+              </div>
+            </div>
+            <div class="actions">
+              <button class="btn btn-primary" onclick="saveSettings()">Lưu cài đặt</button>
+              <button class="btn btn-secondary" onclick="testForumTopic()">Test Forum Topic</button>
+              <button class="btn btn-danger" onclick="cleanupForumTopics()">Dọn topic cũ ngay</button>
+            </div>
+            <p id="forumTopicCardText" class="muted">Trong topic chỉ cần reply bình thường. Hỗ trợ lệnh: /close, /reopen, /delete.</p>
+          </div>
+        </div>
+
+        <!-- Sub-tab 3: Welcome Loop & Templates -->
+        <div id="panelTemplates" class="screen hidden" style="gap:14px">
+          <div class="apple-glass panel">
+            <div class="panel-head">
+              <h2>Hiệu ứng trạng thái kết nối (Welcome Loop)</h2>
+              <label class="actions" style="cursor:pointer;font-size:13px;font-weight:600">
+                <input id="welcomeEnabled" type="checkbox" style="width:16px;height:16px;min-height:16px" />
+                Bật hiệu ứng
+              </label>
+            </div>
+            <div class="panel-body">
+              <div class="form-grid">
+                <div class="field">
+                  <label for="welcomeEffectPreset">Kiểu hiệu ứng</label>
+                  <select id="welcomeEffectPreset" onchange="toggleWelcomeCustomFrames()">
+                    <option value="dots">Dots - chấm động</option>
+                    <option value="pulse">Pulse - điểm sáng</option>
+                    <option value="typing">Typing - gõ chữ</option>
+                    <option value="scanning">Scanning - thanh tiến trình</option>
+                    <option value="queue">Queue - hàng đợi</option>
+                    <option value="custom">Custom - tự định nghĩa</option>
+                  </select>
+                </div>
+                <div class="field" style="grid-template-columns:1fr 1fr;display:grid;gap:10px">
+                  <div class="field">
+                    <label for="welcomeDurationSeconds">Tổng thời gian (giây)</label>
+                    <input id="welcomeDurationSeconds" type="number" min="1" placeholder="15" />
+                  </div>
+                  <div class="field">
+                    <label for="welcomeIntervalSeconds">Nhịp edit (giây)</label>
+                    <input id="welcomeIntervalSeconds" type="number" min="1" placeholder="5" />
+                  </div>
+                </div>
+                <div class="field wide" id="customFramesField">
+                  <label for="welcomeCustomFrames">Custom frames (mỗi dòng 1 frame, dùng {message})</label>
+                  <textarea id="welcomeCustomFrames" placeholder="{message} ...&#10;{message} .."></textarea>
+                </div>
+                <div class="field">
+                  <label for="welcomeMessageTemplate">Tin nhắn ban đầu</label>
+                  <textarea id="welcomeMessageTemplate"></textarea>
+                </div>
+                <div class="field">
+                  <label for="welcomeFinalTemplate">Tin nhắn hoàn tất (Online, dùng {staff_name})</label>
+                  <textarea id="welcomeFinalTemplate"></textarea>
+                </div>
+                <div class="field">
+                  <label for="welcomeStaffNames">Danh sách nhân viên (mỗi dòng 1 tên)</label>
+                  <textarea id="welcomeStaffNames"></textarea>
+                </div>
+                <div class="field">
+                  <label for="supportOfflineMessage">Tin nhắn khi Support Offline</label>
+                  <textarea id="supportOfflineMessage"></textarea>
+                </div>
+              </div>
+              <div class="actions">
+                <button class="btn btn-primary" onclick="saveWelcomeTemplate()">Lưu hiệu ứng</button>
+                <button class="btn btn-secondary" onclick="previewWelcomeTemplate()">Preview</button>
+                <button class="btn btn-secondary btn-sm" onclick="resetWelcomeTemplate()">Reset ban đầu</button>
+                <button class="btn btn-secondary btn-sm" onclick="resetWelcomeFinal()">Reset final</button>
+                <button class="btn btn-secondary btn-sm" onclick="resetWelcomeStaff()">Reset nhân viên</button>
+                <button class="btn btn-secondary btn-sm" onclick="resetWelcomeTiming()">Reset thời gian</button>
+              </div>
+              <p id="welcomeDetail" class="muted"></p>
+            </div>
+          </div>
+
+          <div class="apple-glass panel">
+            <div class="panel-head">
+              <h2>Mẫu tin nhắn Group & Reply</h2>
+              <button class="btn btn-secondary btn-sm" onclick="previewMessageTemplate()">Xem Preview</button>
+            </div>
+            <div class="panel-body">
+              <div class="form-grid">
+                <div class="field wide">
+                  <label for="managerMessageTemplate">Template gửi vào Manager Group</label>
+                  <textarea id="managerMessageTemplate"></textarea>
+                  <small>Biến: {ticket_no}, {subject}, {full_name}, {username}, {user_id}, {chat_id}, {message}, {reply_hint}</small>
+                </div>
+                <div class="field">
+                  <label for="supportStaffName">Tên nhân viên mặc định khi reply</label>
+                  <input id="supportStaffName" placeholder="Khải Hoàn" />
+                </div>
+                <div class="field">
+                  <label for="supportReplyTemplate">Template trả lời user ({staff_name}, {text})</label>
+                  <textarea id="supportReplyTemplate"></textarea>
+                </div>
+              </div>
+              <div class="actions">
+                <button class="btn btn-primary" onclick="saveMessageTemplate()">Lưu mẫu tin</button>
+                <button class="btn btn-secondary" onclick="resetMessageTemplate()">Khôi phục mặc định</button>
+              </div>
+              <pre id="messageTemplatePreview" class="preview-box"></pre>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SCREEN 4: LOGS -->
+      <section id="logsScreen" class="screen hidden">
+        <div class="apple-glass panel">
+          <div class="panel-head">
+            <h2>Nhật ký hệ thống</h2>
+            <div class="actions">
+              <select id="logFilter" onchange="loadLogs()" style="width:auto;min-height:34px;padding:4px 10px">
+                <option value="all">Tất cả</option>
                 <option value="welcome">welcome_*</option>
                 <option value="telegram">telegram_update_failed</option>
                 <option value="forum">forum_*</option>
                 <option value="probe">forum_topic_probe_*</option>
               </select>
-              <button class="btn secondary small" onclick="loadLogs()">Làm mới</button>
+              <button class="btn btn-secondary btn-sm" onclick="loadLogs()">Làm mới</button>
             </div>
           </div>
-          <div id="logsList" class="panel-body settings-card">
-            <div class="empty"><strong>Chưa tải logs.</strong>Mở tab này để xem event runtime gần đây.</div>
+          <div id="logsList" class="panel-body">
+            <div class="empty"><strong>Chưa tải logs</strong>Nhấn Làm mới để xem event gần đây.</div>
           </div>
         </div>
       </section>
-    </section>
-  </main>
-</div>
-<div id="toast" class="toast"></div>
-<script src="./config.js"></script>
-<script>
-let tickets = [];
-let selected = null;
-let selectedDetail = null;
-let filter = 'open';
-const $ = (id) => document.getElementById(id);
-const esc = (v) => String(v ?? '').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'","&#039;");
-const normalizeTemplate = (value) => String(value ?? '').replace(/\r\n/g, '\n').trim();
-function formatRemainingTime(untilValue){
-  if (!untilValue) return 'Không giới hạn';
-  const untilMs = new Date(untilValue).getTime();
-  if (!Number.isFinite(untilMs)) return 'Không giới hạn';
-  const diffMs = untilMs - Date.now();
-  if (diffMs <= 0) return 'Đã hết hạn';
-  const totalMinutes = Math.floor(diffMs / 60000);
-  const days = Math.floor(totalMinutes / 1440);
-  const hours = Math.floor((totalMinutes % 1440) / 60);
-  const minutes = totalMinutes % 60;
-  const parts = [];
-  if (days) parts.push(days + 'd');
-  if (hours) parts.push(hours + 'h');
-  if (minutes || !parts.length) parts.push(minutes + 'm');
-  return 'Còn ' + parts.join(' ');
-}
-function remainingMinutes(untilValue){
-  if (!untilValue) return '';
-  const untilMs = new Date(untilValue).getTime();
-  if (!Number.isFinite(untilMs)) return '';
-  const diff = Math.ceil((untilMs - Date.now()) / 60000);
-  return diff > 0 ? String(diff) : '';
-}
-const backend = () => (($('backendUrl')?.value || configuredBackendUrl || localStorage.getItem('teleSupportBackendUrl') || window.location.origin || '').trim().replace(/\/$/, ''));
-const secret = () => (($('adminSecret')?.value || localStorage.getItem('teleSupportAdminSecret') || '').trim());
-const configuredBackendUrl = String(window.__TELE_SUPPORT_CONFIG__?.backendUrl || '').trim().replace(/\/$/, '');
-const AUTO_REFRESH_MS = 180000;
-const LAST_SCREEN_KEY = 'teleSupportLastAdminScreen';
-const VALID_SCREENS = new Set(['overview','tickets','connection','bot','forum','automation','templates','logs']);
-let refreshInFlight = false;
-const defaultManagerMessageTemplate = `{ticket_no}
-New support message
-From: {full_name}
-Subject: {subject}
-User ID: {user_id}
-Chat ID: {chat_id}
+    </main>
+  </div>
 
-{message}
+  <div id="toast" class="toast"></div>
 
-{reply_hint}`;
-const templatePreviewValues = {
-  ticket_no: 'T20260611141702',
-  subject: 'Mua gói: premium',
-  full_name: 'Min Nu',
-  username: '@minnu',
-  user_id: '5080922525',
-  chat_id: '5080922525',
-  message: 'hi',
-  reply_hint: 'Reply to this message to answer the user.'
-};
-function toast(text){$('toast').textContent=text;$('toast').classList.add('show');setTimeout(()=>$('toast').classList.remove('show'),2600)}
-function status(text){const statusNode=$('status'); if(statusNode) statusNode.textContent=text; const state=$('connectionState'); if(state) state.textContent=text}
-function renderTemplateClient(template){
-  return String(template || defaultManagerMessageTemplate).replace(/\{([a-zA-Z0-9_]+)\}/g, (match, key) => templatePreviewValues[key] ?? match);
-}
-function isTemplateBackendMissing(error){
-  const message=String(error?.message || error || '').toLowerCase();
-  return message.includes('not found') || message.includes('route post:/admin-api/settings/message-template');
-}
-function setScreen(screen){
-  screen = VALID_SCREENS.has(screen) ? screen : 'overview';
-  localStorage.setItem(LAST_SCREEN_KEY, screen);
-  const settingsTarget = ['connection','bot','forum','automation','templates','logs'].includes(screen);
-  $('overviewScreen')?.classList.toggle('hidden',screen!=='overview');
-  $('ticketsScreen')?.classList.toggle('hidden',screen!=='tickets');
-  $('settingsScreen')?.classList.toggle('hidden',!settingsTarget);
-  $('navOverview')?.classList.toggle('active',screen==='overview');
-  $('navTickets')?.classList.toggle('active',screen==='tickets');
-  $('navConnection')?.classList.toggle('active',screen==='connection');
-  $('navBot')?.classList.toggle('active',screen==='bot');
-  $('navForum')?.classList.toggle('active',screen==='forum');
-  $('navAutomation')?.classList.toggle('active',screen==='automation');
-  $('navTemplates')?.classList.toggle('active',screen==='templates');
-  $('navLogs')?.classList.toggle('active',screen==='logs');
-  if(screen==='overview') {
-    void loadSummary();
-    void loadSettings();
-    void loadOverviewLogs();
-  }
-  if(screen==='connection') {
-    setSettingsTab('connection');
-    loadSettings();
-  }
-  if(screen==='bot') {
-    setSettingsTab('bot');
-    loadSettings();
-  }
-  if(screen==='forum') {
-    setSettingsTab('forum');
-    loadSettings();
-  }
-  if(screen==='automation') {
-    setSettingsTab('welcome');
-    loadSettings();
-  }
-  if(screen==='templates') {
-    setSettingsTab('messages');
-    loadSettings();
-  }
-  if(screen==='logs') {
-    setSettingsTab('logs');
-    loadSettings();
-  }
-}
-function setSettingsTab(tab){
-  const titles = {
-    connection: ['Kết nối', 'Kết nối admin CP và backend.'],
-    bot: ['Bot', 'Cấu hình bot và group nhận ticket.'],
-    forum: ['Forum topics', 'Chế độ mỗi ticket một topic và dọn topic.'],
-    welcome: ['Trạng thái kết nối', 'Hiệu ứng đang kết nối, timeout và final state.'],
-    messages: ['Templates', 'Template tin nhắn gửi group và phản hồi user.'],
-    logs: ['Logs', 'Nhật ký runtime theo ngày.']
-  };
-  const title = titles[tab] || titles.connection;
-  const eyebrow = $('settingsEyebrow');
-  const heading = $('settingsTitle');
-  if (eyebrow) eyebrow.textContent = title[0];
-  if (heading) heading.textContent = title[1];
-  $('settingsTabConnection').classList.toggle('active',tab==='connection');
-  $('settingsTabBot').classList.toggle('active',tab==='bot');
-  $('settingsTabMessages').classList.toggle('active',tab==='messages');
-  if($('settingsTabForum')) $('settingsTabForum').classList.toggle('active',tab==='forum');
-  if($('settingsTabWelcome')) $('settingsTabWelcome').classList.toggle('active',tab==='welcome');
-  if($('settingsTabLogs')) $('settingsTabLogs').classList.toggle('active',tab==='logs');
-  $('settingsPanelConnection').classList.toggle('hidden',tab!=='connection');
-  $('settingsPanelBot').classList.toggle('hidden',tab!=='bot');
-  $('settingsPanelMessages').classList.toggle('hidden',tab!=='messages');
-  if($('settingsPanelForum')) $('settingsPanelForum').classList.toggle('hidden',tab!=='forum');
-  if($('settingsPanelWelcome')) $('settingsPanelWelcome').classList.toggle('hidden',tab!=='welcome');
-  if($('settingsPanelLogs')) $('settingsPanelLogs').classList.toggle('hidden',tab!=='logs');
-  ['settingsPanelConnection','settingsPanelBot','settingsPanelMessages','settingsPanelForum','settingsPanelWelcome','settingsPanelLogs'].forEach(id=>{
-    const node=$(id);
-    if(node && !node.classList.contains('hidden')){
-      node.classList.remove('entering');
-      void node.offsetWidth;
-      node.classList.add('entering');
-      setTimeout(()=>node.classList.remove('entering'),180);
+  <script src="./config.js"></script>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const configuredBackendUrl = String(window.__TELE_SUPPORT_CONFIG__?.backendUrl || '').trim().replace(/\/$/, '');
+    const backend = () => (($('loginBackendUrl')?.value || configuredBackendUrl || localStorage.getItem('teleSupportBackendUrl') || window.location.origin || '').trim().replace(/\/$/, ''));
+    const secret = () => (localStorage.getItem('teleSupportAdminSecret') || '').trim();
+
+    let tickets = [];
+    let selected = null;
+    let selectedDetail = null;
+    let filter = 'open';
+    let refreshInFlight = false;
+    let currentScreen = 'overview';
+    let currentSettingsSubtab = 'bot';
+
+    const AUTO_REFRESH_MS = 180000;
+    const LAST_SCREEN_KEY = 'teleSupportLastAdminScreen';
+    const SCREEN_TITLES = {
+      overview: 'Tổng quan',
+      tickets: 'Tickets hỗ trợ',
+      settings: 'Cài đặt hệ thống',
+      logs: 'Nhật ký hệ thống'
+    };
+    const defaultManagerMessageTemplate = `{ticket_no}\nNew support message\nFrom: {full_name}\nSubject: {subject}\nUser ID: {user_id}\nChat ID: {chat_id}\n\n{message}\n\n{reply_hint}`;
+    const templatePreviewValues = {
+      ticket_no: 'T20260611141702',
+      subject: 'Mua gói: premium',
+      full_name: 'Min Nu',
+      username: '@minnu',
+      user_id: '5080922525',
+      chat_id: '5080922525',
+      message: 'hi',
+      reply_hint: 'Reply to this message to answer the user.'
+    };
+
+    function esc(v) {
+      return String(v ?? '').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
     }
-  });
-  if(tab==='logs') loadLogs();
-}
-function setDot(id,tone){const node=$(id);if(node)node.className='dot '+tone}
-function setCheck(id,tone,text){const node=$(id);if(node){node.className='check-state '+tone;node.textContent=text}}
-function toggleWelcomeCustomFrames(){
-  const preset = $('welcomeEffectPreset')?.value || 'dots';
-  const custom = $('welcomeCustomFrames');
-  if(custom) custom.disabled = preset !== 'custom';
-}
-function setBackendConnected(ok,text){
-  setDot('backendDot',ok?'ok':'bad');
-  setDot('topBackendDot',ok?'ok':'bad');
-  setDot('settingsBackendDot',ok?'ok':'bad');
-  setCheck('backendState',ok?'ok':'bad',ok?'OK':'Fail');
-  const top=$('topBackendState'); if(top) top.textContent=text || (ok?'Backend đã kết nối':'Backend mất kết nối');
-}
-function getBotTokenList(){
-  return String($('botTokens')?.value || '').split(/\n+/).map(item => item.trim()).filter(Boolean);
-}
-function setBotTokenList(tokens){
-  const node = $('botTokens');
-  if(node) node.value = tokens.join('\n');
-}
-function addBotToken(){
-  const tokens = getBotTokenList();
-  tokens.push('');
-  setBotTokenList(tokens);
-  $('botTokens')?.focus();
-}
-function removeBotToken(){
-  const tokens = getBotTokenList();
-  if(!tokens.length){
-    setBotTokenList([]);
-    return;
-  }
-  tokens.pop();
-  setBotTokenList(tokens);
-}
-function markLastRefresh(){const node=$('lastRefresh');if(node)node.textContent=new Date().toLocaleTimeString()}
-function fmtDate(value){return value?new Date(value).toLocaleString():'-'}
-function collapseLoginPanel(){
-  const state=$('connectionState');
-  if(state) state.textContent='Đã đăng nhập admin CP';
-  const nav=$('navSettings');
-  if(nav) nav.textContent='Cài đặt';
-  const backendUrl=$('backendUrl');
-  const adminSecret=$('adminSecret');
-  if(backendUrl) backendUrl.readOnly=true;
-  if(adminSecret) adminSecret.readOnly=true;
-}
-function logoutAdmin(){
-  localStorage.removeItem('teleSupportAdminSecret');
-  const backendUrl=$('backendUrl');
-  const adminSecret=$('adminSecret');
-  if(backendUrl) backendUrl.readOnly=false;
-  if(adminSecret) adminSecret.readOnly=false;
-  location.reload();
-}
-function saveConnection(){
-  if(!configuredBackendUrl) localStorage.setItem('teleSupportBackendUrl', backend());
-  localStorage.setItem('teleSupportAdminSecret', secret());
-  toast('Đã lưu phiên admin');
-  collapseLoginPanel();
-  loadInitial();
-}
-async function api(path, options={}){
-  if(!backend()) throw new Error('Nhập Render backend URL trước.');
-  let res;
-  try {
-    res = await fetch(backend()+path,{...options,headers:{'content-type':'application/json','x-admin-secret':secret(),...(options.headers||{})}});
-  } catch (error) {
-    setBackendConnected(false,'Backend mất kết nối');
-    throw new Error('Không kết nối được Render API. Hãy kiểm tra backend URL, trạng thái deploy của Render và biến ADMIN_CORS_ORIGIN phải đúng URL Vercel hiện tại.');
-  }
-  const data = await res.json().catch(()=>({}));
-  if(!res.ok || data.ok===false) throw new Error(data.error || data.message || 'Request failed');
-  return data;
-}
-function setFilter(next){
-  filter = next;
-  ['open','closed','all'].forEach(x=>$('tab-'+x).classList.toggle('active',x===next));
-  loadTickets();
-}
-async function loadSummary(){
-  const data = await api('/admin-api/summary');
-  const total=$('mTotal'); if(total) total.textContent=data.data.total;
-  const open=$('mOpen'); if(open) open.textContent=data.data.open;
-  const closed=$('mClosed'); if(closed) closed.textContent=data.data.closed;
-  const errors=$('mErrors'); if(errors) errors.textContent=data.data.errors;
-}
-async function loadSettings(){
-  const data = await api('/admin-api/settings');
-  $('managerGroupId').value=data.data.managerGroupId || '';
-  if($('supportOnline')) {
-    $('supportOnline').checked = data.data.supportOnline !== false;
-    $('supportOnline').value = data.data.supportOnline === false ? 'false' : 'true';
-  }
-  if($('supportOnlineDurationMinutes')) {
-    const until = String(data.data.supportOnlineUntil || '').trim();
-    $('supportOnlineDurationMinutes').value = until ? remainingMinutes(until) : '';
-  }
-  if($('supportOfflineMessage')) $('supportOfflineMessage').value = data.data.supportOfflineMessage || 'Hiện tại nhân viên đang bận. Vui lòng để lại lời nhắn, bot sẽ ghi nhận và phản hồi sớm nhất có thể.';
-  if($('supportInboxMode')) $('supportInboxMode').value=data.data.supportInboxMode || 'group';
-  if($('autoCleanupTopicDays')) $('autoCleanupTopicDays').value=data.data.autoCleanupTopicDays || '30';
-  const modeBadge = $('inboxModeBadge');
-  if (modeBadge) {
-    const mode = String(data.data.supportInboxMode || 'group').toUpperCase();
-    modeBadge.textContent = mode;
-    modeBadge.className = 'pill ' + (mode === 'FORUM' ? 'good' : '');
-  }
-  const forumCardText = $('forumTopicCardText');
-  const forumCardState = $('forumTopicCardState');
-  if (forumCardText && forumCardState) {
-    const forumEnabled = String(data.data.supportInboxMode || 'group') === 'forum';
-    forumCardText.textContent = forumEnabled
-      ? 'Forum mode đang bật. Bấm Test forum topic để xác minh bot có thể tạo topic trong group hỗ trợ.'
-      : 'Chế độ group cũ đang bật. Chuyển sang forum nếu group manager đã bật Topics và bot có quyền manage topics.';
-    forumCardState.textContent = forumEnabled ? 'FORUM' : 'GROUP';
-    forumCardState.className = 'pill ' + (forumEnabled ? 'good' : '');
-  }
-  const supportOnlineValue = $('supportOnline') ? $('supportOnline').value === 'true' : true;
-  const supportOnlineUntilValue = $('supportOnlineDurationMinutes') ? String($('supportOnlineDurationMinutes').value || '').trim() : '';
-  setDot('supportOnlineDot', supportOnlineValue ? 'ok' : 'bad');
-  setCheck('supportOnlineState', supportOnlineValue ? 'ok' : 'bad', supportOnlineValue ? 'ON' : 'OFF');
-  setDot('supportOnlineUntilDot', supportOnlineUntilValue ? 'ok' : 'bad');
-  setCheck('supportOnlineUntilState', supportOnlineUntilValue ? 'ok' : 'bad', formatRemainingTime(supportOnlineUntilValue));
-  const headerBadge = $('supportOnlineHeaderBadge');
-  if (headerBadge) {
-    headerBadge.textContent = supportOnlineValue ? 'SUPPORT ON' : 'SUPPORT OFF';
-    headerBadge.className = 'pill support-state ' + (supportOnlineValue ? 'good' : 'bad');
-  }
-  const countdownBadge = $('supportOnlineCountdownBadge');
-  if (countdownBadge) {
-    countdownBadge.textContent = formatRemainingTime(supportOnlineUntilValue);
-    countdownBadge.className = 'pill support-countdown ' + (supportOnlineUntilValue ? 'good' : '');
-  }
-  const overviewSupportState = $('overviewSupportState');
-  if (overviewSupportState) overviewSupportState.textContent = supportOnlineValue ? 'SUPPORT ONLINE' : 'SUPPORT OFFLINE';
-  const overviewSupportUntil = $('overviewSupportUntil');
-  if (overviewSupportUntil) overviewSupportUntil.textContent = formatRemainingTime(supportOnlineUntilValue);
-  if($('botTokens')) $('botTokens').value=data.data.botTokens || '';
-  if($('managerMessageTemplate')){
-    const currentTemplate=$('managerMessageTemplate').value.trim();
-    $('managerMessageTemplate').value=data.data.managerMessageTemplate || currentTemplate || defaultManagerMessageTemplate;
-  }
-  if($('supportStaffName')){
-    const currentStaff=$('supportStaffName').value.trim();
-    $('supportStaffName').value=data.data.supportStaffName || currentStaff || '';
-  }
-  if($('supportReplyTemplate')){
-    const currentReply=$('supportReplyTemplate').value.trim();
-    $('supportReplyTemplate').value=(typeof data.data.supportReplyTemplate === 'string' && data.data.supportReplyTemplate.length)
-      ? data.data.supportReplyTemplate
-      : (currentReply || '👤 {staff_name}\n\nSupport reply:\n{text}');
-  }
-  if($('welcomeMessageTemplate')){
-    const currentWelcome=$('welcomeMessageTemplate').value.trim();
-    $('welcomeMessageTemplate').value=data.data.welcomeMessageTemplate || currentWelcome || '⏳Đang kết nối với nhân viên hổ trợ...';
-  }
-  if($('welcomeFinalTemplate')){
-    const currentFinal=$('welcomeFinalTemplate').value.trim();
-    $('welcomeFinalTemplate').value=data.data.welcomeFinalTemplate || currentFinal || '✅Đã kết nối với nhân viên hỗ trợ.\n👤 Nhân viên: {staff_name}\n💬 Nhân viên sẽ phản hồi ngay khi sẵn sàng.';
-  }
-  if($('welcomeStaffNames')){
-    const currentStaff=$('welcomeStaffNames').value.trim();
-    $('welcomeStaffNames').value=data.data.welcomeStaffNames || currentStaff || 'Minh Nhựt\nCún Support\nAn Nhiên\nHà My\nKhải Hoàn';
-  }
-  if($('welcomeDurationSeconds')) $('welcomeDurationSeconds').value = data.data.welcomeDurationSeconds || '15';
-  if($('welcomeIntervalSeconds')) $('welcomeIntervalSeconds').value = data.data.welcomeIntervalSeconds || '5';
-  if($('welcomeEffectPreset')) $('welcomeEffectPreset').value = data.data.welcomeEffectPreset || 'dots';
-  if($('welcomeCustomFrames')) $('welcomeCustomFrames').value = data.data.welcomeCustomFrames || '';
-  toggleWelcomeCustomFrames();
-  if($('welcomeEnabled')) $('welcomeEnabled').checked = data.data.welcomeEnabled !== false;
-  $('botToken').placeholder=data.data.hasBotToken?'Token đã lưu, nhập mới nếu muốn đổi':'Token mới nếu muốn đổi';
-  setDot('botTokenDot',data.data.hasBotToken?'ok':'bad');
-  setCheck('botTokenState',data.data.hasBotToken?'ok':'bad',data.data.hasBotToken?'OK':'Thiếu');
-  setDot('ticketGroupDot',data.data.managerGroupId?'ok':'bad');
-  setCheck('ticketGroupState',data.data.managerGroupId?'ok':'bad',data.data.managerGroupId?'OK':'Thiếu');
-  $('botStatus').textContent=data.data.hasBotToken?'Bot token đã lưu server-side. Token sẽ không hiển thị lại trên UI.':'Chưa có bot token.';
-  if($('welcomeMessageTemplate')){
-    $('welcomeDetail').textContent='Runtime: bot giữ tin này theo "Thời gian effect (giây)". Preview: xem các frame ngay bằng nút Preview.';
-    setDot('welcomeDot', $('welcomeMessageTemplate').value ? 'ok' : 'bad');
-    setCheck('welcomeState', $('welcomeMessageTemplate').value ? 'ok' : 'bad', $('welcomeMessageTemplate').value ? 'OK' : 'Thiếu');
-  }
-  if($('welcomeFinalTemplate')){
-    const finalOk = $('welcomeFinalTemplate').value.trim().length > 0;
-    setDot('welcomeFinalDot', finalOk ? 'ok' : 'bad');
-    setCheck('welcomeFinalState', finalOk ? 'ok' : 'bad', finalOk ? 'OK' : 'Thiếu');
-  }
-  if($('supportReplyTemplate')){
-    const replyOk = $('supportReplyTemplate').value.trim().length > 0;
-    const staffOk = $('supportStaffName').value.trim().length > 0;
-    setDot('supportReplyDot', replyOk ? 'ok' : 'bad');
-    setCheck('supportReplyState', replyOk ? 'ok' : 'bad', replyOk ? 'OK' : 'Thiếu');
-    setDot('supportStaffDisplayDot', staffOk ? 'ok' : 'bad');
-    setCheck('supportStaffDisplayState', staffOk ? 'ok' : 'bad', staffOk ? 'OK' : 'Thiếu');
-  }
-  if($('welcomeStaffNames')){
-    const staffCount=$('welcomeStaffNames').value.split(/\n+/).map(item => item.trim()).filter(Boolean).length;
-    setDot('welcomeStaffDot', staffCount ? 'ok' : 'bad');
-    setCheck('welcomeStaffState', staffCount ? 'ok' : 'bad', staffCount ? `${staffCount} names` : 'Thiếu');
-  }
-  if($('welcomeDurationSeconds')){
-    const durationOk = Number($('welcomeDurationSeconds').value) >= 1;
-    setDot('welcomeDurationDot', durationOk ? 'ok' : 'bad');
-    setCheck('welcomeDurationState', durationOk ? 'ok' : 'bad', durationOk ? `${$('welcomeDurationSeconds').value}s` : 'Thiếu');
-  }
-  if($('welcomeIntervalSeconds')){
-    const intervalOk = Number($('welcomeIntervalSeconds').value) >= 1;
-    setDot('welcomeIntervalDot', intervalOk ? 'ok' : 'bad');
-    setCheck('welcomeIntervalState', intervalOk ? 'ok' : 'bad', intervalOk ? `${$('welcomeIntervalSeconds').value}s` : 'Thiếu');
-  }
-  if($('welcomeEnabled')){
-    const enabled=$('welcomeEnabled').checked;
-    setDot('welcomeEnabledDot', enabled ? 'ok' : 'bad');
-    setCheck('welcomeEnabledState', enabled ? 'ok' : 'bad', enabled ? 'ON' : 'OFF');
-  }
-  if (typeof loadWebhookInfo === 'function') await loadWebhookInfo();
-  if (typeof previewMessageTemplate === 'function') await previewMessageTemplate({ silent: true });
-}
-function toggleConnectionReadonly(isReadonly){
-  const backendUrl=$('backendUrl');
-  const adminSecret=$('adminSecret');
-  if(backendUrl) backendUrl.readOnly=isReadonly;
-  if(adminSecret) adminSecret.readOnly=isReadonly;
-}
-async function checkConnection(){
-  const backendOk = Boolean(backend());
-  const secretOk = Boolean(secret());
-  setDot('backendUrlDot',backendOk?'ok':'bad');
-  setCheck('backendUrlState',backendOk?'ok':'bad',backendOk?'OK':'Thiếu');
-  setDot('adminSecretDot',secretOk?'ok':'bad');
-  setCheck('adminSecretState',secretOk?'ok':'bad',secretOk?'OK':'Thiếu');
-  if(!backendOk || !secretOk){
-    $('connectionDetail').textContent='Thiếu backend URL hoặc admin secret.';
-    setDot('connectionCheckDot','bad');
-    setCheck('connectionCheckState','bad','Fail');
-    return;
-  }
-  try{
-    const data=await api('/admin-api/connection-check');
-    $('connectionDetail').textContent=data.data?.message || 'Kết nối OK.';
-    setDot('connectionCheckDot','ok');
-    setCheck('connectionCheckState','ok','OK');
-    setBackendConnected(true,'Backend đã kết nối');
-  }catch(error){
-    $('connectionDetail').textContent=error.message || 'Không kiểm tra được kết nối.';
-    setDot('connectionCheckDot','bad');
-    setCheck('connectionCheckState','bad','Fail');
-    setBackendConnected(false,'Backend mất kết nối');
-  }
-}
-async function saveWelcomeTemplate(){
-  const welcomeMessageTemplate=$('welcomeMessageTemplate').value.trim();
-  if(!welcomeMessageTemplate){toast('Welcome text không được để trống');return}
-  const payload = {
-    welcomeMessageTemplate,
-    welcomeFinalTemplate:$('welcomeFinalTemplate')?.value.trim() || '',
-    welcomeEnabled:$('welcomeEnabled').checked,
-    welcomeStaffNames:$('welcomeStaffNames').value.trim(),
-    welcomeDurationSeconds:$('welcomeDurationSeconds')?.value.trim() || '',
-    welcomeIntervalSeconds:$('welcomeIntervalSeconds')?.value.trim() || '',
-    welcomeEffectPreset:$('welcomeEffectPreset')?.value || 'dots',
-    welcomeCustomFrames:$('welcomeCustomFrames')?.value.trim() || '',
-    supportOfflineMessage:$('supportOfflineMessage')?.value.trim() || ''
-  };
-  await api('/admin-api/settings',{method:'POST',body:JSON.stringify(payload)});
-  const verify = await api('/admin-api/settings');
-  $('welcomeMessageTemplate').value = verify.data?.welcomeMessageTemplate ?? payload.welcomeMessageTemplate;
-  $('welcomeFinalTemplate').value = verify.data?.welcomeFinalTemplate ?? payload.welcomeFinalTemplate;
-  $('welcomeStaffNames').value = verify.data?.welcomeStaffNames ?? payload.welcomeStaffNames;
-  $('welcomeDurationSeconds').value = verify.data?.welcomeDurationSeconds ?? payload.welcomeDurationSeconds;
-  $('welcomeIntervalSeconds').value = verify.data?.welcomeIntervalSeconds ?? payload.welcomeIntervalSeconds;
-  $('welcomeEffectPreset').value = verify.data?.welcomeEffectPreset ?? payload.welcomeEffectPreset;
-  $('welcomeCustomFrames').value = verify.data?.welcomeCustomFrames ?? payload.welcomeCustomFrames;
-  $('supportOfflineMessage').value = verify.data?.supportOfflineMessage ?? payload.supportOfflineMessage;
-  toggleWelcomeCustomFrames();
-  toast('Đã lưu chào mừng');
-  await previewWelcomeTemplate({ silent: true });
-  await loadSettings();
-}
-async function previewWelcomeTemplate(){
-  const welcomeEnabled = $('welcomeEnabled') ? $('welcomeEnabled').checked : true;
-  const welcomeMessageTemplate = $('welcomeMessageTemplate').value.trim() || '⏳Đang kết nối với nhân viên hổ trợ...';
-  const welcomeFinalTemplate = $('welcomeFinalTemplate')?.value.trim() || '✅Đã kết nối với nhân viên hỗ trợ.\n👤 Nhân viên: {staff_name}\n💬 Nhân viên sẽ phản hồi ngay khi sẵn sàng.';
-  const welcomeStaffNames = $('welcomeStaffNames').value.trim() || 'Minh Nhựt\nCún Support\nAn Nhiên\nHà My\nKhải Hoàn';
-  const previewBox = $('welcomeDetail');
-  if (!previewBox) return;
-  previewBox.textContent = 'Đang preview...';
-  try{
-    const data = await api('/admin-api/settings/welcome-template/preview',{method:'POST',body:JSON.stringify({
-      welcomeMessageTemplate,
-      welcomeFinalTemplate,
-      welcomeEnabled,
-      welcomeStaffNames,
-      supportStaffName:$('supportStaffName')?.value.trim() || '',
-      welcomeDurationSeconds:$('welcomeDurationSeconds')?.value.trim() || '',
-      welcomeIntervalSeconds:$('welcomeIntervalSeconds')?.value.trim() || '',
-      welcomeEffectPreset:$('welcomeEffectPreset')?.value || 'dots',
-      welcomeCustomFrames:$('welcomeCustomFrames')?.value.trim() || ''
-    })});
-    const frames = data.data?.frames || [];
-    previewBox.innerHTML = '<strong>Preview:</strong><div class="muted" style="margin-top:6px">Đây là mô phỏng tức thì, không phản ánh thời gian chờ thật của bot.</div><pre style="white-space:pre-wrap;margin:8px 0 0">'+esc(frames.join('\n\n---\n\n'))+'</pre>';
-    setDot('welcomeEnabledDot', welcomeEnabled ? 'ok' : 'bad');
-    setCheck('welcomeEnabledState', welcomeEnabled ? 'ok' : 'bad', welcomeEnabled ? 'ON' : 'OFF');
-  }catch(error){
-    previewBox.textContent = error.message || 'Không preview được welcome flow.';
-  }
-}
-async function resetWelcomeTemplate(){
-  const data=await api('/admin-api/settings/welcome-template/reset',{method:'POST',body:'{}'});
-  $('welcomeMessageTemplate').value=data.data.welcomeMessageTemplate;
-  toast('Đã khôi phục chào mừng mặc định');
-  await loadSettings();
-}
-async function resetWelcomeFinal(){
-  const data=await api('/admin-api/settings/welcome-final/reset',{method:'POST',body:'{}'});
-  $('welcomeFinalTemplate').value=data.data.welcomeFinalTemplate;
-  toast('Đã khôi phục format chốt mặc định');
-  await loadSettings();
-}
-async function resetWelcomeStaff(){
-  const data=await api('/admin-api/settings/welcome-staff/reset',{method:'POST',body:'{}'});
-  $('welcomeStaffNames').value=data.data.welcomeStaffNames;
-  toast('Đã khôi phục danh sách nhân viên');
-  await loadSettings();
-}
-async function resetWelcomeTiming(){
-  const data=await api('/admin-api/settings/welcome-timing/reset',{method:'POST',body:'{}'});
-  $('welcomeDurationSeconds').value=data.data.welcomeDurationSeconds;
-  $('welcomeIntervalSeconds').value=data.data.welcomeIntervalSeconds;
-  if($('welcomeEffectPreset')) $('welcomeEffectPreset').value=data.data.welcomeEffectPreset || 'dots';
-  if($('welcomeCustomFrames')) $('welcomeCustomFrames').value=data.data.welcomeCustomFrames || '';
-  toggleWelcomeCustomFrames();
-  toast('Đã khôi phục thời gian mặc định');
-  await loadSettings();
-}
-async function loadWebhookInfo(){
-  try{
-    const data=await api('/admin-api/telegram/webhook-info');
-    const ok=Boolean(data.data?.matchesExpectedUrl);
-    setDot('webhookDot',ok?'ok':'bad');
-    setCheck('webhookState',ok?'ok':'bad',ok?'OK':'Sai URL');
-    const expected=data.data?.expectedUrl || '-';
-    const actual=data.data?.actualUrl || '(chưa set webhook)';
-    $('webhookDetail').textContent='Webhook mong đợi: '+expected+' | Telegram đang dùng: '+actual;
-    if(data.data?.lastErrorMessage){
-      $('botStatus').textContent='Webhook lỗi gần nhất: '+data.data.lastErrorMessage;
+
+    function toast(text) {
+      const node = $('toast');
+      node.textContent = text;
+      node.classList.add('show');
+      clearTimeout(toast._t);
+      toast._t = setTimeout(() => node.classList.remove('show'), 2600);
     }
-  }catch(error){
-    setDot('webhookDot','bad');
-    setCheck('webhookState','bad','Fail');
-    $('webhookDetail').textContent='Không kiểm tra được webhook.';
-  }
-}
-async function loadTickets(){
-  status('Đang tải ticket...');
-  const data = await api('/admin-api/tickets?status='+encodeURIComponent(filter));
-  tickets = data.data || [];
-  renderTickets();
-  status('Đã tải '+tickets.length+' ticket');
-}
-function renderTickets(){
-  const q=$('search').value.trim().toLowerCase();
-  const box=$('tickets');
-  if(!box) return;
-  box.innerHTML='';
-  const visible=tickets.filter(t=>!q || [t.ticket_no,t.full_name,t.username,t.telegram_user_id,t.subject,t.status].join(' ').toLowerCase().includes(q));
-  const queueCount=$('queueCount'); if(queueCount) queueCount.textContent=String(visible.length);
-  if(!visible.length){box.innerHTML='<div class="empty"><strong>Chưa có ticket phù hợp.</strong>Khi user nhắn riêng cho bot, ticket mới sẽ hiển thị ở đây. Thử đổi bộ lọc hoặc xóa từ khóa tìm kiếm nếu cần.</div>';return}
-  visible.forEach(t=>{
-    const item=document.createElement('div');
-    item.className='ticket '+(selected?.id===t.id?'active':'');
-    item.tabIndex=0;
-    item.setAttribute('role','button');
-    item.setAttribute('aria-label','Mở ticket '+(t.ticket_no||t.id));
-    item.innerHTML='<div class="row"><strong>'+esc(t.ticket_no||'Ticket')+'</strong><span class="badge '+esc(String(t.status||'').toLowerCase())+'">'+esc(t.status||'-')+'</span></div>'+
-      '<div class="muted">'+esc(t.full_name||t.username||t.telegram_user_id||'Không rõ user')+'</div>'+
-      '<div>'+esc(t.subject||'Không có tiêu đề')+'</div>'+
-      '<div class="row"><span class="muted">'+esc(new Date(t.updated_at||t.created_at).toLocaleString())+'</span><span class="muted">Mở chi tiết</span></div>';
-    item.onclick=()=>loadDetail(t.id);
-    item.onkeydown=(event)=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();loadDetail(t.id)}};
-    box.appendChild(item);
-  });
-}
-async function loadDetail(id){
-  try{
-    const detailStatusNode=$('detailStatus'); if(detailStatusNode) detailStatusNode.textContent='Đang tải...';
-    const detailNode=$('detail'); if(detailNode) detailNode.innerHTML='<div class="empty"><strong>Đang mở ticket...</strong>Đang tải hội thoại và nhật ký xử lý.</div>';
-    const data=await api('/admin-api/tickets/'+encodeURIComponent(id));
-    selected=data.data.ticket;
-    selectedDetail=data.data;
-    renderTickets();
-    const d=data.data,t=d.ticket,userId=String(t.telegram_user_id||''),ticketId=String(t.id||'');
-    if(detailStatusNode) detailStatusNode.textContent=t.status||'Selected';
-    if(detailNode) detailNode.innerHTML='<div class="conversation">'+
-      '<div class="ticket-summary"><div class="ticket-title"><div><h2>'+esc(t.ticket_no||'Ticket')+'</h2><p class="muted">'+esc(t.subject||'Không có tiêu đề')+'</p></div><span class="badge '+esc(String(t.status||'').toLowerCase())+'">'+esc(t.status||'-')+'</span></div>'+
-      '<div class="facts"><div class="fact"><span>User</span><strong>'+esc(t.full_name||t.username||'Không rõ')+'</strong></div><div class="fact"><span>Telegram ID</span><strong>'+esc(userId||'-')+'</strong></div><div class="fact"><span>Tạo lúc</span><strong>'+esc(fmtDate(t.created_at))+'</strong></div><div class="fact"><span>Cập nhật</span><strong>'+esc(fmtDate(t.updated_at||t.created_at))+'</strong></div></div></div>'+
-      '<div class="actions"><button class="btn" onclick="act(&quot;'+ticketId+'&quot;,&quot;close&quot;)">Đóng ticket</button><button class="btn secondary" onclick="act(&quot;'+ticketId+'&quot;,&quot;reopen&quot;)">Mở lại</button><button class="btn secondary" onclick="copyText(&quot;'+userId+'&quot;)">Copy user ID</button><a class="btn secondary" href="tg://user?id='+esc(userId)+'">Mở user</a><button class="btn danger" onclick="deleteLastBotMessage(&quot;'+ticketId+'&quot;)">Delete my last message</button></div>'+
-      '<div class="composer-card"><strong>Trả lời nhanh cho user</strong><textarea id="replyText" placeholder="Gõ câu trả lời ngắn gọn, rõ ý..."></textarea><div class="actions"><button class="btn" onclick="reply(&quot;'+ticketId+'&quot;)">Gửi trả lời</button><button class="btn secondary" onclick="templateReply()">Mẫu nhanh</button></div></div>'+
-      '<div class="section-title">Hội thoại</div>'+
-      (d.messages||[]).map(m=>renderMessageCard(t, m)).join('')+
-      '<div class="section-title">Nhật ký xử lý gần đây</div>'+
-      (d.events||[]).map(e=>'<div class="msg"><div class="msg-head"><strong>'+esc(e.event_type)+'</strong><span>'+esc(new Date(e.created_at).toLocaleString())+'</span></div><div class="msg-body">'+esc(e.message||summarize(e.payload))+'</div></div>').join('')+
-    '</div>';
-  }catch(error){
-    console.error(error);
-    const detailStatusNode=$('detailStatus'); if(detailStatusNode) detailStatusNode.textContent='Lỗi tải ticket';
-    const detailNode=$('detail'); if(detailNode) detailNode.innerHTML='<div class="empty"><strong>Không mở được ticket.</strong>'+esc(error.message||String(error))+'</div>';
-    toast('Không mở được ticket');
-  }
-}
-function renderMessageCard(ticket, message){
-  const isAdmin = message.direction === 'admin_to_user';
-  const messageId = String(message.id || '');
-  const title = isAdmin ? 'Bot/Admin' : 'User';
-  const actions = isAdmin
-    ? '<div class="msg-actions"><button class="btn small danger" onclick="deleteTicketMessage(&quot;'+esc(ticket.id)+'&quot;,&quot;'+esc(messageId)+'&quot;)">Delete selected admin message</button></div>'
-    : '<div class="msg-actions"><button class="btn small secondary" onclick="reactTicketMessage(&quot;'+esc(ticket.id)+'&quot;,&quot;'+esc(messageId)+'&quot;,&quot;👍&quot;)">👍</button><button class="btn small secondary" onclick="reactTicketMessage(&quot;'+esc(ticket.id)+'&quot;,&quot;'+esc(messageId)+'&quot;,&quot;❤️&quot;)">❤️</button><button class="btn small secondary" onclick="reactTicketMessage(&quot;'+esc(ticket.id)+'&quot;,&quot;'+esc(messageId)+'&quot;,&quot;👀&quot;)">👀</button></div>';
-  return '<div class="msg '+(isAdmin?'admin':'user')+'"><div class="msg-head"><strong>'+esc(title)+'</strong><span>'+esc(new Date(message.created_at).toLocaleString())+'</span></div><div class="msg-body">'+esc(message.text||'Media/message')+'</div>'+actions+'</div>';
-}
-function summarize(payload){
-  if(!payload)return'';
-  if(typeof payload === 'string') {
-    try { payload = JSON.parse(payload); } catch { return payload; }
-  }
-  if(payload.error)return'Lỗi: '+payload.error;
-  if(payload.description)return'Telegram: '+payload.description;
-  if(payload.subject)return'Subject: '+payload.subject;
-  if(payload.ticket_no)return'Ticket '+payload.ticket_no;
-  if(payload.sent_message_id)return'Tin đã gửi #'+payload.sent_message_id;
-  if(payload.manager_message_id)return'Tin trong group #'+payload.manager_message_id;
-  if(payload.topic_id)return'Topic #'+payload.topic_id;
-  if(payload.old_message_thread_id && payload.new_message_thread_id)return'Topic recreate '+payload.old_message_thread_id+' → '+payload.new_message_thread_id;
-  if(payload.old_message_thread_id && !payload.new_message_thread_id)return'Topic cũ bị clear #'+payload.old_message_thread_id;
-  if(payload.message_thread_id)return'Topic thread #'+payload.message_thread_id;
-  if(payload.source)return'Nguồn: '+payload.source;
-  return'Đã ghi nhận';
-}
-function matchesLogFilter(eventType, filter){
-  const type=String(eventType||'');
-  if(filter==='welcome') return type.startsWith('welcome_') || type==='support_offline_final_sent';
-  if(filter==='telegram') return type==='telegram_update_failed';
-  if(filter==='forum') return type.startsWith('forum_');
-  if(filter==='probe') return type.startsWith('forum_topic_probe_');
-  return true;
-}
-function logDayLabel(value){
-  if(!value)return'Không rõ ngày';
-  const date=new Date(value);
-  if(Number.isNaN(date.getTime()))return'Không rõ ngày';
-  const today=new Date();
-  const yesterday=new Date();
-  yesterday.setDate(today.getDate()-1);
-  const sameDay=(a,b)=>a.getFullYear()===b.getFullYear()&&a.getMonth()===b.getMonth()&&a.getDate()===b.getDate();
-  if(sameDay(date,today))return'Hôm nay';
-  if(sameDay(date,yesterday))return'Hôm qua';
-  return date.toLocaleDateString('vi-VN',{weekday:'long',day:'2-digit',month:'2-digit',year:'numeric'});
-}
-function compactPayload(payload){
-  if(!payload)return[];
-  if(typeof payload === 'string') {
-    try { payload = JSON.parse(payload); } catch { return [['payload', payload]]; }
-  }
-  const wanted=['ticket_no','old_ticket_no','new_ticket_no','ticket_id','telegram_user_id','user_id','chat_id','subject','source','message_id','manager_message_id','sent_message_id','topic_id','message_thread_id','old_message_thread_id','new_message_thread_id','final_state','duration_seconds','interval_seconds','error','description','reason','topic_name'];
-  return wanted
-    .filter(key=>payload[key]!==undefined&&payload[key]!==null&&String(payload[key]).trim()!=='')
-    .map(key=>[key,String(payload[key])]);
-}
-function renderLogRows(rows, limit){
-  const sliced=typeof limit==='number'?rows.slice(0,limit):rows;
-  const groups=new Map();
-  sliced.forEach(e=>{
-    const key=logDayLabel(e.created_at);
-    if(!groups.has(key))groups.set(key,[]);
-    groups.get(key).push(e);
-  });
-  return Array.from(groups.entries()).map(([day,items])=>{
-    const rowsHtml=items.map(e=>{
-      const payloadPairs=compactPayload(e.payload);
-      const chips=payloadPairs.length
-        ? '<div class="log-meta">'+payloadPairs.map(([key,value])=>'<span class="log-chip '+(key==='error'||key==='description'?'':'neutral')+'">'+esc(key)+': '+esc(value)+'</span>').join('')+'</div>'
-        : '';
-      return '<div class="msg '+(e.level==='error'?'user':'')+'"><div class="msg-head"><strong>'+esc(e.event_type||'-')+'</strong><span>'+esc(new Date(e.created_at).toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit',second:'2-digit'}))+'</span></div><div class="msg-body">'+esc(e.message||summarize(e.payload)||'-')+chips+'</div></div>';
-    }).join('');
-    return '<div class="log-day"><div class="log-day-title">'+esc(day)+'</div>'+rowsHtml+'</div>';
-  }).join('');
-}
-async function loadOverviewLogs(){
-  const box=$('overviewLogs');
-  if(!box||!backend()||!secret())return;
-  try{
-    const data=await api('/admin-api/events?limit=20');
-    const rows=data.data||[];
-    box.innerHTML=rows.length?renderLogRows(rows,5):'<div class="empty"><strong>Chưa có logs.</strong>Event mới sẽ xuất hiện sau khi bot xử lý update.</div>';
-  }catch(error){
-    box.innerHTML='<div class="empty"><strong>Không tải được logs.</strong>'+esc(error.message||String(error))+'</div>';
-  }
-}
-async function loadLogs(){
-  const box=$('logsList');
-  if(!box)return;
-  box.innerHTML='<div class="empty"><strong>Đang tải logs...</strong>Đang lấy event runtime gần đây.</div>';
-  try{
-    const data=await api('/admin-api/events?limit=80');
-    const filterValue=$('logFilter')?.value||'all';
-    const rows=(data.data||[]).filter(e=>matchesLogFilter(e.event_type,filterValue));
-    if(!rows.length){
-      box.innerHTML='<div class="empty"><strong>Chưa có logs.</strong>Event mới sẽ xuất hiện sau khi bot xử lý update.</div>';
-      return;
+
+    function fmtDate(value) {
+      return value ? new Date(value).toLocaleString('vi-VN') : '-';
     }
-    box.innerHTML=renderLogRows(rows);
-  }catch(error){
-    box.innerHTML='<div class="empty"><strong>Không tải được logs.</strong>'+esc(error.message||String(error))+'</div>';
-  }
-}
-function templateReply(){const t=selected;$('replyText').value='Xin chào '+(t?.full_name||'bạn')+', mình đang kiểm tra ticket '+(t?.ticket_no||'này')+'. Bạn cho mình thêm một chút thông tin nhé.'}
-async function act(id,action){await api('/admin-api/tickets/'+encodeURIComponent(id)+'/action',{method:'POST',body:JSON.stringify({action})});toast('Đã cập nhật ticket');await loadDetail(id);await loadTickets()}
-async function reply(id){const text=$('replyText').value.trim();if(!text)return;await api('/admin-api/tickets/'+encodeURIComponent(id)+'/reply',{method:'POST',body:JSON.stringify({text})});toast('Đã gửi trả lời');await loadDetail(id)}
-async function deleteLastBotMessage(ticketId){
-  const messages = (selectedDetail?.messages || []).filter(m => m.direction === 'admin_to_user');
-  const last = messages[messages.length - 1];
-  if (!last) return toast('Không có tin bot để xóa');
-  await deleteTicketMessage(ticketId, last.id);
-}
-async function deleteTicketMessage(ticketId, messageId){
-  await api('/admin-api/tickets/'+encodeURIComponent(ticketId)+'/messages/'+encodeURIComponent(messageId)+'/delete',{method:'POST'});
-  toast('Đã xóa tin nhắn');
-  await loadDetail(ticketId);
-  await loadTickets();
-}
-async function reactTicketMessage(ticketId, messageId, reaction){
-  await api('/admin-api/tickets/'+encodeURIComponent(ticketId)+'/messages/'+encodeURIComponent(messageId)+'/react',{method:'POST',body:JSON.stringify({reaction})});
-  toast('Đã thả reaction '+reaction);
-  await loadDetail(ticketId);
-}
-async function copyText(text){await navigator.clipboard.writeText(String(text));toast('Đã copy')}
-async function saveSettings(){
-  const supportOnlineValue = $('supportOnline') ? Boolean($('supportOnline').checked) : true;
-  await api('/admin-api/settings',{
-    method:'POST',
-      body:JSON.stringify({
-        botToken:$('botToken').value.trim(),
-        botTokens:$('botTokens')?.value.trim() || '',
-        managerGroupId:$('managerGroupId').value.trim(),
-        supportOnline:supportOnlineValue,
-        supportOnlineUntil:$('supportOnlineDurationMinutes')?.value ? new Date(Date.now() + Number($('supportOnlineDurationMinutes').value) * 60000).toISOString() : '',
-        supportOfflineMessage:$('supportOfflineMessage')?.value.trim() || '',
-        supportInboxMode:$('supportInboxMode')?.value || 'group',
-      autoCleanupTopicDays:$('autoCleanupTopicDays')?.value || '',
-      supportStaffName:$('supportStaffName')?.value.trim() || '',
-      supportReplyTemplate:$('supportReplyTemplate')?.value.trim() || '',
-      welcomeMessageTemplate:$('welcomeMessageTemplate')?.value.trim() || '',
-      welcomeFinalTemplate:$('welcomeFinalTemplate')?.value.trim() || '',
-      welcomeEnabled:$('welcomeEnabled')?.checked ?? true,
-      welcomeStaffNames:$('welcomeStaffNames')?.value.trim() || '',
-      welcomeDurationSeconds:$('welcomeDurationSeconds')?.value.trim() || '',
-      welcomeIntervalSeconds:$('welcomeIntervalSeconds')?.value.trim() || '',
-      welcomeEffectPreset:$('welcomeEffectPreset')?.value || 'dots',
-      welcomeCustomFrames:$('welcomeCustomFrames')?.value.trim() || ''
-    })
-  });
-  $('botToken').value='';
-  toast('Đã lưu cấu hình bot');
-  await loadSettings();
-}
-async function saveMessageTemplate(){
-  const template=$('managerMessageTemplate').value.trim();
-  if(!template){toast('Template không được để trống');return}
-  await api('/admin-api/settings',{method:'POST',body:JSON.stringify({
-    managerMessageTemplate:template,
-    supportStaffName:$('supportStaffName')?.value.trim() || '',
-    supportReplyTemplate:$('supportReplyTemplate')?.value.trim() || ''
-  })});
-  const check=await api('/admin-api/settings');
-  if(check.data?.managerMessageTemplate !== template){
-    $('messageTemplatePreview').textContent=renderTemplateClient(template);
-    toast('Render backend chưa deploy bản hỗ trợ lưu format. Hãy redeploy Render latest commit.');
-    return;
-  }
-  toast('Đã lưu format tin nhắn');
-  await previewMessageTemplate();
-}
-async function toggleSupportOnline(){
-  const node = $('supportOnline');
-  if (!node) return;
-  const next = Boolean(node.checked);
-  node.value = next ? 'true' : 'false';
-  if (!next) {
-    const untilNode = $('supportOnlineDurationMinutes');
-    if (untilNode) untilNode.value = '';
-  }
-  await saveSettings();
-}
-async function setSupportOnlineFor(hours){
-  const node = $('supportOnline');
-  if (node) { node.checked = true; node.value = 'true'; }
-  const untilNode = $('supportOnlineDurationMinutes');
-  if (untilNode) {
-    untilNode.value = String(Number(hours) * 60);
-  }
-  await saveSettings();
-}
-async function previewMessageTemplate(options={}){
-  if(!$('managerMessageTemplate')||!$('messageTemplatePreview'))return;
-  try{
-    const data=await api('/admin-api/settings/message-template/preview',{method:'POST',body:JSON.stringify({managerMessageTemplate:$('managerMessageTemplate').value})});
-    $('messageTemplatePreview').textContent=data.data.preview;
-  }catch(error){
-    $('messageTemplatePreview').textContent=renderTemplateClient($('managerMessageTemplate').value);
-    if(!options.silent){
-      toast(isTemplateBackendMissing(error)
-        ? 'Đang preview local. Render backend chưa deploy endpoint preview/lưu format.'
-        : (error.message || 'Không preview được format'));
+
+    function remainingMinutes(untilValue) {
+      if (!untilValue) return '';
+      const ms = new Date(untilValue).getTime();
+      if (!Number.isFinite(ms)) return '';
+      const diff = Math.ceil((ms - Date.now()) / 60000);
+      return diff > 0 ? String(diff) : '';
     }
-  }
-}
-async function resetMessageTemplate(){
-  try{
-    const data=await api('/admin-api/settings/message-template/reset',{method:'POST',body:'{}'});
-    $('managerMessageTemplate').value=data.data.managerMessageTemplate;
-    toast('Đã khôi phục format mặc định');
-  }catch(error){
-    $('managerMessageTemplate').value=defaultManagerMessageTemplate;
-    toast(isTemplateBackendMissing(error)
-      ? 'Đã khôi phục trên UI. Redeploy Render để lưu server-side.'
-      : (error.message || 'Không khôi phục được format'));
-  }
-  await previewMessageTemplate({ silent: true });
-}
-async function testBot(){const data=await api('/admin-api/settings/test-bot',{method:'POST',body:'{}'});setDot('botTokenDot','ok');setCheck('botTokenState','ok','OK');toast('Bot OK: @'+(data.data.username||data.data.first_name||'bot'))}
-async function testGroup(){await api('/admin-api/settings/test-group',{method:'POST',body:'{}'});setDot('ticketGroupDot','ok');setCheck('ticketGroupState','ok','OK');toast('Đã gửi tin test vào nhóm')}
-async function testForumTopic(){
-  const forumCardText = $('forumTopicCardText');
-  const forumCardState = $('forumTopicCardState');
-  if (forumCardText) forumCardText.textContent = 'Đang kiểm tra forum topic...';
-  if (forumCardState) {
-    forumCardState.textContent = 'TESTING';
-    forumCardState.className = 'pill';
-  }
-  try{
-    const data = await api('/admin-api/settings/test-forum-topic',{method:'POST',body:'{}'});
-    const threadId = String(data.data?.messageThreadId || '');
-    if (forumCardText) forumCardText.textContent = threadId
-      ? 'Group forum hoạt động. Topic test #' + threadId + ' đã được tạo thành công.'
-      : 'Group forum hoạt động. Telegram đã phản hồi OK.';
-    if (forumCardState) {
-      forumCardState.textContent = 'PASS';
-      forumCardState.className = 'pill good';
+
+    function formatRemainingTime(minutesText) {
+      const minutes = Number(minutesText || 0);
+      if (!Number.isFinite(minutes) || minutes <= 0) return 'Không giới hạn';
+      const hours = Math.floor(minutes / 60);
+      const mins = minutes % 60;
+      return hours ? `${hours}h ${mins}m` : `${mins}m`;
     }
-    setDot('ticketGroupDot','ok');
-    setCheck('ticketGroupState','ok','OK');
-    toast('Forum topic test PASS');
-  }catch(error){
-    const message = error.message || 'Không test được forum topic.';
-    const details = error.data && typeof error.data === 'object'
-      ? [
-          error.data.chatType ? `chatType=${error.data.chatType}` : '',
-          typeof error.data.isForum === 'boolean' ? `isForum=${error.data.isForum}` : '',
-          error.data.title ? `title=${error.data.title}` : ''
-        ].filter(Boolean).join(' | ')
-      : '';
-    if (forumCardText) forumCardText.textContent = details ? `${message} (${details})` : message;
-    if (forumCardState) {
-      forumCardState.textContent = 'FAIL';
-      forumCardState.className = 'pill bad';
+
+    function toggleSecretVisibility() {
+      const input = $('loginSecret');
+      const btn = document.querySelector('.toggle-vis');
+      const isPass = input.type === 'password';
+      input.type = isPass ? 'text' : 'password';
+      if (btn) btn.textContent = isPass ? 'Ẩn' : 'Hiện';
     }
-    toast(message);
-  }
-}
-async function cleanupForumTopics(){
-  const days = $('autoCleanupTopicDays')?.value || '30';
-  try{
-    const data = await api('/admin-api/settings/cleanup-forum-topics',{method:'POST',body:JSON.stringify({days})});
-    const result = data.data || {};
-    const msg = `Cleanup done: deleted=${result.deleted || 0}, scanned=${result.scanned || 0}, skipped=${result.skipped || 0}`;
-    const forumCardText = $('forumTopicCardText');
-    if (forumCardText) forumCardText.textContent = msg;
-    toast(msg);
-  }catch(error){
-    toast(error.message || 'Không dọn được topic');
-    const forumCardText = $('forumTopicCardText');
-    if (forumCardText) forumCardText.textContent = error.message || 'Không dọn được topic';
-  }
-}
-async function setTelegramWebhook(){await api('/admin-api/telegram/set-webhook',{method:'POST',body:'{}'});toast('Đã set webhook Telegram');await loadWebhookInfo()}
-async function refreshTickets(){
-  if(refreshInFlight || document.visibilityState !== 'visible' || !backend() || !secret()) return;
-  refreshInFlight = true;
-  try{
-    await loadSummary();
-    await loadTickets();
-    if (selected?.id) {
-      await loadDetail(selected.id);
+
+    function toggleMobileMenu(force) {
+      const open = typeof force === 'boolean' ? force : !$('sidebar').classList.contains('open');
+      $('sidebar').classList.toggle('open', open);
+      $('drawerBackdrop').classList.toggle('open', open);
     }
-    setBackendConnected(true,'Backend đã kết nối');
-    markLastRefresh();
-  }catch(e){
-    status(e.message);
-    setBackendConnected(false,'Backend mất kết nối');
-    toast(e.message);
-  }finally{
-    refreshInFlight = false;
-  }
-}
-async function loadInitial(){
-  try{
-    const lastScreen = localStorage.getItem(LAST_SCREEN_KEY) || 'overview';
-    setScreen(lastScreen);
-    await loadSettings();
-    await refreshTickets();
-    await checkConnection();
-    collapseLoginPanel();
-    toggleConnectionReadonly(true);
-  }catch(e){
-    status(e.message);
-    setBackendConnected(false,'Backend mất kết nối');
-    toast(e.message);
-  }
-}
-$('backendUrl').value=configuredBackendUrl || localStorage.getItem('teleSupportBackendUrl') || window.location.origin || '';
-$('adminSecret').value=localStorage.getItem('teleSupportAdminSecret')||'';
-toggleConnectionReadonly(Boolean(backend() && secret()));
-if(backend()&&secret()) loadInitial();
-setInterval(refreshTickets,AUTO_REFRESH_MS);
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible') refreshTickets()});
-</script>
+
+    function toggleSupportPopover(event) {
+      event.stopPropagation();
+      $('supportPopover').classList.toggle('hidden');
+    }
+    document.addEventListener('click', () => $('supportPopover')?.classList.add('hidden'));
+
+    async function api(path, options = {}) {
+      const base = backend();
+      if (!base) throw new Error('Thiếu Backend URL.');
+      let res;
+      try {
+        res = await fetch(base + path, {
+          ...options,
+          headers: {
+            'content-type': 'application/json',
+            'x-admin-secret': secret(),
+            ...(options.headers || {})
+          }
+        });
+      } catch (error) {
+        throw new Error('Không kết nối được backend: ' + (error?.message || 'Failed to fetch'));
+      }
+      const data = await res.json().catch(() => ({}));
+      if (res.status === 401) {
+        showAuthGate('Admin secret không hợp lệ hoặc đã hết hạn.');
+        throw new Error('Unauthorized');
+      }
+      if (!res.ok || data.ok === false) {
+        const err = new Error(data.error || ('HTTP ' + res.status));
+        err.data = data.data;
+        throw err;
+      }
+      return data;
+    }
+
+    function showAuthGate(errorMsg = '') {
+      $('authGate').classList.remove('hidden');
+      $('appShell').classList.add('hidden');
+      $('authError').textContent = errorMsg;
+      if (errorMsg) {
+        $('authCard').classList.remove('shake');
+        void $('authCard').offsetWidth;
+        $('authCard').classList.add('shake');
+      }
+    }
+
+    function showAppShell() {
+      $('authGate').classList.add('hidden');
+      $('appShell').classList.remove('hidden');
+      try {
+        $('sideHost').textContent = new URL(backend()).host;
+      } catch {
+        $('sideHost').textContent = 'Admin Control';
+      }
+    }
+
+    async function loginAdmin() {
+      const entered = $('loginSecret').value.trim();
+      const customBackend = $('loginBackendUrl').value.trim().replace(/\/$/, '');
+      if (!entered) {
+        showAuthGate('Vui lòng nhập Admin Secret.');
+        return;
+      }
+      $('loginBtn').disabled = true;
+      $('loginBtn').textContent = 'Đang xác thực...';
+      $('authError').textContent = '';
+
+      localStorage.setItem('teleSupportAdminSecret', entered);
+      if (customBackend && !configuredBackendUrl) {
+        localStorage.setItem('teleSupportBackendUrl', customBackend);
+      }
+
+      try {
+        await api('/admin-api/connection-check');
+        showAppShell();
+        const saved = localStorage.getItem(LAST_SCREEN_KEY) || 'overview';
+        setScreen(SCREEN_TITLES[saved] ? saved : 'overview');
+        await loadInitial();
+      } catch (err) {
+        if (err.message !== 'Unauthorized') {
+          showAuthGate(err.message);
+        }
+        localStorage.removeItem('teleSupportAdminSecret');
+      } finally {
+        $('loginBtn').disabled = false;
+        $('loginBtn').textContent = 'Đăng nhập';
+      }
+    }
+
+    function logoutAdmin() {
+      localStorage.removeItem('teleSupportAdminSecret');
+      $('loginSecret').value = '';
+      showAuthGate('');
+    }
+
+    function setScreen(screen) {
+      currentScreen = SCREEN_TITLES[screen] ? screen : 'overview';
+      localStorage.setItem(LAST_SCREEN_KEY, currentScreen);
+      $('pageTitle').textContent = SCREEN_TITLES[currentScreen];
+
+      ['overview', 'tickets', 'settings', 'logs'].forEach((s) => {
+        $(s + 'Screen').classList.toggle('hidden', s !== currentScreen);
+      });
+      $('navOverview').classList.toggle('active', currentScreen === 'overview');
+      $('navTickets').classList.toggle('active', currentScreen === 'tickets');
+      $('navSettings').classList.toggle('active', currentScreen === 'settings');
+      $('navLogs').classList.toggle('active', currentScreen === 'logs');
+
+      toggleMobileMenu(false);
+      if (currentScreen === 'logs') loadLogs();
+      if (currentScreen === 'overview') loadOverviewLogs();
+    }
+
+    function setSettingsSubtab(tab) {
+      currentSettingsSubtab = tab;
+      $('subtabBot').classList.toggle('active', tab === 'bot');
+      $('subtabForum').classList.toggle('active', tab === 'forum');
+      $('subtabTemplates').classList.toggle('active', tab === 'templates');
+      $('panelBot').classList.toggle('hidden', tab !== 'bot');
+      $('panelForum').classList.toggle('hidden', tab !== 'forum');
+      $('panelTemplates').classList.toggle('hidden', tab !== 'templates');
+    }
+
+    function setFilter(next) {
+      filter = next;
+      ['open', 'closed', 'all'].forEach((x) => $('tab-' + x).classList.toggle('active', x === next));
+      loadTickets();
+    }
+
+    async function loadSummary() {
+      const data = await api('/admin-api/summary');
+      $('mTotal').textContent = data.data.total;
+      $('mOpen').textContent = data.data.open;
+      $('mClosed').textContent = data.data.closed;
+      $('mErrors').textContent = data.data.errors;
+      $('openTicketsBadge').textContent = data.data.open;
+    }
+
+    async function loadSettings() {
+      const data = await api('/admin-api/settings');
+      const d = data.data || {};
+
+      $('managerGroupId').value = d.managerGroupId || '';
+      $('botTokens').value = d.botTokens || '';
+      $('botToken').placeholder = d.hasBotToken ? 'Token đã lưu (nhập mới nếu muốn đổi)' : 'Nhập BOT_TOKEN';
+      $('botStatus').textContent = d.hasBotToken ? 'Token đã lưu server-side' : 'Chưa có BOT_TOKEN';
+
+      const supportOnlineVal = d.supportOnline !== false;
+      $('supportOnline').checked = supportOnlineVal;
+      const untilMins = d.supportOnlineUntil ? remainingMinutes(d.supportOnlineUntil) : '';
+      $('supportOnlineDurationMinutes').value = untilMins;
+
+      $('supportTrigger').className = 'support-trigger ' + (supportOnlineVal ? 'online' : 'offline');
+      $('supportTriggerDot').className = 'dot ' + (supportOnlineVal ? 'ok' : 'bad');
+      $('supportTriggerText').textContent = supportOnlineVal ? 'SUPPORT ON' : 'SUPPORT OFF';
+      $('supportTriggerCountdown').textContent = untilMins ? `· ${formatRemainingTime(untilMins)}` : '';
+
+      $('ovSupportDot').className = 'dot ' + (supportOnlineVal ? 'ok' : 'bad');
+      $('ovSupportText').textContent = supportOnlineVal ? (untilMins ? `ONLINE (${formatRemainingTime(untilMins)})` : 'ONLINE') : 'OFFLINE';
+      $('ovSupportText').className = 'pill ' + (supportOnlineVal ? 'good' : 'bad');
+
+      $('ovBotDot').className = 'dot ' + (d.hasBotToken ? 'ok' : 'bad');
+      $('ovBotText').textContent = d.hasBotToken ? 'OK' : 'Thiếu';
+      $('ovBotText').className = 'pill ' + (d.hasBotToken ? 'good' : 'bad');
+
+      $('ovGroupDot').className = 'dot ' + (d.managerGroupId ? 'ok' : 'bad');
+      $('ovGroupText').textContent = d.managerGroupId ? String(d.managerGroupId) : 'Thiếu';
+      $('ovGroupText').className = 'pill ' + (d.managerGroupId ? 'good' : 'bad');
+
+      const needsSetup = !d.hasBotToken || !d.managerGroupId;
+      $('setupBanner')?.classList.toggle('hidden', !needsSetup);
+
+      const mode = String(d.supportInboxMode || 'group');
+      $('supportInboxMode').value = mode;
+      $('autoCleanupTopicDays').value = d.autoCleanupTopicDays || '30';
+      $('inboxModeBadge').textContent = mode.toUpperCase();
+      $('inboxModeBadge').className = 'pill ' + (mode === 'forum' ? 'good' : 'sky');
+      $('forumTopicCardState').textContent = mode.toUpperCase();
+      $('forumTopicCardState').className = 'pill ' + (mode === 'forum' ? 'good' : 'sky');
+
+      $('supportOfflineMessage').value = d.supportOfflineMessage || 'Hiện tại nhân viên đang bận. Vui lòng để lại lời nhắn, bot sẽ ghi nhận và phản hồi sớm nhất có thể.';
+      $('managerMessageTemplate').value = d.managerMessageTemplate || defaultManagerMessageTemplate;
+      $('supportStaffName').value = d.supportStaffName || '';
+      $('supportReplyTemplate').value = (typeof d.supportReplyTemplate === 'string' && d.supportReplyTemplate.length) ? d.supportReplyTemplate : '👤 {staff_name}\n\nSupport reply:\n{text}';
+      $('welcomeMessageTemplate').value = d.welcomeMessageTemplate || '⏳Đang kết nối với nhân viên hổ trợ...';
+      $('welcomeFinalTemplate').value = d.welcomeFinalTemplate || '✅Đã kết nối với nhân viên hỗ trợ.\n👤 Nhân viên: {staff_name}\n💬 Nhân viên sẽ phản hồi ngay khi sẵn sàng.';
+      $('welcomeStaffNames').value = d.welcomeStaffNames || 'Minh Nhựt\nCún Support\nAn Nhiên\nHà My\nKhải Hoàn';
+      $('welcomeDurationSeconds').value = d.welcomeDurationSeconds || '15';
+      $('welcomeIntervalSeconds').value = d.welcomeIntervalSeconds || '5';
+      $('welcomeEffectPreset').value = d.welcomeEffectPreset || 'dots';
+      $('welcomeCustomFrames').value = d.welcomeCustomFrames || '';
+      $('welcomeEnabled').checked = d.welcomeEnabled !== false;
+
+      toggleWelcomeCustomFrames();
+      await Promise.all([loadWebhookInfo(), previewMessageTemplate({ silent: true })]);
+    }
+
+    async function loadWebhookInfo() {
+      try {
+        const data = await api('/admin-api/telegram/webhook-info');
+        const info = data.data || {};
+        const matched = Boolean(info.matchesExpectedUrl);
+        const text = matched
+          ? `Webhook khớp (${info.actualUrl}) | Pending: ${info.pendingUpdateCount ?? 0}`
+          : `Webhook hiện tại: ${info.actualUrl || '(chưa set)'} | Cần: ${info.expectedUrl}${info.lastErrorMessage ? ' | Lỗi: ' + info.lastErrorMessage : ''}`;
+        $('webhookDetail').textContent = text;
+        $('ovWebhookDetail').textContent = text;
+        $('ovWebhookDot').className = 'dot ' + (matched ? 'ok' : 'warn');
+        $('ovWebhookText').textContent = matched ? 'OK' : 'Cần set lại';
+        $('ovWebhookText').className = 'pill ' + (matched ? 'good' : 'bad');
+      } catch {
+        $('webhookDetail').textContent = 'Không kiểm tra được webhook.';
+        $('ovWebhookDot').className = 'dot bad';
+        $('ovWebhookText').textContent = 'Fail';
+        $('ovWebhookText').className = 'pill bad';
+      }
+    }
+
+    async function saveSettings() {
+      const supportOnlineValue = Boolean($('supportOnline').checked);
+      const mins = $('supportOnlineDurationMinutes').value.trim();
+      await api('/admin-api/settings', {
+        method: 'POST',
+        body: JSON.stringify({
+          botToken: $('botToken').value.trim(),
+          botTokens: $('botTokens').value.trim(),
+          managerGroupId: $('managerGroupId').value.trim(),
+          supportOnline: supportOnlineValue,
+          supportOnlineUntil: mins ? new Date(Date.now() + Number(mins) * 60000).toISOString() : '',
+          supportOfflineMessage: $('supportOfflineMessage').value.trim(),
+          supportInboxMode: $('supportInboxMode').value || 'group',
+          autoCleanupTopicDays: $('autoCleanupTopicDays').value || '',
+          supportStaffName: $('supportStaffName').value.trim(),
+          supportReplyTemplate: $('supportReplyTemplate').value.trim(),
+          welcomeMessageTemplate: $('welcomeMessageTemplate').value.trim(),
+          welcomeFinalTemplate: $('welcomeFinalTemplate').value.trim(),
+          welcomeEnabled: $('welcomeEnabled').checked,
+          welcomeStaffNames: $('welcomeStaffNames').value.trim(),
+          welcomeDurationSeconds: $('welcomeDurationSeconds').value.trim(),
+          welcomeIntervalSeconds: $('welcomeIntervalSeconds').value.trim(),
+          welcomeEffectPreset: $('welcomeEffectPreset').value || 'dots',
+          welcomeCustomFrames: $('welcomeCustomFrames').value.trim()
+        })
+      });
+      $('botToken').value = '';
+      toast('Đã lưu cấu hình');
+      await loadSettings();
+    }
+
+    async function toggleSupportOnline() {
+      if (!$('supportOnline').checked) $('supportOnlineDurationMinutes').value = '';
+      await saveSettings();
+    }
+
+    async function setSupportOnlineFor(hours) {
+      $('supportOnline').checked = true;
+      $('supportOnlineDurationMinutes').value = String(hours * 60);
+      await saveSettings();
+    }
+
+    function toggleWelcomeCustomFrames() {
+      const show = $('welcomeEffectPreset').value === 'custom';
+      $('customFramesField').classList.toggle('hidden', !show);
+    }
+
+    async function saveWelcomeTemplate() {
+      await api('/admin-api/settings', {
+        method: 'POST',
+        body: JSON.stringify({
+          welcomeMessageTemplate: $('welcomeMessageTemplate').value.trim(),
+          welcomeFinalTemplate: $('welcomeFinalTemplate').value.trim(),
+          welcomeEnabled: $('welcomeEnabled').checked,
+          welcomeStaffNames: $('welcomeStaffNames').value.trim(),
+          welcomeDurationSeconds: $('welcomeDurationSeconds').value.trim(),
+          welcomeIntervalSeconds: $('welcomeIntervalSeconds').value.trim(),
+          welcomeEffectPreset: $('welcomeEffectPreset').value || 'dots',
+          welcomeCustomFrames: $('welcomeCustomFrames').value.trim(),
+          supportOfflineMessage: $('supportOfflineMessage').value.trim()
+        })
+      });
+      toast('Đã lưu cấu hình hiệu ứng');
+      await loadSettings();
+    }
+
+    async function previewWelcomeTemplate() {
+      try {
+        const data = await api('/admin-api/settings/welcome-template/preview', {
+          method: 'POST',
+          body: JSON.stringify({
+            welcomeMessageTemplate: $('welcomeMessageTemplate').value,
+            welcomeFinalTemplate: $('welcomeFinalTemplate').value,
+            welcomeStaffNames: $('welcomeStaffNames').value,
+            welcomeDurationSeconds: $('welcomeDurationSeconds').value,
+            welcomeIntervalSeconds: $('welcomeIntervalSeconds').value,
+            welcomeEffectPreset: $('welcomeEffectPreset').value,
+            welcomeCustomFrames: $('welcomeCustomFrames').value
+          })
+        });
+        const p = data.data || {};
+        $('welcomeDetail').textContent = `Preview (${p.staffName || 'Staff'} | ${p.durationSeconds}s / ${p.intervalSeconds}s): ${(p.frames || []).join('  →  ')}  →  ${p.finalPreview || ''}`;
+        toast('Đã tạo preview hiệu ứng');
+      } catch (e) {
+        toast(e.message || 'Không preview được');
+      }
+    }
+
+    async function resetWelcomeTemplate() {
+      const data = await api('/admin-api/settings/welcome-template/reset', { method: 'POST', body: '{}' });
+      $('welcomeMessageTemplate').value = data.data.welcomeMessageTemplate;
+      toast('Đã reset tin nhắn ban đầu');
+    }
+    async function resetWelcomeFinal() {
+      const data = await api('/admin-api/settings/welcome-final/reset', { method: 'POST', body: '{}' });
+      $('welcomeFinalTemplate').value = data.data.welcomeFinalTemplate;
+      toast('Đã reset tin nhắn final');
+    }
+    async function resetWelcomeStaff() {
+      const data = await api('/admin-api/settings/welcome-staff/reset', { method: 'POST', body: '{}' });
+      $('welcomeStaffNames').value = data.data.welcomeStaffNames;
+      toast('Đã reset danh sách nhân viên');
+    }
+    async function resetWelcomeTiming() {
+      const data = await api('/admin-api/settings/welcome-timing/reset', { method: 'POST', body: '{}' });
+      $('welcomeDurationSeconds').value = data.data.welcomeDurationSeconds;
+      $('welcomeIntervalSeconds').value = data.data.welcomeIntervalSeconds;
+      toast('Đã reset thời gian');
+    }
+
+    async function saveMessageTemplate() {
+      const tpl = $('managerMessageTemplate').value.trim();
+      if (!tpl) { toast('Template không được để trống'); return; }
+      await api('/admin-api/settings', {
+        method: 'POST',
+        body: JSON.stringify({
+          managerMessageTemplate: tpl,
+          supportStaffName: $('supportStaffName').value.trim(),
+          supportReplyTemplate: $('supportReplyTemplate').value.trim()
+        })
+      });
+      toast('Đã lưu mẫu tin nhắn');
+      await previewMessageTemplate({ silent: true });
+    }
+
+    async function previewMessageTemplate(options = {}) {
+      try {
+        const data = await api('/admin-api/settings/message-template/preview', {
+          method: 'POST',
+          body: JSON.stringify({ managerMessageTemplate: $('managerMessageTemplate').value })
+        });
+        $('messageTemplatePreview').textContent = data.data.preview;
+      } catch (e) {
+        $('messageTemplatePreview').textContent = String($('managerMessageTemplate').value || defaultManagerMessageTemplate)
+          .replace(/\{([a-zA-Z0-9_]+)\}/g, (m, k) => templatePreviewValues[k] ?? m);
+        if (!options.silent) toast(e.message);
+      }
+    }
+
+    async function resetMessageTemplate() {
+      const data = await api('/admin-api/settings/message-template/reset', { method: 'POST', body: '{}' });
+      $('managerMessageTemplate').value = data.data.managerMessageTemplate;
+      toast('Đã khôi phục mặc định');
+      await previewMessageTemplate({ silent: true });
+    }
+
+    async function testBot() {
+      const data = await api('/admin-api/settings/test-bot', { method: 'POST', body: '{}' });
+      toast('Bot OK: @' + (data.data.username || data.data.first_name || 'bot'));
+    }
+    async function testGroup() {
+      await api('/admin-api/settings/test-group', { method: 'POST', body: '{}' });
+      toast('Đã gửi tin test vào nhóm');
+    }
+    async function setTelegramWebhook() {
+      await api('/admin-api/telegram/set-webhook', { method: 'POST', body: '{}' });
+      toast('Đã set webhook Telegram');
+      await loadWebhookInfo();
+    }
+    async function testForumTopic() {
+      $('forumTopicCardText').textContent = 'Đang kiểm tra forum topic...';
+      $('forumTopicCardState').textContent = 'TESTING';
+      $('forumTopicCardState').className = 'pill';
+      try {
+        const data = await api('/admin-api/settings/test-forum-topic', { method: 'POST', body: '{}' });
+        $('forumTopicCardState').textContent = 'PASS';
+        $('forumTopicCardState').className = 'pill good';
+        $('forumTopicCardText').textContent = data.data?.messageThreadId
+          ? `Forum hoạt động. Topic test #${data.data.messageThreadId} đã tạo thành công.`
+          : 'Forum hoạt động bình thường.';
+        toast('Forum topic test PASS');
+      } catch (e) {
+        $('forumTopicCardState').textContent = 'FAIL';
+        $('forumTopicCardState').className = 'pill bad';
+        $('forumTopicCardText').textContent = e.message || 'Test thất bại';
+        toast(e.message || 'Test thất bại');
+      }
+    }
+    async function cleanupForumTopics() {
+      const days = $('autoCleanupTopicDays').value || '30';
+      const data = await api('/admin-api/settings/cleanup-forum-topics', { method: 'POST', body: JSON.stringify({ days }) });
+      const r = data.data || {};
+      const msg = `Dọn xong: archived=${r.archived ?? 0}, deletedTopics=${r.deletedTopics ?? 0}, scanned=${r.scanned ?? 0}`;
+      $('forumTopicCardText').textContent = msg;
+      toast(msg);
+    }
+
+    /* Tickets */
+    async function loadTickets() {
+      const data = await api('/admin-api/tickets?status=' + encodeURIComponent(filter));
+      tickets = data.data || [];
+      renderTickets();
+    }
+
+    function renderTickets() {
+      const q = $('search').value.trim().toLowerCase();
+      const box = $('tickets');
+      box.innerHTML = '';
+      const visible = tickets.filter((t) => !q || [t.ticket_no, t.full_name, t.username, t.telegram_user_id, t.subject, t.status].join(' ').toLowerCase().includes(q));
+      $('queueCount').textContent = String(visible.length);
+      if (!visible.length) {
+        box.innerHTML = '<div class="empty"><strong>Chưa có ticket phù hợp</strong><span>Thử đổi bộ lọc hoặc từ khóa tìm kiếm.</span></div>';
+        return;
+      }
+      visible.forEach((t) => {
+        const isOpen = String(t.status || '').toLowerCase() === 'open';
+        const card = document.createElement('button');
+        card.className = 'ticket-card ' + (selected?.id === t.id ? 'active' : '');
+        card.innerHTML =
+          `<div class="row-between"><strong class="mono" style="font-size:13px">${esc(t.ticket_no || 'Ticket')}</strong><span class="pill ${isOpen ? 'good' : ''}">${esc(t.status || '-')}</span></div>` +
+          `<div style="font-weight:600;font-size:13px">${esc(t.full_name || t.username || t.telegram_user_id || 'Không rõ user')}</div>` +
+          `<div class="muted" style="font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(t.subject || 'Không có tiêu đề')}</div>` +
+          `<div class="muted" style="font-size:11px">${esc(fmtDate(t.updated_at || t.created_at))}</div>`;
+        card.onclick = () => loadDetail(t.id);
+        box.appendChild(card);
+      });
+    }
+
+    async function loadDetail(id) {
+      $('detailStatus').textContent = 'Đang tải...';
+      $('detail').innerHTML = '<div class="empty"><strong>Đang tải hội thoại...</strong></div>';
+      try {
+        const data = await api('/admin-api/tickets/' + encodeURIComponent(id));
+        selected = data.data.ticket;
+        selectedDetail = data.data;
+        renderTickets();
+
+        const d = data.data;
+        const t = d.ticket;
+        const userId = String(t.telegram_user_id || '');
+        const ticketId = String(t.id || '');
+        const isOpen = String(t.status || '').toLowerCase() === 'open';
+
+        $('detailStatus').textContent = t.status || 'Selected';
+        $('detailStatus').className = 'pill ' + (isOpen ? 'good' : '');
+
+        $('detail').innerHTML = `
+          <div class="row-between">
+            <div>
+              <h2 class="mono" style="font-size:16px">${esc(t.ticket_no || 'Ticket')}</h2>
+              <p class="muted">${esc(t.subject || 'Không có tiêu đề')}</p>
+            </div>
+            <div class="actions">
+              <button class="btn btn-primary btn-sm" onclick="act('${esc(ticketId)}','${isOpen ? 'close' : 'reopen'}')">${isOpen ? 'Đóng ticket' : 'Mở lại'}</button>
+              <button class="btn btn-secondary btn-sm" onclick="copyText('${esc(userId)}')">Copy ID</button>
+              <a class="btn btn-secondary btn-sm" href="tg://user?id=${esc(userId)}">Mở Telegram</a>
+              <button class="btn btn-danger btn-sm" onclick="deleteLastBotMessage('${esc(ticketId)}')">Xóa tin bot cuối</button>
+            </div>
+          </div>
+          <div class="facts">
+            <div class="fact"><span>User</span><strong>${esc(t.full_name || t.username || 'Không rõ')}</strong></div>
+            <div class="fact"><span>Telegram ID</span><strong class="mono">${esc(userId || '-')}</strong></div>
+            <div class="fact"><span>Tạo lúc</span><strong>${esc(fmtDate(t.created_at))}</strong></div>
+            <div class="fact"><span>Cập nhật</span><strong>${esc(fmtDate(t.updated_at || t.created_at))}</strong></div>
+          </div>
+          <div id="chatStream" class="chat-stream">
+            ${(d.messages || []).map((m) => renderMessageCard(t, m)).join('') || '<div class="empty"><strong>Chưa có tin nhắn</strong></div>'}
+          </div>
+          <div class="composer">
+            <textarea id="replyText" placeholder="Nhập phản hồi cho user (Cmd/Ctrl + Enter để gửi nhanh)..." onkeydown="if((event.metaKey||event.ctrlKey)&&event.key==='Enter'){event.preventDefault();reply('${esc(ticketId)}')}"></textarea>
+            <div class="row-between">
+              <button class="btn btn-secondary btn-sm" onclick="templateReply()">Chèn mẫu nhanh</button>
+              <button class="btn btn-primary btn-sm" onclick="reply('${esc(ticketId)}')">Gửi trả lời</button>
+            </div>
+          </div>
+        `;
+        const stream = $('chatStream');
+        if (stream) stream.scrollTop = stream.scrollHeight;
+      } catch (e) {
+        $('detailStatus').textContent = 'Lỗi';
+        $('detail').innerHTML = `<div class="empty"><strong>Không tải được ticket</strong><span>${esc(e.message)}</span></div>`;
+      }
+    }
+
+    function renderMessageCard(ticket, message) {
+      const isAdmin = message.direction === 'admin_to_user';
+      const msgId = String(message.id || '');
+      const actions = isAdmin
+        ? `<div class="actions"><button class="btn btn-danger btn-sm" onclick="deleteTicketMessage('${esc(ticket.id)}','${esc(msgId)}')">Xóa tin này</button></div>`
+        : `<div class="actions">
+            <button class="btn btn-secondary btn-sm" onclick="reactTicketMessage('${esc(ticket.id)}','${esc(msgId)}','👍')">👍</button>
+            <button class="btn btn-secondary btn-sm" onclick="reactTicketMessage('${esc(ticket.id)}','${esc(msgId)}','❤️')">❤️</button>
+            <button class="btn btn-secondary btn-sm" onclick="reactTicketMessage('${esc(ticket.id)}','${esc(msgId)}','👀')">👀</button>
+          </div>`;
+      return `<div class="msg ${isAdmin ? 'admin' : 'user'}">
+        <div class="msg-head"><strong>${isAdmin ? 'Bot / Admin' : 'User'}</strong><span>${esc(fmtDate(message.created_at))}</span></div>
+        <div class="msg-body">${esc(message.text || 'Media / message')}</div>
+        ${actions}
+      </div>`;
+    }
+
+    function templateReply() {
+      const t = selected;
+      $('replyText').value = `Xin chào ${t?.full_name || 'bạn'}, mình đang kiểm tra ticket ${t?.ticket_no || 'này'}. Bạn chờ mình một chút nhé!`;
+    }
+    async function act(id, action) {
+      await api('/admin-api/tickets/' + encodeURIComponent(id) + '/action', { method: 'POST', body: JSON.stringify({ action }) });
+      toast('Đã cập nhật ticket');
+      await Promise.all([loadDetail(id), loadTickets(), loadSummary()]);
+    }
+    async function reply(id) {
+      const text = $('replyText').value.trim();
+      if (!text) return;
+      await api('/admin-api/tickets/' + encodeURIComponent(id) + '/reply', { method: 'POST', body: JSON.stringify({ text }) });
+      toast('Đã gửi trả lời');
+      await loadDetail(id);
+    }
+    async function deleteTicketMessage(ticketId, messageId) {
+      await api(`/admin-api/tickets/${encodeURIComponent(ticketId)}/messages/${encodeURIComponent(messageId)}/delete`, { method: 'POST' });
+      toast('Đã xóa tin nhắn');
+      await loadDetail(ticketId);
+    }
+    async function deleteLastBotMessage(ticketId) {
+      const messages = (selectedDetail?.messages || []).filter((m) => m.direction === 'admin_to_user' && m.telegram_message_id);
+      const last = messages[messages.length - 1];
+      if (!last) { toast('Không tìm thấy tin bot để xóa'); return; }
+      await deleteTicketMessage(ticketId, last.id);
+    }
+    async function reactTicketMessage(ticketId, messageId, reaction) {
+      await api(`/admin-api/tickets/${encodeURIComponent(ticketId)}/messages/${encodeURIComponent(messageId)}/react`, { method: 'POST', body: JSON.stringify({ reaction }) });
+      toast('Đã thả reaction ' + reaction);
+    }
+    async function copyText(text) {
+      await navigator.clipboard.writeText(String(text));
+      toast('Đã copy: ' + text);
+    }
+
+    /* Logs */
+    function matchesLogFilter(eventType, f) {
+      const type = String(eventType || '');
+      if (f === 'welcome') return type.startsWith('welcome_') || type === 'support_offline_final_sent';
+      if (f === 'telegram') return type === 'telegram_update_failed';
+      if (f === 'forum') return type.startsWith('forum_');
+      if (f === 'probe') return type.startsWith('forum_topic_probe_');
+      return true;
+    }
+
+    function summarize(payload) {
+      if (!payload) return '';
+      if (typeof payload === 'string') { try { payload = JSON.parse(payload); } catch { return payload; } }
+      if (payload.error) return 'Lỗi: ' + payload.error;
+      if (payload.description) return 'Telegram: ' + payload.description;
+      if (payload.ticket_no) return 'Ticket ' + payload.ticket_no;
+      if (payload.source) return 'Nguồn: ' + payload.source;
+      return 'Đã ghi nhận';
+    }
+
+    function renderLogRows(rows, limit) {
+      const sliced = typeof limit === 'number' ? rows.slice(0, limit) : rows;
+      const groups = new Map();
+      const today = new Date();
+      const yesterday = new Date(); yesterday.setDate(today.getDate() - 1);
+      const sameDay = (a, b) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+
+      sliced.forEach((e) => {
+        const d = new Date(e.created_at);
+        const label = Number.isNaN(d.getTime()) ? 'Khác' : sameDay(d, today) ? 'Hôm nay' : sameDay(d, yesterday) ? 'Hôm qua' : d.toLocaleDateString('vi-VN');
+        if (!groups.has(label)) groups.set(label, []);
+        groups.get(label).push(e);
+      });
+
+      return Array.from(groups.entries()).map(([day, items]) => {
+        const html = items.map((e) => {
+          let p = e.payload;
+          if (typeof p === 'string') { try { p = JSON.parse(p); } catch { p = null; } }
+          const keys = ['ticket_no', 'subject', 'source', 'error', 'description', 'message_thread_id'];
+          const chips = p && typeof p === 'object'
+            ? keys.filter((k) => p[k] !== undefined && p[k] !== null && String(p[k]).trim() !== '')
+                .map((k) => `<span class="log-chip ${k === 'error' ? 'err' : ''}">${esc(k)}: ${esc(p[k])}</span>`).join('')
+            : '';
+          return `<div class="msg ${e.level === 'error' ? 'err' : ''}">
+            <div class="msg-head"><strong class="mono">${esc(e.event_type || '-')}</strong><span>${esc(new Date(e.created_at).toLocaleTimeString('vi-VN'))}</span></div>
+            <div class="msg-body">${esc(e.message || summarize(e.payload) || '-')}</div>
+            ${chips ? `<div class="log-chips">${chips}</div>` : ''}
+          </div>`;
+        }).join('');
+        return `<div class="log-day"><div class="log-day-title">${esc(day)}</div>${html}</div>`;
+      }).join('');
+    }
+
+    async function loadOverviewLogs() {
+      try {
+        const data = await api('/admin-api/events?limit=15');
+        const rows = data.data || [];
+        $('overviewLogs').innerHTML = rows.length ? renderLogRows(rows, 5) : '<div class="empty"><strong>Chưa có logs</strong></div>';
+      } catch (e) {
+        $('overviewLogs').innerHTML = `<div class="empty"><strong>Không tải được logs</strong><span>${esc(e.message)}</span></div>`;
+      }
+    }
+
+    async function loadLogs() {
+      $('logsList').innerHTML = '<div class="empty"><strong>Đang tải logs...</strong></div>';
+      try {
+        const data = await api('/admin-api/events?limit=80');
+        const f = $('logFilter').value || 'all';
+        const rows = (data.data || []).filter((e) => matchesLogFilter(e.event_type, f));
+        $('logsList').innerHTML = rows.length ? renderLogRows(rows) : '<div class="empty"><strong>Không có log phù hợp</strong></div>';
+      } catch (e) {
+        $('logsList').innerHTML = `<div class="empty"><strong>Không tải được logs</strong><span>${esc(e.message)}</span></div>`;
+      }
+    }
+
+    async function loadInitial() {
+      await Promise.all([loadSummary(), loadSettings(), loadTickets(), loadOverviewLogs()]);
+    }
+
+    async function refreshAll() {
+      if (refreshInFlight || !secret()) return;
+      refreshInFlight = true;
+      try {
+        await Promise.all([loadSummary(), loadTickets()]);
+        if (selected?.id) await loadDetail(selected.id);
+        if (currentScreen === 'overview') await loadOverviewLogs();
+        if (currentScreen === 'logs') await loadLogs();
+        toast('Đã làm mới dữ liệu');
+      } finally {
+        refreshInFlight = false;
+      }
+    }
+
+    setInterval(() => {
+      if (document.visibilityState === 'visible' && secret()) refreshAll();
+    }, AUTO_REFRESH_MS);
+
+    (async function boot() {
+      if (configuredBackendUrl) $('loginBackendUrl').value = configuredBackendUrl;
+      if (!secret()) {
+        showAuthGate('');
+        return;
+      }
+      try {
+        await api('/admin-api/connection-check');
+        showAppShell();
+        const saved = localStorage.getItem(LAST_SCREEN_KEY) || 'overview';
+        setScreen(SCREEN_TITLES[saved] ? saved : 'overview');
+        await loadInitial();
+      } catch {
+        showAuthGate('');
+      }
+    })();
+  </script>
 </body>
 </html>

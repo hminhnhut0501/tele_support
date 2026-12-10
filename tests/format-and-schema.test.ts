@@ -5,14 +5,14 @@ import test from "node:test";
 process.env.BOT_TOKEN ||= "test-bot-token";
 process.env.TELEGRAM_WEBHOOK_SECRET ||= "test-webhook-secret";
 process.env.MANAGER_GROUP_ID ||= "-1001234567890";
-process.env.SUPABASE_URL ||= "https://example.supabase.co";
-process.env.SUPABASE_SERVICE_ROLE_KEY ||= "test-service-role";
+process.env.SQLITE_PATH ||= ":memory:";
 process.env.PUBLIC_BASE_URL ||= "https://example.com";
 process.env.ADMIN_SECRET ||= "test-admin-secret";
 
 const { formatTicketCard, formatUserSummary } = await import("../src/telegram-format.js");
 const { buildWelcomeFrames, isMissingForumTopicError, renderWelcomeFrame } = await import("../src/handlers.js");
 const { TelegramApiError } = await import("../src/lib/telegram.js");
+const repos = await import("../src/repositories.js");
 
 test("formatUserSummary escapes user-controlled html", () => {
   const output = formatUserSummary({
@@ -65,4 +65,29 @@ test("missing forum topic errors are detected precisely", () => {
   assert.equal(isMissingForumTopicError(new TelegramApiError("sendMessage", 400, "Bad Request: message thread is closed")), true);
   assert.equal(isMissingForumTopicError(new TelegramApiError("sendMessage", 400, "Bad Request: chat not found")), false);
   assert.equal(isMissingForumTopicError(new Error("message thread not found")), false);
+});
+
+test("sqlite repositories persist users, tickets, messages, updates, and settings", async () => {
+  const user = await repos.upsertUser({ telegramUserId: 999111, chatId: 999111, username: "tester", firstName: "Test" });
+  assert.equal(user.telegram_user_id, 999111);
+
+  const ticket = await repos.createTicket(user.id, "SQLite test", { telegramUserId: 999111, chatId: 999111, fullName: "Test" });
+  assert.equal(ticket.status, "open");
+
+  const msg = await repos.insertMessage({
+    ticket_id: ticket.id,
+    direction: "user_to_admin",
+    telegram_message_id: 42,
+    text: "Hello SQLite",
+    payload: { source: "test" }
+  });
+  assert.equal(msg.payload.source, "test");
+
+  assert.equal(await repos.recordProcessedUpdate(10001), true);
+  assert.equal(await repos.recordProcessedUpdate(10001), false);
+
+  await repos.setSetting("SUPPORT_ONLINE", "true");
+  assert.equal(await repos.getSetting("SUPPORT_ONLINE"), "true");
+  const settingsMap = await repos.getSettings(["SUPPORT_ONLINE"]);
+  assert.equal(settingsMap.get("SUPPORT_ONLINE")?.value, "true");
 });

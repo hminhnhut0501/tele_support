@@ -44,6 +44,35 @@ npm test
 
 Run [`supabase/schema.sql`](./supabase/schema.sql) in your Supabase SQL editor.
 
+## VPS Deployment (Recommended)
+
+Fastify serves both the backend API/webhook and the Admin Dashboard (`/` and `/admin`) on a single process, with graceful shutdown (`SIGINT`/`SIGTERM`), automatic `.env` loading, and in-process 24h topic cleanup.
+
+1. Copy `.env.example` to `.env` and fill in your values (`PUBLIC_BASE_URL`, `BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET`, `MANAGER_GROUP_ID`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `ADMIN_SECRET`).
+
+### Option A: Docker Compose (Recommended)
+
+```bash
+docker compose up -d --build
+```
+
+### Option B: PM2 (Node.js 22+)
+
+```bash
+npm ci --include=dev
+npm run build
+pm2 start ecosystem.config.cjs
+pm2 save
+```
+
+### HTTPS Reverse Proxy
+
+Telegram requires an HTTPS webhook URL. Put Caddy (automatic SSL) or Nginx in front of `127.0.0.1:10000`:
+- Caddy: [`deploy/Caddyfile`](./deploy/Caddyfile)
+- Nginx: [`deploy/nginx.conf`](./deploy/nginx.conf) (pair with Certbot for SSL)
+
+Then open `https://<your-domain>/`, sign in with `ADMIN_SECRET`, and click `Set webhook` (or call `POST /telegram/set-webhook`).
+
 ## Vercel + Supabase (All-in-One)
 
 Deploy the entire repo (backend API, Telegram webhook, Vercel Cron, and Admin UI) directly to Vercel from the repository root (`/`):

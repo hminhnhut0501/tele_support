@@ -1,5 +1,3 @@
-import { waitUntil } from "@vercel/functions";
-import { supabase } from "./lib/supabase.js";
 import {
   closeTicket,
   createTicket,
@@ -9,6 +7,7 @@ import {
   getOpenTicketByUserId,
   getSetting,
   getTicketById,
+  getUserById,
   insertMessage,
   listMessages,
   listTickets,
@@ -18,6 +17,7 @@ import {
   reopenTicket,
   updateTicketTopic,
   updateTicketNo,
+  updateTicketSubject,
   upsertUser
 } from "./repositories.js";
 import { formatTicketCard, renderSupportReplyTemplate } from "./telegram-format.js";
@@ -49,19 +49,6 @@ const activeWelcomeTimers = new Map<string, { cancelled: boolean; messageId?: nu
 function sleep(ms: number) {
   return new Promise<void>((resolve) => setTimeout(resolve, ms));
 }
-
-async function hasWelcomeLoopStopped(ticketId: string, startedAtMs: number): Promise<boolean> {
-  try {
-    const events = await listEvents(ticketId, 10);
-    return events.some((event) => {
-      if (event.event_type !== "welcome_stopped" && event.event_type !== "welcome_effect_final") return false;
-      const createdMs = event.created_at ? new Date(event.created_at).getTime() : 0;
-      return createdMs >= startedAtMs - 1000;
-    });
-  } catch {
-    return false;
-  }
-}
 const DEFAULT_FORUM_TOPIC_COLOR = 0x6FB9F0;
 const SUPPORT_INBOX_MODE_KEY = "SUPPORT_INBOX_MODE";
 const SUPPORT_INBOX_MODE_GROUP = "group";
@@ -89,17 +76,6 @@ function parseStartPayload(text: string) {
   const parts = String(text || "").trim().split(/\s+/);
   if (parts[0] !== "/start") return "";
   return parts.slice(1).join(" ").trim();
-}
-
-async function updateTicketSubject(ticketId: string, subject: string) {
-  const { data, error } = await supabase
-    .from("tickets")
-    .update({ subject, updated_at: new Date().toISOString() })
-    .eq("id", ticketId)
-    .select("*")
-    .single();
-  if (error) throw error;
-  return data;
 }
 
 function ticketKeyboard(ticketId: string, status: string, userId: string): { inline_keyboard: InlineButton[][] } {
@@ -152,19 +128,8 @@ async function handleMessageReactionUpdate(update: any, runtime: RuntimeConfig) 
   if (!targetUserMessageId) return { ok: true, ignored: true };
 
   try {
-    const { data: ticket, error: ticketError } = await supabase
-      .from("tickets")
-      .select("user_id")
-      .eq("id", row.ticket_id)
-      .single();
-    if (ticketError) throw ticketError;
-
-    const { data: userRow, error: userError } = await supabase
-      .from("users")
-      .select("chat_id")
-      .eq("id", ticket.user_id)
-      .single();
-    if (userError) throw userError;
+    const ticket = await getTicketById(row.ticket_id);
+    const userRow = await getUserById(ticket.user_id);
 
     await setMessageReaction(runtime.botToken, Number(userRow.chat_id), targetUserMessageId, [{ type: "emoji", emoji: reaction }], { isBig: true });
     await recordEvent({
@@ -356,19 +321,8 @@ async function handleManagerGroupMessage(message: any, runtime: RuntimeConfig) {
     return { ok: false, error: "Cannot find matched user message for this reply." };
   }
 
-  const { data: ticketRow, error: ticketError } = await supabase
-    .from("tickets")
-    .select("id,user_id,status")
-    .eq("id", original.ticket_id)
-    .single();
-  if (ticketError) throw ticketError;
-
-  const { data: userRow, error: userError } = await supabase
-    .from("users")
-    .select("chat_id")
-    .eq("id", ticketRow.user_id)
-    .single();
-  if (userError) throw userError;
+  const ticketRow = await getTicketById(original.ticket_id);
+  const userRow = await getUserById(ticketRow.user_id);
 
   const sent = await relayManagerReplyToUser(message, Number(userRow.chat_id), runtime, original.ticket_id);
   const replyText = message.text ?? message.caption ?? "";
@@ -389,12 +343,7 @@ async function handleManagerGroupMessage(message: any, runtime: RuntimeConfig) {
 }
 
 async function handleTopicReply(message: any, runtime: RuntimeConfig, ticketRow: any) {
-  const { data: userRow, error: userError } = await supabase
-    .from("users")
-    .select("chat_id")
-    .eq("id", ticketRow.user_id)
-    .single();
-  if (userError) throw userError;
+  const userRow = await getUserById(ticketRow.user_id);
 
   const sent = await relayManagerReplyToUser(message, Number(userRow.chat_id), runtime, ticketRow.id);
   const replyText = message.text ?? message.caption ?? "";
@@ -478,12 +427,7 @@ async function handleDeleteCommand(message: any, runtime: RuntimeConfig) {
       return { ok: true, deleted_ticket_id: original.ticket_id };
     }
     if (String(original.direction) === "admin_to_user") {
-      const { data: userRow, error: userError } = await supabase
-        .from("users")
-        .select("chat_id")
-        .eq("id", ticket.user_id)
-        .single();
-      if (userError) throw userError;
+      const userRow = await getUserById(ticket.user_id);
       if (original.telegram_message_id) {
         await deleteMessage(runtime.botToken, Number(userRow.chat_id), Number(original.telegram_message_id)).catch(() => {});
       }
@@ -837,10 +781,6 @@ async function startWelcomeLoop(
       for (let i = 1; i < tickCount; i += 1) {
         await sleep(intervalSeconds * 1000);
         if (state.cancelled || !state.messageId) return;
-        if (await hasWelcomeLoopStopped(ticketId, startedAtMs)) {
-          state.cancelled = true;
-          return;
-        }
         const frame = frames[i % frames.length];
         await recordEvent({
           eventType: "welcome_effect_tick",
@@ -857,10 +797,6 @@ async function startWelcomeLoop(
         await sleep(remainingMs);
       }
       if (state.cancelled || !state.messageId) return;
-      if (await hasWelcomeLoopStopped(ticketId, startedAtMs)) {
-        state.cancelled = true;
-        return;
-      }
 
       await recordEvent({
         eventType: options.finalEventType || "welcome_effect_final",
@@ -886,7 +822,7 @@ async function startWelcomeLoop(
     }
   };
 
-  waitUntil(runWelcomeSequence());
+  void runWelcomeSequence();
 }
 
 async function stopWelcomeLoop(ticketId: string, runtime: RuntimeConfig, userChatId?: number) {

@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import Fastify, { type FastifyRequest } from "fastify";
 import cors from "@fastify/cors";
 import helmet from "@fastify/helmet";
@@ -167,501 +169,15 @@ async function cleanupClosedForumTopics(olderThanDays: number) {
 }
 
 function adminPageHtml() {
-  return `<!doctype html>
-<html lang="vi">
-<head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Tele Support Admin</title>
-<style>
-:root{--bg:#f4f6f8;--panel:#fff;--ink:#172033;--muted:#667085;--line:#d9e0e8;--accent:#0d6b5d;--accent-2:#2563eb;--warn:#b54708;--danger:#b42318;--good:#067647}
-*{box-sizing:border-box}
-body{font-family:Arial,Helvetica,sans-serif;background:var(--bg);color:var(--ink);margin:0}
-button,input,select,textarea{font:inherit}
-button{border:0;cursor:pointer}
-.shell{display:grid;grid-template-columns:260px minmax(0,1fr);min-height:100vh}
-.side{background:#111827;color:#f9fafb;padding:22px 16px;display:flex;flex-direction:column;gap:18px}
-.brand{font-size:20px;font-weight:800;line-height:1.2}
-.side small{color:#cbd5e1;line-height:1.5}
-.secret,.bot-config{display:grid;gap:8px}
-.secret input,.bot-config input{background:#1f2937;border:1px solid #344054;color:#fff;border-radius:8px;padding:10px}
-.bot-config{border-top:1px solid #263244;padding-top:14px}
-.bot-config select,.bot-config textarea{background:#1f2937;border:1px solid #344054;color:#fff;border-radius:8px;padding:10px}
-.bot-config button{background:#263244;color:#fff;border-radius:8px;padding:9px 10px;text-align:left}
-.bot-config .good{color:#86efac}
-.bot-config .bad{color:#fca5a5}
-.mini-card{background:#111827;border:1px solid rgba(255,255,255,.12);border-radius:8px;display:grid;gap:6px;padding:10px}
-.mini-card strong{font-size:13px}
-.mini-card span{color:#cbd5e1;font-size:12px;line-height:1.35}
-.nav{display:grid;gap:8px}
-.nav button{background:#1f2937;color:#d0d5dd;border-radius:8px;padding:10px 12px;text-align:left}
-.nav button.active,.nav button:hover{background:#263244;color:#fff}
-.main{padding:24px;display:grid;gap:18px}
-.topbar{display:flex;align-items:center;justify-content:space-between;gap:16px}
-.header-meta{align-items:center;display:flex;gap:10px;flex-wrap:nowrap;justify-content:space-between;width:100%}
-.header-left,.header-right{align-items:center;display:flex;gap:10px;flex-wrap:nowrap;min-width:0}
-.header-left{justify-content:flex-start}
-.header-right{justify-content:flex-end;margin-left:auto}
-.pill{align-items:center;background:#eef2f7;border:1px solid var(--line);border-radius:999px;color:var(--ink);display:inline-flex;font-size:12px;font-weight:800;gap:6px;min-height:30px;padding:4px 10px}
-.pill.good{background:#ecfdf3;color:var(--good);border-color:#abefc6}
-.pill.bad{background:#fef3f2;color:var(--danger);border-color:#fecdca}
-.pill.support-state{font-size:14px;min-height:40px;padding:8px 14px;letter-spacing:.02em}
-.pill.support-state.good{background:#0f5132;border-color:#15803d;color:#a7f3d0}
-.pill.support-state.bad{background:#7f1d1d;border-color:#dc2626;color:#fecaca}
-.pill.support-countdown{font-size:13px;min-height:28px;padding:4px 10px;background:#111827;border-color:#374151;color:#e5e7eb}
-.pill.support-countdown.good{background:#0f172a;border-color:#334155;color:#cbd5e1}
-.support-stack{display:flex;gap:8px;align-items:center;flex-wrap:nowrap}
-.support-menu{position:relative}
-.support-menu summary{list-style:none}
-.support-menu summary::-webkit-details-marker{display:none}
-.support-menu-panel{position:absolute;right:0;top:calc(100% + 8px);z-index:20;background:#111827;border:1px solid rgba(255,255,255,.12);border-radius:14px;box-shadow:0 20px 40px rgba(0,0,0,.26);padding:12px;width:280px;display:grid;gap:10px}
-.support-menu-panel input{width:100%;background:#fff;border:1px solid var(--line);border-radius:10px;padding:9px 10px}
-.support-menu-actions{display:flex;gap:8px;flex-wrap:nowrap;align-items:center}
-.support-menu-actions .btn{min-width:64px;justify-content:center;padding-left:10px;padding-right:10px}
-.tabs{display:flex;gap:8px;flex-wrap:wrap}
-.tabs button{background:#e8eef3;border:1px solid transparent;border-radius:8px;color:var(--ink);font-weight:800;min-height:38px;padding:8px 12px}
-.tabs button.active{background:var(--accent);border-color:var(--accent);color:#fff}
-.screen.hidden{display:none}
-h1,h2,h3,p{margin:0}
-.title h1{font-size:26px;line-height:1.2}
-.title p,.muted{color:var(--muted);font-size:14px}
-.actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
-.btn{align-items:center;background:var(--accent);border-radius:8px;color:#fff;display:inline-flex;gap:8px;min-height:38px;padding:9px 12px}
-.btn.secondary{background:#e8eef3;color:var(--ink)}
-.btn.danger{background:#fef3f2;color:var(--danger);border:1px solid #fecdca}
-.btn:disabled{cursor:not-allowed;opacity:.65}
-.metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
-.metric{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px}
-.metric span{color:var(--muted);font-size:13px}
-.metric strong{display:block;font-size:28px;margin-top:6px}
-.workspace{display:grid;grid-template-columns:390px minmax(0,1fr);gap:16px;align-items:start}
-.panel{background:var(--panel);border:1px solid var(--line);border-radius:8px;overflow:hidden}
-.panel-head{align-items:center;background:#fbfcfd;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:12px;padding:14px 16px}
-.panel-head h2{font-size:16px}
-.panel-body{padding:14px 16px}
-.filters{display:grid;gap:10px;padding:12px 16px;border-bottom:1px solid var(--line)}
-.segmented{display:flex;gap:6px;flex-wrap:wrap}
-.segmented button{background:#eef3f7;border:1px solid transparent;border-radius:999px;color:#344054;padding:7px 11px}
-.segmented button.active{background:#dff3ee;border-color:#9bd3c6;color:#084f45}
-.search{width:100%;border:1px solid var(--line);border-radius:8px;padding:10px 12px}
-.ticket-list{display:grid;gap:8px;max-height:650px;overflow:auto;padding:12px}
-.ticket{background:#fff;border:1px solid var(--line);border-radius:8px;padding:12px;display:grid;gap:6px;text-align:left}
-.ticket:hover,.ticket.active{border-color:#60a5fa;background:#f8fbff}
-.ticket-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.ticket-title{font-weight:800}
-.badge{border-radius:999px;font-size:12px;font-weight:700;padding:3px 8px;text-transform:uppercase}
-.badge.open{background:#ecfdf3;color:var(--good)}
-.badge.closed{background:#f2f4f7;color:#475467}
-.ticket-meta{color:var(--muted);font-size:13px;line-height:1.35}
-.empty{color:var(--muted);padding:24px;text-align:center}
-.detail-grid{display:grid;gap:14px}
-.profile{display:grid;gap:8px}
-.profile-row{display:flex;gap:8px;flex-wrap:wrap;color:var(--muted);font-size:13px}
-.composer{display:grid;gap:10px}
-textarea{border:1px solid var(--line);border-radius:8px;min-height:96px;padding:10px 12px;resize:vertical;width:100%}
-.timeline{display:grid;gap:10px}
-.message,.event{border:1px solid var(--line);border-radius:8px;padding:11px 12px;background:#fff}
-.message.user{border-left:4px solid var(--accent-2)}
-.message.admin{border-left:4px solid var(--good)}
-.item-head{display:flex;justify-content:space-between;gap:12px;margin-bottom:6px;color:var(--muted);font-size:12px}
-.item-body{white-space:pre-wrap;line-height:1.45}
-.notice{border-radius:8px;padding:10px 12px;background:#fff7ed;color:#9a3412;border:1px solid #fed7aa}
-a{color:var(--accent-2);text-decoration:none}
-@media (max-width:900px){.shell{grid-template-columns:1fr}.side{position:static}.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.workspace{grid-template-columns:1fr}.main{padding:16px}}
-</style>
-</head>
-<body>
-<div class="shell">
-  <aside class="side">
-    <div class="brand">Tele Support</div>
-    <small>${SUPPORT_INBOX_DESCRIPTION}</small>
-    <div class="secret">
-      <small>Admin secret</small>
-      <input id="secret" type="password" placeholder="${ADMIN_SECRET_PLACEHOLDER}" />
-    </div>
-    <div class="bot-config">
-      <small>Bot session</small>
-      <input id="botToken" type="password" placeholder="${BOT_TOKEN_PLACEHOLDER}" autocomplete="off" />
-      <textarea id="supportOfflineMessage" placeholder="${DEFAULT_SUPPORT_OFFLINE_MESSAGE}" style="min-height:80px;background:#1f2937;border:1px solid #344054;color:#fff;border-radius:8px;padding:10px"></textarea>
-      <input id="managerGroupId" placeholder="${MANAGER_GROUP_ID_PLACEHOLDER}" />
-      <select id="supportInboxMode" style="background:#1f2937;border:1px solid #344054;color:#fff;border-radius:8px;padding:10px">
-        <option value="group">Group cũ - reply theo message</option>
-        <option value="forum">Forum topic - mỗi ticket một topic</option>
-      </select>
-      <button onclick="saveSettings()">Save bot settings</button>
-      <button onclick="toggleSupportOnline()">Bật/tắt online</button>
-      <button onclick="setSupportOnlineFor(1)">Bật 1h</button>
-      <button onclick="setSupportOnlineFor(4)">Bật 4h</button>
-      <button onclick="testBot()">Test bot token</button>
-      <button onclick="testGroup()">Test group message</button>
-      <button onclick="testForumTopic()">Test forum topic</button>
-      <small id="botConfigStatus">${BOT_CONFIG_PENDING_TEXT}</small>
-    </div>
-    <small id="status">Ready</small>
-  </aside>
-  <main class="main">
-    <div class="topbar">
-      <div class="title">
-        <h1>${DASHBOARD_TITLE}</h1>
-        <p>${DASHBOARD_SUBTITLE}</p>
-      </div>
-      <div class="header-meta">
-        <div class="header-left">
-          <span class="pill" id="inboxModeBadge">GROUP</span>
-          <span class="status-pill"><span class="dot warn" id="settingsBackendDot"></span><span>Kiểm tra bot và webhook tại đây</span></span>
-        </div>
-        <div class="header-right">
-          <div class="support-stack">
-            <span class="pill support-state" id="supportOnlineHeaderBadge">SUPPORT ON</span>
-            <span class="pill support-countdown" id="supportOnlineCountdownBadge">Còn 0m</span>
-          </div>
-          <label class="status-switch">
-            <span class="label">Support</span>
-            <div class="switch">
-              <input id="supportOnline" type="checkbox" onchange="toggleSupportOnline()" />
-              <span class="slider"></span>
-            </div>
-          </label>
-          <div class="time-control">
-            <input id="supportOnlineDurationMinutes" type="number" min="1" step="5" placeholder="60 phút" style="background:#fff;border:1px solid var(--line);border-radius:10px;padding:9px 10px;width:86px;min-width:86px" />
-            <div class="support-menu-actions">
-              <button class="btn secondary" onclick="saveSettings()">Lưu</button>
-              <button class="btn secondary" onclick="setSupportOnlineFor(1)">+1h</button>
-              <button class="btn secondary" onclick="setSupportOnlineFor(4)">+4h</button>
-            </div>
-          </div>
-          <button class="btn secondary" onclick="loadDashboard()">Làm mới</button>
-        </div>
-      </div>
-    </div>
-    <div id="ticketsScreen" class="screen">
-    <div class="metrics">
-      <div class="metric"><span>Total tickets</span><strong id="mTotal">-</strong></div>
-      <div class="metric"><span>Open</span><strong id="mOpen">-</strong></div>
-      <div class="metric"><span>Closed</span><strong id="mClosed">-</strong></div>
-      <div class="metric"><span>Recent errors</span><strong id="mErrors">-</strong></div>
-    </div>
-    <div class="workspace">
-      <div class="panel">
-        <div class="panel-head">
-          <h2>Ticket Queue</h2>
-          <span class="muted" id="queueCount">0</span>
-        </div>
-        <div class="filters">
-          <div class="segmented">
-            <button id="filter-open" class="active" onclick="setFilter('open')">Open</button>
-            <button id="filter-closed" onclick="setFilter('closed')">Closed</button>
-            <button id="filter-all" onclick="setFilter('all')">All</button>
-          </div>
-          <input id="search" class="search" placeholder="Search ticket, user, subject" oninput="renderTickets()" />
-        </div>
-        <div id="tickets" class="ticket-list"></div>
-      </div>
-      <div class="panel">
-        <div class="panel-head">
-          <h2>Ticket Detail</h2>
-          <span class="muted" id="detailStatus">No ticket selected</span>
-        </div>
-        <div id="detail" class="panel-body"><div class="empty"><strong>Chọn một ticket để bắt đầu.</strong>Bạn sẽ thấy thông tin user, khung trả lời nhanh, lịch sử hội thoại và nhật ký xử lý tại đây.</div></div>
-      </div>
-    </div>
-    </div>
-    <div id="settingsScreen" class="screen hidden">
-      <div class="panel">
-        <div class="panel-head">
-          <h2>Bot status</h2>
-          <span class="muted">Settings and topic readiness</span>
-        </div>
-        <div class="panel-body" style="display:grid;gap:14px">
-          <div class="mini-card">
-            <strong>Forum topic test</strong>
-            <span id="forumTopicCardText">Chưa kiểm tra. Bấm nút test ở sidebar để xác minh group hỗ trợ.</span>
-            <span id="forumTopicCardState" class="pill">PENDING</span>
-          </div>
-          <div class="mini-card">
-            <strong>Bot session</strong>
-            <span>Bot token, group id và chế độ inbox đang được lưu ở sidebar.</span>
-          </div>
-        </div>
-      </div>
-    </div>
-  </main>
-</div>
-<script>
-let selectedTicket = null;
-let allTickets = [];
-let currentFilter = 'open';
-let currentScreen = 'tickets';
-const el = (id) => document.getElementById(id);
-const secret = () => el('secret').value.trim();
-function formatRemainingTime(untilValue){
-  if (!untilValue) return 'Không giới hạn';
-  const untilMs = new Date(untilValue).getTime();
-  if (!Number.isFinite(untilMs)) return 'Không giới hạn';
-  const diffMs = untilMs - Date.now();
-  if (diffMs <= 0) return 'Đã hết hạn';
-  const totalMinutes = Math.floor(diffMs / 60000);
-  const days = Math.floor(totalMinutes / 1440);
-  const hours = Math.floor((totalMinutes % 1440) / 60);
-  const minutes = totalMinutes % 60;
-  const parts = [];
-  if (days) parts.push(days + 'd');
-  if (hours) parts.push(hours + 'h');
-  if (minutes || !parts.length) parts.push(minutes + 'm');
-  return 'Còn ' + parts.join(' ');
-}
-function remainingMinutes(untilValue){
-  if (!untilValue) return '';
-  const untilMs = new Date(untilValue).getTime();
-  if (!Number.isFinite(untilMs)) return '';
-  const diff = Math.ceil((untilMs - Date.now()) / 60000);
-  return diff > 0 ? String(diff) : '';
-}
-function h(value){
-  return String(value ?? '').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'","&#039;");
-}
-async function api(path, options={}) {
-  const res = await fetch(path, { ...options, headers: { 'content-type': 'application/json', 'x-admin-secret': secret(), ...(options.headers || {}) } });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok || data.ok === false) throw new Error(data.error || REQUEST_FAILED_TEXT);
-  return data;
-}
-function setStatus(text){ const node = el('status'); if (node) node.textContent = text; }
-function setScreen(screen){
-  currentScreen = screen;
-  el('ticketsScreen')?.classList.toggle('hidden', screen !== 'tickets');
-  el('settingsScreen')?.classList.toggle('hidden', screen !== 'settings');
-  el('tabTickets')?.classList.toggle('active', screen === 'tickets');
-  el('tabSettings')?.classList.toggle('active', screen === 'settings');
-}
-function setFilter(filter){
-  currentFilter = filter;
-  ['open','closed','all'].forEach(f => el('filter-'+f)?.classList.toggle('active', f === filter));
-  loadTickets(filter);
-}
-function ticketItem(t){
-  const div = document.createElement('div');
-  div.className = 'ticket' + (selectedTicket?.id === t.id ? ' active' : '');
-  div.innerHTML = [
-    '<div class="ticket-top"><span class="ticket-title">'+h(t.ticket_no || 'Ticket')+'</span><span class="badge '+h(String(t.status || '').toLowerCase())+'">'+h(t.status || '-')+'</span></div>',
-    '<div class="ticket-meta">'+h(t.full_name || t.username || t.telegram_user_id || 'Unknown user')+'</div>',
-    '<div class="ticket-meta">'+h(t.subject || 'No subject')+'</div>',
-    '<div class="ticket-meta">'+h(new Date(t.updated_at || t.created_at).toLocaleString())+'</div>'
-  ].join('');
-  div.onclick = () => loadDetail(t.id);
-  return div;
-}
-function renderTickets(){
-  const q = el('search').value.trim().toLowerCase();
-  const box = el('tickets');
-  box.innerHTML = '';
-  const visible = allTickets.filter(t => !q || [t.ticket_no, t.full_name, t.username, t.telegram_user_id, t.status, t.subject].join(' ').toLowerCase().includes(q));
-  visible.forEach(t => box.appendChild(ticketItem(t)));
-  if (!visible.length) box.innerHTML = '<div class="empty">Không có ticket phù hợp.</div>';
-  const queueCount = el('queueCount'); if (queueCount) queueCount.textContent = String(visible.length);
-}
-async function loadTickets(filter='open') {
-  try {
-    setStatus('Loading tickets...');
-    const data = await api('/admin-api/tickets?status='+encodeURIComponent(filter));
-    allTickets = data.data || [];
-    renderTickets();
-    setStatus('Loaded '+allTickets.length+' tickets');
-  } catch (error) {
-    setStatus(error.message);
-    el('tickets').innerHTML = '<div class="empty">'+h(error.message)+'</div>';
-  }
-}
-async function loadDetail(id) {
-  try {
-    setStatus('Loading detail...');
-    const data = await api('/admin-api/tickets/'+encodeURIComponent(id));
-    selectedTicket = data.data.ticket;
-    renderTickets();
-    const d = data.data;
-    const ticketNo = String(d.ticket.ticket_no || '');
-    const ticketId = String(d.ticket.id || '');
-    const userId = String(d.ticket.telegram_user_id || '');
-    const detailStatus = el('detailStatus'); if (detailStatus) detailStatus.textContent = d.ticket.status || 'Selected';
-    el('detail').innerHTML = [
-      '<div class="detail-grid">',
-      '<div class="profile">',
-      '<h2>'+h(ticketNo || 'Ticket')+'</h2>',
-      '<div class="profile-row"><span>'+h(d.ticket.status || '-')+'</span><span>'+h(d.ticket.full_name || d.ticket.username || d.ticket.telegram_user_id || 'Unknown user')+'</span><span>'+h(userId)+'</span></div>',
-      '<p class="muted">'+h(d.ticket.subject || 'No subject')+'</p>',
-      '<div class="actions"><button class="btn" onclick="act(&quot;'+ticketId+'&quot;,&quot;close&quot;)">Close</button><button class="btn secondary" onclick="act(&quot;'+ticketId+'&quot;,&quot;reopen&quot;)">Reopen</button><button class="btn secondary" onclick="copyText(&quot;'+userId+'&quot;)">Copy ID</button><a class="btn secondary" href="tg://user?id='+esc(userId)+'">Jump to user</a></div>',
-      '</div>',
-      '<div class="composer"><textarea id="replyText" placeholder="Nhập câu trả lời ngắn gọn, rõ ý..."></textarea><div class="actions"><button class="btn" onclick="reply(&quot;'+ticketId+'&quot;)">Gửi trả lời</button><button class="btn secondary" onclick="templateReply()">Mẫu nhanh</button></div></div>',
-      '<h3>Conversation</h3>',
-      '<div class="timeline">',
-      ...(d.messages || []).map((m) => '<div class="message '+(m.direction === "admin_to_user" ? "admin" : "user")+'"><div class="item-head"><strong>'+h(m.direction === "admin_to_user" ? "Admin" : "User")+'</strong><span>'+h(new Date(m.created_at).toLocaleString())+'</span></div><div class="item-body">'+h(String(m.text || 'Media/message'))+'</div></div>'),
-      '</div>',
-      '<h3>Recent Activity</h3>',
-      '<div class="timeline">',
-      ...(d.events || []).map((e) => '<div class="event"><div class="item-head"><strong>'+h(e.event_type)+'</strong><span>'+h(new Date(e.created_at).toLocaleString())+'</span></div><div class="item-body">'+h(e.message || summarize(e.payload))+'</div></div>'),
-      '</div>',
-      '</div>'
-    ].join('');
-    setStatus('Loaded detail');
-  } catch (error) {
-    setStatus(error.message);
-    el('detail').innerHTML = '<div class="empty">'+h(error.message)+'</div>';
-  }
-}
-function summarize(payload){ if(!payload) return ''; if(payload.sent_message_id) return 'Sent message #'+payload.sent_message_id; if(payload.source) return 'Source: '+payload.source; return 'Recorded'; }
-function templateReply(){ const box = el('replyText'); if (box) box.value = 'Xin chào, mình đang kiểm tra ticket của bạn. Bạn cho mình thêm một chút thông tin nhé.'; }
-async function act(id, action){
-  try {
-    await api('/admin-api/tickets/'+encodeURIComponent(id)+'/action', { method:'POST', body: JSON.stringify({ action }) });
-    await loadDetail(id);
-    await loadTickets(currentFilter);
-  } catch (error) { setStatus(error.message); }
-}
-async function reply(id){
-  const text = el('replyText').value.trim();
-  if (!text) return;
-  try {
-    await api('/admin-api/tickets/'+encodeURIComponent(id)+'/reply', { method:'POST', body: JSON.stringify({ text }) });
-    await loadDetail(id);
-    setStatus('Reply sent');
-  } catch (error) { setStatus(error.message); }
-}
-async function copyText(text){ await navigator.clipboard.writeText(String(text)); setStatus('Copied'); }
-async function loadSettings(){
-  try {
-  const data = await api('/admin-api/settings');
-  const s = data.data || {};
-  el('managerGroupId').value = s.managerGroupId || '';
-  if (el('supportOnline')) {
-    el('supportOnline').checked = s.supportOnline !== false;
-    el('supportOnline').value = s.supportOnline === false ? 'false' : 'true';
-  }
-  if (el('supportOnlineDurationMinutes')) {
-    const until = String(s.supportOnlineUntil || '').trim();
-    el('supportOnlineDurationMinutes').value = until ? remainingMinutes(until) : '';
-  }
-  if (el('supportOfflineMessage')) el('supportOfflineMessage').value = s.supportOfflineMessage || '${DEFAULT_SUPPORT_OFFLINE_MESSAGE}';
-  if (el('supportInboxMode')) el('supportInboxMode').value = s.supportInboxMode || DEFAULT_SUPPORT_INBOX_MODE;
-    const mode = String(s.supportInboxMode || DEFAULT_SUPPORT_INBOX_MODE).toUpperCase();
-    const badge = el('inboxModeBadge');
-    if (badge) {
-      badge.textContent = mode;
-      badge.className = 'pill ' + (mode === 'FORUM' ? 'good' : '');
-    }
-    el('botToken').placeholder = s.hasBotToken ? BOT_TOKEN_SAVED_PLACEHOLDER : BOT_TOKEN_DEFAULT_PLACEHOLDER;
-    el('botConfigStatus').innerHTML = '<span class="'+(s.hasBotToken ? 'good' : 'bad')+'">'+(s.hasBotToken ? BOT_CONFIG_SAVED_TEXT : BOT_CONFIG_MISSING_TEXT)+'</span>';
-    const supportOnlineValue = el('supportOnline') ? Boolean(el('supportOnline').checked) : true;
-  const supportOnlineUntilValue = el('supportOnlineDurationMinutes') ? String(el('supportOnlineDurationMinutes').value || '').trim() : '';
-  el('botConfigStatus').innerHTML += '<br/><span class="'+(supportOnlineValue ? 'good' : 'bad')+'">Support '+(supportOnlineValue ? 'ON' : 'OFF')+'</span> <span class="good">'+formatRemainingTime(supportOnlineUntilValue)+'</span>';
-    const headerBadge = el('supportOnlineHeaderBadge');
-    if (headerBadge) {
-      headerBadge.textContent = supportOnlineValue ? 'SUPPORT ON' : 'SUPPORT OFF';
-      headerBadge.className = 'pill support-state ' + (supportOnlineValue ? 'good' : 'bad');
-    }
-    const countdownBadge = el('supportOnlineCountdownBadge');
-    if (countdownBadge) {
-      countdownBadge.textContent = formatRemainingTime(supportOnlineUntilValue);
-      countdownBadge.className = 'pill support-countdown ' + (supportOnlineUntilValue ? 'good' : '');
-    }
-  } catch (error) {
-    el('botConfigStatus').innerHTML = '<span class="bad">'+h(error.message)+'</span>';
-  }
-}
-async function saveSettings(){
-  try {
-    await api('/admin-api/settings', {
-      method: 'POST',
-      body: JSON.stringify({
-        botToken: el('botToken').value.trim(),
-        managerGroupId: el('managerGroupId').value.trim(),
-        supportOnline: el('supportOnline')?.checked ?? true,
-        supportOnlineUntil: el('supportOnlineDurationMinutes')?.value ? new Date(Date.now() + Number(el('supportOnlineDurationMinutes').value) * 60000).toISOString() : '',
-        supportOfflineMessage: el('supportOfflineMessage')?.value.trim() || '',
-        supportInboxMode: el('supportInboxMode')?.value || DEFAULT_SUPPORT_INBOX_MODE
-      })
-    });
-    el('botToken').value = '';
-    await loadSettings();
-    setStatus('Bot settings saved');
-  } catch (error) { setStatus(error.message); }
-}
-async function testBot(){
-  try {
-    const data = await api('/admin-api/settings/test-bot', { method:'POST', body:'{}' });
-    el('botConfigStatus').innerHTML = '<span class="good">Bot OK: @'+h(data.data.username || data.data.first_name || 'bot')+'</span>';
-  } catch (error) {
-    el('botConfigStatus').innerHTML = '<span class="bad">'+h(error.message)+'</span>';
-  }
-}
-async function testGroup(){
-  try {
-    await api('/admin-api/settings/test-group', { method:'POST', body:'{}' });
-    el('botConfigStatus').innerHTML = '<span class="good">'+TEST_GROUP_SENT_TEXT+'</span>';
-  } catch (error) {
-    el('botConfigStatus').innerHTML = '<span class="bad">'+h(error.message)+'</span>';
-  }
-}
-async function testForumTopic(){
-  try {
-    const data = await api('/admin-api/settings/test-forum-topic', { method:'POST', body:'{}' });
-    el('botConfigStatus').innerHTML = '<span class="good">Forum topic OK: #'+h(String(data.data?.messageThreadId || ''))+'</span>';
-    const cardText = el('forumTopicCardText');
-    const cardState = el('forumTopicCardState');
-    if (cardText) cardText.textContent = 'Group forum hoạt động. Topic test #' + String(data.data?.messageThreadId || '');
-    if (cardState) { cardState.textContent = 'PASS'; cardState.className = 'pill good'; }
-  } catch (error) {
-    el('botConfigStatus').innerHTML = '<span class="bad">'+h(error.message)+'</span>';
-    const cardText = el('forumTopicCardText');
-    const cardState = el('forumTopicCardState');
-    if (cardText) cardText.textContent = 'Chưa sẵn sàng: ' + String(error.message || '');
-    if (cardState) { cardState.textContent = 'FAIL'; cardState.className = 'pill bad'; }
-  }
-}
-async function toggleSupportOnline(){
-  const node = el('supportOnline');
-  if (!node) return;
-  const next = node.checked;
-  node.value = next ? 'true' : 'false';
-  if (!next) {
-    const untilNode = el('supportOnlineDurationMinutes');
-    if (untilNode) untilNode.value = '';
-  }
-  await saveSettings();
-}
-async function setSupportOnlineFor(hours){
-  const node = el('supportOnline');
-  if (node) { node.checked = true; node.value = 'true'; }
-  const untilNode = el('supportOnlineDurationMinutes');
-  if (untilNode) {
-    untilNode.value = String(Number(hours) * 60);
-  }
-  await saveSettings();
-}
-async function loadSummary(){
-  try {
-    const data = await api('/admin-api/summary');
-    const total = el('mTotal'); if (total) total.textContent = data.data.total;
-    const open = el('mOpen'); if (open) open.textContent = data.data.open;
-    const closed = el('mClosed'); if (closed) closed.textContent = data.data.closed;
-    const errors = el('mErrors'); if (errors) errors.textContent = data.data.errors;
-  } catch (error) { setStatus(error.message); }
-}
-async function loadDashboard(){
-  setScreen('tickets');
-  await loadSettings();
-  await loadSummary();
-  await loadTickets(currentFilter);
-  setScreen(currentScreen);
-  setStatus("Ready");
-}
-loadDashboard();
-</script>
-</body>
-</html>`;
+  return "<!doctype html><html><body><h1>Tele Support</h1><p>admin-ui/index.html not found.</p></body></html>";
 }
 
 export async function createApp() {
-const app = Fastify({ logger: true, trustProxy: true });
+const app = Fastify({
+  logger: { level: "warn" },
+  disableRequestLogging: true,
+  trustProxy: true
+});
 
 await app.register(helmet, {
   contentSecurityPolicy: {
@@ -674,7 +190,7 @@ await app.register(helmet, {
     }
   }
 });
-await app.register(rateLimit, { max: 100, timeWindow: "1 minute" });
+await app.register(rateLimit, { max: 100, timeWindow: "1 minute", cache: 1000 });
 await app.register(cors, {
   origin: (origin, callback) => {
     if (!origin) return callback(null, true);
@@ -688,10 +204,37 @@ await app.register(cors, {
   methods: ["GET", "POST", "OPTIONS"]
 });
 
-app.get("/health", async () => ({ ok: true }));
+function loadAdminDashboardHtml(): string | null {
+  const candidates = [
+    path.resolve(process.cwd(), "admin-ui/index.html"),
+    path.resolve(process.cwd(), "public/index.html")
+  ];
+  for (const filePath of candidates) {
+    try {
+      return readFileSync(filePath, "utf8");
+    } catch {
+      // Try next candidate
+    }
+  }
+  return null;
+}
+
+const cachedDashboardHtml = loadAdminDashboardHtml();
+
+app.get("/health", async () => ({ ok: true, uptime: Math.round(process.uptime()) }));
+
+app.get("/config.js", async (_request, reply) => {
+  reply
+    .type("application/javascript; charset=utf-8")
+    .send(`window.__TELE_SUPPORT_CONFIG__ = ${JSON.stringify({ backendUrl: "" })};\n`);
+});
+
+app.get("/", async (_request, reply) => {
+  reply.type("text/html; charset=utf-8").send(cachedDashboardHtml ?? adminPageHtml());
+});
 
 app.get("/admin", async (_request, reply) => {
-  reply.type("text/html").send(adminPageHtml());
+  reply.type("text/html; charset=utf-8").send(cachedDashboardHtml ?? adminPageHtml());
 });
 
 app.get("/admin-api/settings", async (request, reply) => {
@@ -722,8 +265,8 @@ app.get("/admin-api/settings", async (request, reply) => {
     ok: true,
     data: {
       hasBotToken: Boolean(storedToken || storedTokens || env.BOT_TOKEN),
-      botTokens: storedTokens || storedToken || env.BOT_TOKEN,
-      managerGroupId: storedManagerGroupId || String(env.MANAGER_GROUP_ID),
+      botTokens: storedTokens || storedToken || env.BOT_TOKEN || "",
+      managerGroupId: storedManagerGroupId || (env.MANAGER_GROUP_ID != null ? String(env.MANAGER_GROUP_ID) : ""),
       managerMessageTemplate: storedMessageTemplate || DEFAULT_MANAGER_MESSAGE_TEMPLATE,
       supportReplyTemplate: storedSupportReplyTemplate || "👤 {staff_name}\n\nSupport reply:\n{text}",
       welcomeMessageTemplate: storedWelcomeTemplate || DEFAULT_WELCOME_MESSAGE_TEMPLATE,
@@ -919,17 +462,32 @@ app.post("/admin-api/settings/message-template/preview", async (request, reply) 
 
 app.get("/admin-api/connection-check", async (request, reply) => {
   if (!requireAdmin(request, reply)) return;
-  const runtime = await getRuntimeConfig();
-  const bot = await getMe(runtime.botToken);
-  return {
-    ok: true,
-    data: {
-      message: `Kết nối OK. Bot @${bot.username ?? bot.first_name ?? "bot"} và admin secret hợp lệ.`,
-      backend: resolvePublicBaseUrl(request),
-      bot: { id: bot.id, username: bot.username ?? null },
-      ticketCount: await countTickets()
-    }
-  };
+  const ticketCount = await countTickets();
+  try {
+    const runtime = await getRuntimeConfig();
+    const bot = await getMe(runtime.botToken);
+    return {
+      ok: true,
+      data: {
+        message: `Kết nối OK. Bot @${bot.username ?? bot.first_name ?? "bot"} và admin secret hợp lệ.`,
+        backend: resolvePublicBaseUrl(request),
+        bot: { id: bot.id, username: bot.username ?? null },
+        configured: true,
+        ticketCount
+      }
+    };
+  } catch (error) {
+    return {
+      ok: true,
+      data: {
+        message: error instanceof Error ? error.message : "Chưa cấu hình BOT_TOKEN hoặc MANAGER_GROUP_ID.",
+        backend: resolvePublicBaseUrl(request),
+        bot: null,
+        configured: false,
+        ticketCount
+      }
+    };
+  }
 });
 
 app.post("/admin-api/settings/test-bot", async (request, reply) => {

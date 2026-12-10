@@ -1,0 +1,18 @@
+services:
+  tele-support:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: tele-support-bot
+    restart: unless-stopped
+    env_file:
+      - .env
+    volumes:
+      - ./data:/app/data
+    ports:
+      - "127.0.0.1:${PORT:-10000}:10000"
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
