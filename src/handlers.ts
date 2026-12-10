@@ -391,6 +391,8 @@ async function handleManagerGroupMessage(message: any, runtime: RuntimeConfig) {
   const ticketRow = await getTicketById(original.ticket_id);
   const userRow = await getUserById(ticketRow.user_id);
 
+  await stopWelcomeLoop(original.ticket_id, runtime, Number(userRow.chat_id));
+
   let sent: any;
   try {
     sent = await relayManagerReplyToUser(message, Number(userRow.chat_id), runtime, original.ticket_id);
@@ -403,7 +405,6 @@ async function handleManagerGroupMessage(message: any, runtime: RuntimeConfig) {
     return { ok: false, error: errMsg };
   }
   const replyText = message.text ?? message.caption ?? "";
-  await stopWelcomeLoop(original.ticket_id, runtime, Number(userRow.chat_id));
 
   await insertMessage({
     ticket_id: original.ticket_id,
@@ -443,6 +444,8 @@ async function handleTopicReply(message: any, runtime: RuntimeConfig, ticketRow:
 
   const userRow = await getUserById(ticketRow.user_id);
 
+  await stopWelcomeLoop(ticketRow.id, runtime, Number(userRow.chat_id));
+
   let sent: any;
   try {
     sent = await relayManagerReplyToUser(message, Number(userRow.chat_id), runtime, ticketRow.id);
@@ -455,7 +458,6 @@ async function handleTopicReply(message: any, runtime: RuntimeConfig, ticketRow:
     await recordEvent({ level: "error", eventType: "admin_reply_failed", ticketId: ticketRow.id, message: errMsg });
     return { ok: false, error: errMsg };
   }
-  await stopWelcomeLoop(ticketRow.id, runtime, Number(userRow.chat_id));
 
   await insertMessage({
     ticket_id: ticketRow.id,
@@ -785,6 +787,16 @@ async function relayUserMessageToManagerGroup(message: any, ticket: any, runtime
   if (inboxMode === SUPPORT_INBOX_MODE_FORUM && !threadId) {
     threadId = await createOrReplaceForumTopic(ticket, fullName, runtime, "missing_thread");
   }
+  const rawText = String(message.text ?? message.caption ?? "[non-text message]");
+  const displayMessage = rawText.trim() === "/start" ? "👋 User vừa bắt đầu trò chuyện (/start)" : rawText;
+
+  let replyToManagerId: number | undefined;
+  if (message.reply_to_message?.message_id) {
+    const quoted = await findMessageByTelegramOrManagerMessageId(Number(message.reply_to_message.message_id)).catch(() => null);
+    const targetId = Number(quoted?.manager_group_message_id || quoted?.manager_topic_message_id || 0);
+    if (targetId > 0) replyToManagerId = targetId;
+  }
+
   const caption = escapeHtml(
     renderManagerMessageTemplate(template, {
       ticket_no: String(ticket.ticket_no || "TICKET"),
@@ -793,18 +805,20 @@ async function relayUserMessageToManagerGroup(message: any, ticket: any, runtime
       username: from.username ? `@${from.username}` : "",
       user_id: String(from.id ?? "n/a"),
       chat_id: String(message.chat?.id ?? "n/a"),
-      message: String(message.text ?? message.caption ?? "[non-text message]"),
+      message: displayMessage,
       reply_hint: "Reply to this message to answer the user."
     })
   );
   const sendToManager = (nextThreadId: number | null) =>
     message.text
       ? sendMessage(runtime.botToken, runtime.managerGroupId, caption, {
-          messageThreadId: nextThreadId ?? undefined
+          messageThreadId: nextThreadId ?? undefined,
+          replyToMessageId: replyToManagerId
         })
       : copyMessage(runtime.botToken, runtime.managerGroupId, message.chat.id, message.message_id, {
           caption,
-          messageThreadId: nextThreadId ?? undefined
+          messageThreadId: nextThreadId ?? undefined,
+          replyToMessageId: replyToManagerId
         });
 
   let sent;
@@ -979,22 +993,61 @@ async function stopWelcomeLoop(ticketId: string, runtime: RuntimeConfig, userCha
   }
 }
 
+function detectChatAction(message: any): "typing" | "upload_photo" | "upload_video" | "upload_document" {
+  if (message.photo) return "upload_photo";
+  if (message.video || message.video_note) return "upload_video";
+  if (message.document || message.audio || message.voice) return "upload_document";
+  return "typing";
+}
+
+async function shouldIncludeStaffHeader(ticketId?: string): Promise<boolean> {
+  if (!ticketId) return true;
+  try {
+    const recent = await listMessages(ticketId, 5);
+    const lastMsg = recent[recent.length - 1];
+    if (!lastMsg) return true;
+    if (lastMsg.direction !== "admin_to_user") return true;
+    const src = lastMsg.payload?.source;
+    if (src === "welcome_loop" || src === "support_offline_notice") return true;
+    const elapsedMs = Date.now() - new Date(lastMsg.created_at || 0).getTime();
+    return !Number.isFinite(elapsedMs) || elapsedMs > 5 * 60 * 1000;
+  } catch {
+    return true;
+  }
+}
+
 async function relayManagerReplyToUser(message: any, userChatId: number, runtime: RuntimeConfig, ticketId?: string) {
-  const replyText = message.text ?? message.caption ?? "";
-  const supportReplyTemplate = (await getSetting("SUPPORT_REPLY_TEMPLATE")) || DEFAULT_SUPPORT_REPLY_TEMPLATE;
-  const supportStaffName =
-    (await resolveSupportStaffName(ticketId)) || (await getConfiguredSupportStaffName()) || "Support";
-  const formattedReply = renderSupportReplyTemplate(supportReplyTemplate, {
-    staff_name: String(supportStaffName),
-    text: String(replyText)
-  });
-  await sendChatAction(runtime.botToken, Number(userChatId), "typing").catch(() => {});
+  const replyText = String(message.text ?? message.caption ?? "");
+  const includeHeader = await shouldIncludeStaffHeader(ticketId);
+  let outgoingText = replyText;
+
+  if (includeHeader) {
+    const supportReplyTemplate = (await getSetting("SUPPORT_REPLY_TEMPLATE")) || DEFAULT_SUPPORT_REPLY_TEMPLATE;
+    const supportStaffName =
+      (await resolveSupportStaffName(ticketId)) || (await getConfiguredSupportStaffName()) || "Support";
+    outgoingText = renderSupportReplyTemplate(supportReplyTemplate, {
+      staff_name: String(supportStaffName),
+      text: replyText
+    });
+  }
+
+  let replyToUserId: number | undefined;
+  if (message.reply_to_message?.message_id) {
+    const quoted = await findMessageByTelegramOrManagerMessageId(Number(message.reply_to_message.message_id)).catch(() => null);
+    const targetId = Number(quoted?.telegram_message_id || 0);
+    if (targetId > 0) replyToUserId = targetId;
+  }
+
+  await sendChatAction(runtime.botToken, Number(userChatId), detectChatAction(message)).catch(() => {});
   await sleep(500);
   if (message.text) {
-    return sendMessage(runtime.botToken, Number(userChatId), formattedReply);
+    return sendMessage(runtime.botToken, Number(userChatId), outgoingText, {
+      replyToMessageId: replyToUserId
+    });
   }
   return copyMessage(runtime.botToken, Number(userChatId), message.chat.id, message.message_id, {
-    caption: formattedReply
+    caption: outgoingText || undefined,
+    replyToMessageId: replyToUserId
   });
 }
 
